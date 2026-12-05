@@ -9,6 +9,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '6 December 2026',
+    items: ['Warning for pitch bends cut off by the next note (SST0520)'],
+  },
+  {
     date: '5 December 2026',
     items: [
       'Fix non-looping samples reporting an error about its loop point',

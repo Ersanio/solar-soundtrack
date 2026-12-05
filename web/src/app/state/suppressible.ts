@@ -71,4 +71,5 @@ export const SUPPRESSIBLE: readonly Suppressible[] = [
   { code: 'SST0517', severity: 'warning', describe: () => [SST['0517'](GAP)] },
   { code: 'SST0518', severity: 'warning', describe: () => [SST['0518.short'](GAP, GAP)] },
   { code: 'SST0519', severity: 'severe', describe: () => [SST['0519']()] },
+  { code: 'SST0520', severity: 'warning', describe: () => [SST['0520.cut'](GAP, GAP)] },
 ];

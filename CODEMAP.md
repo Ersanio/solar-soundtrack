@@ -74,7 +74,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `compiler.md`, `inspector-and-palette.md`
 
 - `arpeggio-count.ts` — An `$FB` sequence whose count disagrees with the notes written after it, and the count that fits them.
-- `command-hazards.ts` (500+ lines) — The command hazards: commands that compile clean and misbehave — `$F7`'s dead slot, an unreachable `$DD`, `#am4`'s `$E4`, an arpeggio's dead loop points and one looping past its end.
+- `command-hazards.ts` (500+ lines) — The command hazards: commands that compile clean and misbehave — `$F7`'s dead slot, an unreachable `$DD` and one cut off by the next note, `#am4`'s `$E4`, an arpeggio's dead loop points and one looping past its end.
 - `dialect.ts` — What was in force at a point in the song: which dialect the `#amk` / `#am4` / `#amm` markers put it in; tempo; which velocity table `q` reads against, from the hex as well as the directives.
 - `echo-hazards.ts` — The echo hazards: every runaway echo in the document, one diagnostic per command that causes one.
 - `edits.ts` (300+ lines) — Rewriting a command in the source it was scanned from — the inverse of `gather`.
@@ -508,7 +508,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/changelog
 
-- `changelog-data.ts` — What the changelog popup in the top bar shows.
+- `changelog-data.ts` (300+ lines) — What the changelog popup in the top bar shows.
 - `changelog.ts` — The top bar's changelog control and the panel it drops down.
 
 ## web/src/app/editor/aram-meter

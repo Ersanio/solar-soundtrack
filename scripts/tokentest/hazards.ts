@@ -214,14 +214,46 @@ section("command hazards — bytes that compile clean and then break the song");
 		"and says when a long note's last piece is the one tick",
 		commandHazards(tokenize("#amk 4\n#0 o4 c=193 $DD $00 $18 $A4\n"))[0].message.includes("pieces of 96"),
 	);
-	check("a chain that fits raises nothing", codesIn("#amk 4\n#0 o4 c4 $DD $00 $18 e $DD $00 $18 g\n") === "");
-	const crowded = commandHazards(tokenize("#amk 4\n#0 o4 c8 $DD $00 $18 e $DD $00 $18 g\n"));
+	check("a chain that fits raises nothing", codesIn("#amk 4\n#0 o4 c4 $DD $00 $17 e $DD $00 $17 g\n") === "");
+	const crowded = commandHazards(tokenize("#amk 4\n#0 o4 c8 $DD $00 $18 e $DD $00 $18 g\n")).filter(
+		(d) => d.code === "SST0507",
+	);
 	check(
 		"and one that does not says the slide before it is still running, on the second $DD",
 		crowded.length === 1 &&
 			crowded[0].message.startsWith("A slide written before this $DD is still running") &&
 			crowded[0].span.start === 30,
 		JSON.stringify(crowded),
+	);
+
+	// A slide that arms is cut off at the next key-on (`main.asm:465-466`): SST0520, a warning, with
+	// the window `bendAnchor` gives it and what delay and duration ask for.
+	const cutSong = "#amk 4\n#0 o4 c4 $DD $00 $40 $A4 d4\n";
+	const cut = commandHazards(tokenize(cutSong));
+	check(
+		"a slide past its window is SST0520, a warning on the whole run",
+		cut.length === 1 &&
+			cut[0].code === "SST0520" &&
+			cut[0].severity === "warning" &&
+			cutSong.slice(cut[0].span.start, cut[0].span.end) === "$DD $00 $40 $A4" &&
+			cut[0].message.startsWith("This $DD has 47 ticks before the next note and asks for 64"),
+		JSON.stringify(cut),
+	);
+	check(
+		"and one whose delay fills the window says none of it is heard",
+		commandHazards(tokenize("#amk 4\n#0 o4 c4 $DD $30 $08 $A4 d4\n"))[0]?.message.includes(
+			"its delay alone uses them all",
+		),
+	);
+	check("a tie written after it gives it room", codesIn("#amk 4\n#0 o4 c4 $DD $00 $40 $A4 ^4 d4\n") === "");
+	check("a duration not yet written is not judged", codesIn("#amk 4\n#0 o4 c4 $DD $30\n") === "");
+	const chain = commandHazards(tokenize("#amk 4\n#0 o4 c4 $DD $00 $18 e $DD $00 $18 g\n"));
+	check(
+		"a slide behind another has what is left of the frame",
+		chain.length === 1 &&
+			chain[0].code === "SST0520" &&
+			chain[0].message.startsWith("This $DD has 23 ticks before the next note and asks for 24"),
+		JSON.stringify(chain),
 	);
 
 	// `Commands.asm:633` leaves the body commented out, so the label collapses onto

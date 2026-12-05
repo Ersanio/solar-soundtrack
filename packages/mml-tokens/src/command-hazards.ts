@@ -1,4 +1,4 @@
-/** The command hazards: commands that compile clean and misbehave — `$F7`'s dead slot, an unreachable `$DD`, `#am4`'s `$E4`, an arpeggio's dead loop points and one looping past its end. */
+/** The command hazards: commands that compile clean and misbehave — `$F7`'s dead slot, an unreachable `$DD` and one cut off by the next note, `#am4`'s `$E4`, an arpeggio's dead loop points and one looping past its end. */
 
 import type { Command, NoteLengthSegment, Token, TokenIndex } from "./tokens";
 import type { Diagnostic, Span } from "@amk/core/types";
@@ -9,9 +9,10 @@ import { commandScope, isPercussionInstrument } from "./commands/in-force";
 /**
  * Diagnostics for bytes that compile without a word and then break the song.
  *
- * Five findings, and what puts them together is that the compiler is silent on
- * all five: `$F7` is a command this driver never implemented, a `$DD` the
- * read-ahead cannot reach is dispatched into the same empty slot, `#am4`
+ * Six findings, and what puts them together is that the compiler is silent on
+ * all six: `$F7` is a command this driver never implemented, a `$DD` the
+ * read-ahead cannot reach is dispatched into the same empty slot, one it does
+ * reach can ask for more ticks than the next key-on leaves it, `#am4`
  * rewrites a `$E4` on its way past, an `$FB` list keeps only the last of its
  * loop points, and one ending in a loop point plays the song after it as
  * offsets. AddmusicK builds every one of them cleanly, so nothing here can be
@@ -43,6 +44,9 @@ const CODE_DEAD_LOOP_POINTS = "SST0517";
 
 /** An `$FB` list ending in a loop point, which sends the driver past the list. */
 const CODE_LOOP_PAST_END = "SST0519";
+
+/** A `$DD` that arms but asks for more ticks than it has before the next key-on. */
+const CODE_SLIDE_CUT_OFF = "SST0520";
 
 /** The byte that marks a loop point in an `$FB` list (`Commands.asm:1212-1213`). */
 const ARPEGGIO_LOOP_POINT = 0x80;
@@ -108,6 +112,28 @@ export function deadLoopPoints(command: Command): number[] {
  * the rule once.
  */
 export const MIN_BEND_TICKS = 2;
+
+/**
+ * How a slide that arms falls short of its window: its delay alone fills it (`silent`), or delay and
+ * steps run past it (`cut`). The next key-on overwrites the slide state (`main.asm:465-466`), so the
+ * rest is never heard. Shared by the bend inspector and `SST0520`.
+ */
+export type BendShortfall = { kind: "silent"; window: number } | { kind: "cut"; window: number; span: number };
+
+/** Whether a slide with this delay and duration fits the window its anchor gives it; `null` where it does or does not arm. */
+export function bendShortfall(anchor: BendAnchor, delay: number, duration: number): BendShortfall | null {
+	if (anchor.kind !== "rides") {
+		return null;
+	}
+
+	const { window } = anchor;
+	if (delay >= window) {
+		return { kind: "silent", window };
+	}
+
+	const span = delay + duration;
+	return span > window ? { kind: "cut", window, span } : null;
+}
 
 /** Where the pitch stands when the read-ahead picks a slide up, which is what the slide departs from. */
 export type SlideFrom =
@@ -564,7 +590,8 @@ function describeBend(anchor: BendAnchor): string {
 /**
  * Every command in the document that compiles clean and then misbehaves.
  *
- * Only the `$FB` findings wait for `complete`, as `echoHazards` does. That guard
+ * Only the `$FB` findings wait for `complete`, as `echoHazards` does, and `SST0520` for a written
+ * duration. That guard
  * is about a warning flashing through the middle of writing a good command, and no
  * argument redeems a `$F7` or moves a `$DD` off the byte in front of it — a
  * slide's duration not yet written holds no later one back — so there is no
@@ -594,6 +621,21 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 					severity: "severe",
 					code: CODE_STRANDED_BEND,
 					message: describeBend(anchor),
+					span: { ...command.span },
+				});
+			}
+
+			// Judged once the duration is written; a hex value being typed only grows.
+			const duration = command.args[1]?.value;
+			const shortfall = duration === undefined ? null : bendShortfall(anchor, command.args[0]?.value ?? 0, duration);
+			if (shortfall !== null) {
+				diagnostics.push({
+					severity: "warning",
+					code: CODE_SLIDE_CUT_OFF,
+					message:
+						shortfall.kind === "silent"
+							? SST["0520.silent"](shortfall.window)
+							: SST["0520.cut"](shortfall.window, shortfall.span),
 					span: { ...command.span },
 				});
 			}

@@ -4784,7 +4784,8 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
       <li>
         <code>$DD</code>: a null dispatch slot; the compiler accepts it anywhere. Solar Soundtrack
         does not — <code>SST0507</code> reports one no note’s read-ahead can reach, a slide still
-        running when the note ends included.
+        running when the note ends included — and <code>SST0520</code> warns of one that arms but
+        asks for more ticks than the next key-on leaves it.
       </li>
       <li>
         <code>$FC</code>: the driver ignores the address for types 0, 7 and 8, and the compiler
@@ -4842,12 +4843,13 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         <code>VCMD_NAMES</code> still names <code>$F7</code> “write byte”, which is what it was
         meant to be; <code>packages/mml-tokens/src/command-hazards.ts</code> raises
         <code>SST0506</code> wherever one is written, saying the slot is <code>$0000</code> and the
-        SPC dies. A <code>$DD</code> no note’s read-ahead can reach is <code>SST0507</code>,
-        <code>#am4</code>'s silent <code>$E4</code> offset is <code>SST0508</code>, an
-        <code>$FB</code> list with loop points before its last is <code>SST0517</code>, and one
-        ending in a loop point is <code>SST0519</code> — <code>availability.ts</code> answers to the
-        compiler's diagnostics and none of the five produces one, so these are the editor's own
-        findings rather than AddmusicK's. The catalogue in
+        SPC dies. A <code>$DD</code> no note’s read-ahead can reach is <code>SST0507</code>, one cut
+        off by the next key-on is <code>SST0520</code>, <code>#am4</code>'s silent
+        <code>$E4</code> offset is <code>SST0508</code>, an <code>$FB</code> list with loop points
+        before its last is <code>SST0517</code>, and one ending in a loop point is
+        <code>SST0519</code> — <code>availability.ts</code> answers to the compiler's diagnostics
+        and none of the six produces one, so these are the editor's own findings rather than
+        AddmusicK's. The catalogue in
         <code>web/src/app/editor/command-palette/catalog.ts</code> carries the <code>$DD</code> and
         <code>$E4</code> notes as a <code>caveat</code>, which is the same sentence read before the
         byte is written instead of after. <code>$F7</code> is <code>withheld</code> there — in the

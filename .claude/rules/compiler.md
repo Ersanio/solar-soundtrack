@@ -33,8 +33,9 @@ partial UI stays populated. **The prefix says whose finding it is, not which fil
 line cited; `SST####` is one `Music.cpp` does not produce at all, so a porter is never told
 AddmusicK objects to something it has no opinion about. The echo hazards, the unreachable-channel
 warning, the tempo shortfall, a tempo, channel setting or song setting that carries over into the
-song's repeat (`SST0510`-`SST0512`), the `#path` notice, the runaway-replacement guard, the five
-command hazards — `$F7`'s dead dispatch slot, a `$DD` no note's read-ahead can reach, `#am4`'s
+song's repeat (`SST0510`-`SST0512`), the `#path` notice, the runaway-replacement guard, the six
+command hazards — `$F7`'s dead dispatch slot, a `$DD` no note's read-ahead can reach, one cut off
+by the next note before it reaches its target (`SST0520`), `#am4`'s
 silent `$E4` offset, an arpeggio with more than one loop point (`SST0517`), and one that ends on a
 loop point (`SST0519`) — a remote call that
 points at no body (`SST0509`), and a note pitched past

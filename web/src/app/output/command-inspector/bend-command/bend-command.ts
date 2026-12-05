@@ -8,7 +8,7 @@ import { Slider } from '../../../shared/slider/slider';
 import { CommitAudition } from '../../../state/commit-audition';
 import { EditorStore } from '../../../state/editor-store';
 import { tempoBefore } from '@amk/tokens/dialect';
-import { bendAnchor } from '@amk/tokens/command-hazards';
+import { bendAnchor, bendShortfall } from '@amk/tokens/command-hazards';
 import { BendGraph } from '../bend-graph/bend-graph';
 import { toSigned } from '@amk/core/bytes';
 import { dragPreview } from '../commands/preview';
@@ -186,7 +186,7 @@ export class BendCommand {
    * Where it does ride, the seconds beside the two sliders are unconditional and the
    * song is not: the next key-on overwrites the slide state outright
    * (`main.asm:465-466`), so a `$DD` that outlasts its window is cut off mid-slide and
-   * never reaches the target. `bendAnchor` says how long that window is.
+   * never reaches the target. `bendShortfall` judges it, and `SST0520` says the same.
    */
   protected readonly reachability = computed(() => {
     if (!this.isPitchBend()) {
@@ -216,18 +216,18 @@ export class BendCommand {
         break;
     }
 
-    const { window } = anchor;
-    const delay = this.shownDelay();
-    const span = delay + this.shownDuration();
-    if (delay >= window) {
+    const shortfall = bendShortfall(anchor, this.shownDelay(), this.shownDuration());
+    if (shortfall === null) {
+      return null;
+    }
+
+    const { window } = shortfall;
+    if (shortfall.kind === 'silent') {
       return $localize`:@@inspector.bend.the-slide-has-ticks-before:inspector.bend.the-slide-has-ticks-before ${window}:window:`;
     }
 
-    if (span > window) {
-      return $localize`:@@inspector.bend.the-slide-has-ticks-before-2:inspector.bend.the-slide-has-ticks-before-2 ${window}:window: ${span}:span:`;
-    }
-
-    return null;
+    const { span } = shortfall;
+    return $localize`:@@inspector.bend.the-slide-has-ticks-before-2:inspector.bend.the-slide-has-ticks-before-2 ${window}:window: ${span}:span:`;
   });
 
   protected editable(index: number): boolean {

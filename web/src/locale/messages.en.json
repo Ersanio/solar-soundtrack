@@ -1522,6 +1522,8 @@
     "sst.0518.none": "This $FB's count is {$count}, but no notes follow its duration. AddmusicK takes the count at its word, looks for the notes in what follows, and refuses the song. Write the notes, or change the count.",
     "sst.0518.short": "This $FB's count is {$count}, but its sequence stops after note {$written}. AddmusicK takes the count at its word, looks for the missing notes in what follows, and refuses the song. Make the count match the notes, or write the missing ones.",
     "sst.0519": "This arpeggio ends on a loop point, which points past the end of its notes: the driver then reads the song after this $FB as the arpeggio, and plays its bytes as pitches. Delete the loop point at the end, or write a note after it.",
+    "sst.0520.cut": "This $DD has {$window} ticks before the next note and asks for {$span}, so the slide is cut off partway and never reaches its target. Shorten its delay or duration, or write a tie after it to give it more.",
+    "sst.0520.silent": "This $DD has {$window} ticks before the next note, and its delay alone uses them all, so none of the slide is heard. Shorten its delay, or write a tie after it to give it more.",
     "status.aram": "ARAM {$FREE}",
     "status.b-free": "{$count} B free ({$percent}%)",
     "status.bytes-ms": "{$length} bytes · {$elapsedMs} ms",

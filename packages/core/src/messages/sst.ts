@@ -75,4 +75,6 @@ export const SST = {
 	"0518.ambiguous": (count: string, written: number, command: string) =>
 		$localize`:@@sst.0518.ambiguous:sst.0518.ambiguous ${count}:count: ${written}:written: ${command}:command:`,
 	"0519": () => $localize`:@@sst.0519:sst.0519`,
+	"0520.silent": (window: number) => $localize`:@@sst.0520.silent:sst.0520.silent ${window}:window:`,
+	"0520.cut": (window: number, span: number) => $localize`:@@sst.0520.cut:sst.0520.cut ${window}:window: ${span}:span:`,
 };

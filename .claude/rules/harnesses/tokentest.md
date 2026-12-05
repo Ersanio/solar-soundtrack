@@ -69,7 +69,9 @@ before the next `$DD` gives its last segment up as a frame of its own; a slide a
 has what is left of the frame from its own tick. A loop call is in that list
 and is why the pass takes the whole `TokenIndex`: `(` raises no command at all, so the command list
 alone cannot see it. `SST0506` is then every `$F7` at every dialect, `SST0507` every slide the
-walk-free answer says is stranded, `SST0508` a `$E4` under `#am4` and nowhere else, and `SST0517`
+walk-free answer says is stranded, `SST0520` a warning on one that arms but whose delay, or delay
+and steps, run past that room — the chain whose second slide has 23 ticks and asks for 24
+included, and nothing while its duration is unwritten — `SST0508` a `$E4` under `#am4` and nowhere else, and `SST0517`
 an `$FB` list holding loop points before its last — a warning on the whole run, but not for a list
 that ends in one or is nothing else, nor for one not yet written to its end, nor for a trill's
 interval. A list that ends in one or is nothing else is `SST0519`, severe on the whole run, and a
