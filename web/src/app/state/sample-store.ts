@@ -6,6 +6,7 @@ import {
   blockCount,
   decodeBrr,
   emptySample,
+  loopFrame,
   parseBrr,
   parseSampleBank,
   peaks,
@@ -42,7 +43,8 @@ export interface SampleSlot {
   bytes: number;
   empty: boolean;
   blocks: number;
-  loopOffset: number;
+  /** `null` where the last block does not set the loop flag, whatever the header says. */
+  loopOffset: number | null;
   frames: number;
   envelope: Float32Array;
   important: boolean;
@@ -70,7 +72,8 @@ export interface SampleFile {
 
   // --- kind 'sample' -------------------------------------------------------
   blocks: number;
-  loopOffset: number;
+  /** `null` where the last block does not set the loop flag, whatever the header says. */
+  loopOffset: number | null;
   frames: number;
   /** `WAVEFORM_BUCKETS * 2` min/max pairs in -1..1, for drawing. */
   envelope: Float32Array;
@@ -591,7 +594,7 @@ export class SampleStore {
         bytes: slot.data.length,
         empty: slot.data.length === 0,
         blocks: blockCount(slot),
-        loopOffset: slot.loopOffset,
+        loopOffset: loopFrame(slot) === null ? null : slot.loopOffset,
         frames: pcm.length,
         envelope: peaks(pcm, WAVEFORM_BUCKETS),
       };
@@ -621,17 +624,17 @@ export class SampleStore {
       kind: 'sample',
       error: null,
       blocks: blockCount(sample),
-      loopOffset: sample.loopOffset,
+      loopOffset: loopFrame(sample) === null ? null : sample.loopOffset,
       frames: pcm.length,
       envelope: peaks(pcm, WAVEFORM_BUCKETS),
     };
   }
 
-  /** Decoded PCM for auditioning. Not cached — it is one click, not a render loop. */
-  pcm(name: string, optimized = false): Int16Array | null {
+  /** Decoded PCM and its loop frame for auditioning. Not cached — it is one click, not a render loop. */
+  pcm(name: string, optimized = false): { pcm: Int16Array; loopFrame: number | null } | null {
     const sample =
       (optimized ? this.optimizedByName().get(name) : undefined) ?? this.byName().get(name);
-    return sample ? decodeBrr(sample) : null;
+    return sample ? { pcm: decodeBrr(sample), loopFrame: loopFrame(sample) } : null;
   }
 }
 
@@ -645,7 +648,7 @@ function blank(name: string, bytes: Uint8Array, source: SampleFile['source']): S
     error: null,
     important: false,
     blocks: 0,
-    loopOffset: 0,
+    loopOffset: null,
     frames: 0,
     envelope: new Float32Array(0),
     slotCount: 0,

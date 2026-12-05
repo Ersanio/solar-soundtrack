@@ -19,7 +19,7 @@
   @if (slot.empty) {
     <p i18n="@@samples.empty-slot" class="text-ink-muted font-mono text-xs">samples.empty-slot</p>
   } @else {
-    <amk-sample-wave class="h-6" [d]="row().waveform" />
+    <amk-sample-wave class="h-6" [d]="row().waveform" [loop]="row().loop" [name]="slot.name" />
     <p class="text-ink-muted mt-0.5 font-mono text-xs">{{ row().detail }}</p>
   }
 </div>

@@ -53,16 +53,23 @@
       <p class="text-danger mt-0.5 text-xs leading-relaxed">{{ file.error }}</p>
     } @else if (file.kind === 'bank') {
       <p class="text-ink-muted mt-0.5 font-mono text-xs">{{ row().bank }}</p>
-    } @else if (!row().requested) {
-      <p i18n="@@samples.not-in-this-song" class="text-ink-muted mt-0.5 font-mono text-xs">
-        samples.not-in-this-song
-        {{
-          row().detail // i18n(ph='detail')
-        }}
-      </p>
     } @else {
-      <amk-sample-wave class="mt-1 h-8" [d]="row().waveform" />
-      <p class="text-ink-muted mt-0.5 font-mono text-xs">{{ row().detail }}</p>
+      <amk-sample-wave
+        class="mt-1 h-8"
+        [d]="row().waveform"
+        [loop]="row().loop"
+        [name]="file.name"
+      />
+      @if (row().requested) {
+        <p class="text-ink-muted mt-0.5 font-mono text-xs">{{ row().detail }}</p>
+      } @else {
+        <p i18n="@@samples.not-in-this-song" class="text-ink-muted mt-0.5 font-mono text-xs">
+          samples.not-in-this-song
+          {{
+            row().detail // i18n(ph='detail')
+          }}
+        </p>
+      }
     }
   </div>
 

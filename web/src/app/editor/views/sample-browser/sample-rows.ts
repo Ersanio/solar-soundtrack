@@ -1,3 +1,5 @@
+import { BRR_BLOCK_BYTES } from '@amk/spc/brr';
+
 import type { SampleFile, SampleSlot } from '../../../state/sample-store';
 
 /**
@@ -16,6 +18,8 @@ export interface SlotRow {
   used: boolean;
   requested: boolean;
   waveform: string;
+  /** Where the loop point sits across the waveform, 0..1, or `null` if the sample does not loop. */
+  loop: number | null;
   detail: string;
   size: string;
 }
@@ -31,6 +35,8 @@ export interface FileRow {
   requested: boolean;
   /** Empty when this row does not draw one. */
   waveform: string;
+  /** Where the loop point sits across the waveform, 0..1, or `null` if the sample does not loop. */
+  loop: number | null;
   detail: string;
   size: string;
   /** How much of a bank is actually populated — real banks are rarely full. */
@@ -72,6 +78,12 @@ export function waveform(file: SampleFile | SampleSlot): string {
   return `${top}${bottom}Z`;
 }
 
+/** The loop point's place on the waveform's 0..1 axis, where the frames are spread evenly. */
+function loopAt(file: SampleFile | SampleSlot): number | null {
+  const bytes = file.blocks * BRR_BLOCK_BYTES;
+  return file.loopOffset === null || bytes === 0 ? null : file.loopOffset / bytes;
+}
+
 function detailLabel(file: SampleFile | SampleSlot): string {
   if ('error' in file && file.error) {
     return file.error;
@@ -79,9 +91,9 @@ function detailLabel(file: SampleFile | SampleSlot): string {
 
   const seconds = (file.frames / 32000).toFixed(2);
   const loop =
-    file.loopOffset > 0
-      ? $localize`:@@samples.loop:samples.loop ${file.loopOffset.toLocaleString()}:count:`
-      : $localize`:@@samples.no-loop-point:samples.no-loop-point`;
+    file.loopOffset === null
+      ? $localize`:@@samples.does-not-loop:samples.does-not-loop`
+      : $localize`:@@samples.loop:samples.loop ${file.loopOffset.toLocaleString()}:count:`;
   return $localize`:@@samples.blocks-s:samples.blocks-s ${file.blocks.toLocaleString()}:count: ${seconds}:seconds: ${loop}:loop:`;
 }
 
@@ -89,7 +101,7 @@ function detailLabel(file: SampleFile | SampleSlot): string {
  * One library entry.
  *
  * A row's waveform is built only if it will be drawn, which is why `waveform` is
- * empty for anything unreadable or absent from the song, and why a bank's slots
+ * empty for a bank or anything unreadable, and why a bank's slots
  * are asked for only once it is open.
  */
 export function fileRow(file: SampleFile, context: RowContext): FileRow {
@@ -103,7 +115,8 @@ export function fileRow(file: SampleFile, context: RowContext): FileRow {
     open,
     used: context.used.has(file.name),
     requested,
-    waveform: file.kind === 'sample' && file.error === null && requested ? waveform(file) : '',
+    waveform: file.kind === 'sample' && file.error === null ? waveform(file) : '',
+    loop: loopAt(file),
     detail: detailLabel(file),
     size: `${file.bytes.length.toLocaleString()} B`,
     bank: $localize`:@@samples.slots-non-empty:samples.slots-non-empty ${file.slotCount}:slotCount: ${file.usedSlots}:usedSlots:`,
@@ -125,6 +138,7 @@ export function slotRow(slot: SampleSlot, context: RowContext): SlotRow {
     used: context.used.has(slot.name),
     requested: context.requested.has(slot.name),
     waveform: waveform(slot),
+    loop: loopAt(slot),
     detail: detailLabel(slot),
     size: `${slot.bytes.toLocaleString()} B`,
   };

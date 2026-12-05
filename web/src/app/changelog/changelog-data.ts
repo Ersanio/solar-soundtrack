@@ -10,7 +10,12 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
     date: '5 December 2026',
-    items: ['Fix non-looping samples reporting an error about its loop point'],
+    items: [
+      'Fix non-looping samples reporting an error about its loop point',
+      'Sample library shows the waveform for all samples, not just used ones',
+      'Sample library shows the loop point and playhead on sample waveforms',
+      'Sample library looped samples loop when played',
+    ],
   },
   {
     date: '27 November 2026',

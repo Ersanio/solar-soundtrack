@@ -792,7 +792,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `state-and-editor.md`
 
-- `sample-wave.ts` — A sample's min/max envelope, drawn.
+- `sample-wave.ts` — A sample's min/max envelope, drawn, with its loop point and, while it is auditioned, a playhead.
 
 ## web/src/app/editor/views/sample-browser/slot-row
 

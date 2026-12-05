@@ -48,9 +48,9 @@ export class AuditionButton {
       return;
     }
 
-    const pcm = this.library.pcm(name, this.editor.stockGroup() === 'optimized');
-    if (pcm) {
-      this.audition.play(name, pcm);
+    const decoded = this.library.pcm(name, this.editor.stockGroup() === 'optimized');
+    if (decoded) {
+      this.audition.play(name, decoded.pcm, decoded.loopFrame);
     }
   }
 }

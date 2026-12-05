@@ -142,6 +142,10 @@ export class Audition {
   /** The sample currently being auditioned, for the UI to show. */
   readonly playing = signal<string | null>(null);
 
+  /** Where the sample being auditioned is, 0..1 across its frames, updated every animation frame. */
+  readonly sampleHead = signal<number | null>(null);
+  private headRequest = 0;
+
   /**
    * Whether a render whose answer is still wanted is in flight.
    *
@@ -182,10 +186,13 @@ export class Audition {
    * A sample that sounds an octave off here can still be correct in a song — the
    * `$F3`/`@` tuning is what decides pitch at playback. {@link playNote} is the
    * other question, and answers it by playing the song.
+   *
+   * With a `loopFrame` it plays once and then repeats from that frame to the end until stopped,
+   * as the DSP repeats a sample whose last block sets the loop flag.
    */
-  play(name: string, pcm: Int16Array): void {
+  play(name: string, pcm: Int16Array, loopFrame: number | null = null): void {
     this.stop();
-    this.start(name, pcm, 1);
+    this.start(name, pcm, 1, loopFrame);
   }
 
   /**
@@ -436,6 +443,8 @@ export class Audition {
     // `render` a moment later, and one that is only stopping has nothing coming.
     this.token++;
     this.notePending.set(false);
+    cancelAnimationFrame(this.headRequest);
+    this.sampleHead.set(null);
 
     // Held keys too: a stop is everything this service is sounding.
     for (const [handle, voice] of this.voices) {
@@ -461,11 +470,24 @@ export class Audition {
    * `name` for a sample, so the browser can show which row is sounding; `null`
    * for a note, which belongs to no row.
    */
-  private start(name: string | null, pcm: Int16Array, channels: number): void {
+  private start(
+    name: string | null,
+    pcm: Int16Array,
+    channels: number,
+    loopFrame: number | null = null,
+  ): void {
     try {
       const source = this.sourceOf(pcm, channels);
       if (!source) {
         return;
+      }
+
+      const frames = Math.floor(pcm.length / channels);
+      const loop = loopFrame !== null && loopFrame < frames ? loopFrame : null;
+      if (loop !== null) {
+        source.loop = true;
+        source.loopStart = loop / SPC_SAMPLE_RATE;
+        source.loopEnd = frames / SPC_SAMPLE_RATE;
       }
 
       const context = this.audio();
@@ -481,10 +503,41 @@ export class Audition {
 
       this.source.set(source);
       this.playing.set(name);
+      if (name !== null) {
+        this.follow(source, context.currentTime, frames, loop);
+      }
+
       void context.resume();
     } catch (error) {
       this.editor.fail(errorMessage(error));
     }
+  }
+
+  /** Moves {@link sampleHead} with the sample sounding on `source`, once per animation frame. */
+  private follow(
+    source: AudioBufferSourceNode,
+    startedAt: number,
+    frames: number,
+    loop: number | null,
+  ): void {
+    const step = (): void => {
+      if (this.source() !== source) {
+        this.sampleHead.set(null);
+        return;
+      }
+
+      const context = this.audio();
+      const heard = context.currentTime - startedAt - (context.outputLatency || 0);
+      let frame = Math.max(0, heard * SPC_SAMPLE_RATE);
+      if (loop !== null && frame >= frames) {
+        frame = loop + ((frame - loop) % (frames - loop));
+      }
+
+      this.sampleHead.set(Math.min(frame / frames, 1));
+      this.headRequest = requestAnimationFrame(step);
+    };
+
+    step();
   }
 
   /** The one context, built on the first thing that needs it. */
