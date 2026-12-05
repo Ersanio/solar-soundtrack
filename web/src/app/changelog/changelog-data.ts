@@ -10,7 +10,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
     date: '6 December 2026',
-    items: ['Warning for pitch bends cut off by the next note (SST0520)'],
+    items: ['Add warning for pitch bends cut off by the next note (SST0520, can be suppressed)'],
   },
   {
     date: '5 December 2026',

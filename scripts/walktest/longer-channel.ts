@@ -100,10 +100,17 @@ section("a channel longer than the song is reported, not drawn");
 
 /**
  * The running driver's ARAM a few ticks into the repeat, for the walk's account
- * of what a pass carries over to be checked against.
+ * of what a pass carries over to be checked against, with the DSP's registers
+ * there, and both the same few ticks past the loop point on the first pass.
  */
 const repeatPlayer = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
-export function aramInRepeat(source: string): { aram: Uint8Array | null; timeline: SongTimeline } {
+export function aramInRepeat(source: string): {
+	aram: Uint8Array | null;
+	dsp: Uint8Array | null;
+	firstDsp: Uint8Array | null;
+	firstAram: Uint8Array | null;
+	timeline: SongTimeline;
+} {
 	const { result, timeline } = build(source);
 	repeatPlayer.loadSpc(
 		buildSpc({
@@ -118,6 +125,8 @@ export function aramInRepeat(source: string): { aram: Uint8Array | null; timelin
 	const phase = createTickPhase();
 	let seeded = false;
 	let ticks = 0;
+	let firstDsp: Uint8Array | null = null;
+	let firstAram: Uint8Array | null = null;
 	for (let poll = 0; poll < 30 * TICK_POLL_HZ; poll++) {
 		repeatPlayer.renderView(SPC_SAMPLE_RATE / TICK_POLL_HZ);
 		const aram = repeatPlayer.aram();
@@ -128,10 +137,15 @@ export function aramInRepeat(source: string): { aram: Uint8Array | null; timelin
 		}
 
 		ticks += sawTick(phase, aram);
+		if (firstDsp === null && ticks >= (timeline.loopTick ?? 0) + 8) {
+			firstDsp = repeatPlayer.dspRegisters().slice();
+			firstAram = aram.slice();
+		}
+
 		if (ticks >= timeline.ticks + 8) {
-			return { aram: aram.slice(), timeline };
+			return { aram: aram.slice(), dsp: repeatPlayer.dspRegisters().slice(), firstDsp, firstAram, timeline };
 		}
 	}
 
-	return { aram: null, timeline };
+	return { aram: null, dsp: null, firstDsp, firstAram, timeline };
 }

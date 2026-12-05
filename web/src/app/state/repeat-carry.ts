@@ -5,7 +5,8 @@
  * The driver sets these only when a song starts (`PlaySong`, `main.asm:2082-2206`),
  * so whatever a pass ends on carries into the repetition. Each is judged where
  * the loop starts: at its first note or rest, after any command written ahead
- * of it. The walk says which settings differ (`SongTimeline.carries`); this
+ * of it; the transposition at each channel's first note, which reads it as it
+ * keys on. The walk says which settings differ (`SongTimeline.carries`); this
  * names them. The tempo is here rather than beside `unreachableChannels` in
  * `@amk/spc` because the tempo a song starts at is `@amk/tokens`'
  * `DEFAULT_TEMPO`, which that package may not reach.
@@ -19,7 +20,7 @@ import {
 import { hex2, hexBytes } from '@amk/core/hex';
 import { SST } from '@amk/core/messages/sst';
 import type { CommandAddress, CompileResult, Diagnostic, Span } from '@amk/core/types';
-import type { SettingCarry, SettingCommand } from '@amk/spc/repeat-settings';
+import type { HeardCarry, SettingCarry, SettingCommand } from '@amk/spc/repeat-settings';
 import type { SongTimeline, TempoChange } from '@amk/spc/song-walk';
 import { type Command, type TokenIndex, commandStartingAt, tokenize } from '@amk/tokens';
 import { parseTimeInForce } from '@amk/tokens/commands/in-force';
@@ -44,6 +45,8 @@ export interface RepeatFinding {
   toggle: boolean;
   /** The remote code reset the message names, where it names one. */
   reset: string | null;
+  /** For a song setting a note reads as it keys on, the channel to write it on. */
+  heardOn: number | null;
 }
 
 /**
@@ -120,6 +123,7 @@ export function repeatTempoFindings(
       repeat: text !== null && span ? text.slice(span.start, span.end) : `t${again}`,
       toggle: false,
       reset: null,
+      heardOn: null,
     },
   ];
 }
@@ -238,6 +242,10 @@ export function repeatSettingFindings(
   };
 
   return timeline.carries.map((carry: SettingCarry): RepeatFinding => {
+    if (carry.heard !== null) {
+      return heardFinding(carry, carry.heard, written);
+    }
+
     const repeat = written(carry.repeat);
     const first = carry.first === null ? null : written(carry.first).text;
     const { channel } = carry;
@@ -273,6 +281,61 @@ export function repeatSettingFindings(
       repeat: repeat.text,
       toggle,
       reset,
+      heardOn: null,
     };
   });
+}
+
+/** The transposition and velocity table a song starts at, as written. */
+const START_WRITTEN: Partial<Record<SettingCarry['setting'], string>> = {
+  transpose: '$E4 $00',
+  velocityTable: '$FA $06 $00',
+};
+
+/**
+ * `SST0512` for the transposition and the velocity table, which are heard where a
+ * channel reads them: named on that channel. Where a higher channel set it on that
+ * tick, after the read, that command is the one underlined and the one to write on
+ * the channel instead.
+ */
+function heardFinding(
+  carry: SettingCarry,
+  heard: HeardCarry,
+  written: (command: SettingCommand) => { span: Span | null; text: string },
+): RepeatFinding {
+  const { channel, late, kept } = heard;
+  const first =
+    carry.first === null ? (START_WRITTEN[carry.setting] ?? '') : written(carry.first).text;
+  const repeat = written(carry.repeat);
+  const lateWritten = late === null ? null : written(late.by);
+  const q = kept === null ? null : written(kept.q);
+  const velocity = carry.setting === 'velocityTable';
+  let message: string;
+  let fix: string | null;
+  if (lateWritten !== null) {
+    message = (velocity ? SST['0512.velocity.order'] : SST['0512.order'])(
+      lateWritten.text,
+      channel,
+      first,
+      repeat.text,
+    );
+    fix = lateWritten.text;
+  } else if (q !== null) {
+    message = SST['0512.velocity.kept'](repeat.text, channel, first, q.text);
+    fix = kept?.settled === true ? `${first} ${q.text}` : null;
+  } else {
+    message = (velocity ? SST['0512.velocity'] : SST['0512.key-on'])(repeat.text, channel, first);
+    fix = first;
+  }
+
+  const span = (lateWritten ?? repeat).span ?? q?.span ?? NOWHERE;
+  return {
+    diagnostic: { severity: 'severe', code: 'SST0512', message, span },
+    channel: null,
+    first: fix,
+    repeat: repeat.text,
+    toggle: false,
+    reset: null,
+    heardOn: channel,
+  };
 }

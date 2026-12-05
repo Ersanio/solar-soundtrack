@@ -76,3 +76,7 @@ entry goes there, with its line here, in the same change.
 - **One code per setting that carries into the repeat, worded for that setting** — `SST0511`,
   `SST0512`, `repeat-settings.ts`, `SST0510`
 - **Judging remote code at the loop's first rest, as every other setting is**
+- **Judging the transposition at the loop tick, as the other song settings are** — `songCarries`,
+  `KEY_ON_SONG_SETTINGS`
+- **Judging the velocity table at the loop tick, as a setting every note reads** — `velocityCarry`,
+  `$0211+x`

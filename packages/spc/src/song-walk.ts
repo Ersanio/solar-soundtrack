@@ -84,6 +84,9 @@ import { PERCUSSION_SLOTS } from "./instruments";
 import type { Diagnostic, NoteAddress } from "@amk/core/types";
 import {
 	type ChannelSetting,
+	type ChannelVelocity,
+	type QRead,
+	type LoopNote,
 	type SettingCarry,
 	type SettingChange,
 	type SettingCommand,
@@ -254,6 +257,12 @@ interface Track {
 	atLoop: Readonly<Record<ChannelSetting, SettingState>> | null;
 	/** {@link settings} at the first note after it, which a tie or rest is not. */
 	atLoopNote: Readonly<Record<ChannelSetting, SettingState>> | null;
+	/** That note as the song settings stood, for the ones a note reads as it keys on. */
+	loopNote: LoopNote | null;
+	/** The velocity table in force when the channel last read a `q` byte. */
+	velocityTable: SettingState;
+	/** A `q` byte was read after the loop point, before {@link loopNote}. */
+	readInLoop: boolean;
 	/** How much of {@link loopHead} ran before {@link atLoop}. */
 	headToFirst: number;
 	/** {@link atLoop} was taken at a rest or a tie. */
@@ -484,6 +493,9 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			loopHead: null,
 			atLoop: null,
 			atLoopNote: null,
+			loopNote: null,
+			velocityTable: songStart().velocityTable,
+			readInLoop: false,
 			headToFirst: 0,
 			startsOnRest: false,
 			soundingAtLoop: false,
@@ -526,7 +538,6 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		transpose: 0,
 		tempo: 0,
 		globalVolume: null as number | null,
-		secondVelocityTable: true,
 		/** `!WaitTime`, which `$F4 $02` flips between 2 and 1 for every channel at once. */
 		waitTime: WAIT_TIME,
 		/** The hot patches the next `$FB` reads; `null` where a preset leaves them unknown. */
@@ -546,6 +557,9 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 	let tempoAtEnd: TempoChange | null = null;
 	/** Every change to a song setting, in driver order, for the loop tick to be read off once known. */
 	const songChanges: SongChange[] = [];
+	/** Every `q` byte read after its channel's loop point on the first pass, in driver order. */
+	const qReads: QRead[] = [];
+	let velocityAtEnd: ChannelVelocity[] | null = null;
 	let channelsAtEnd: Readonly<Record<ChannelSetting, SettingState>>[] | null = null;
 	let songAtEnd: Readonly<Record<SongSetting, SettingState>> | null = null;
 	let phraseEnded = false;
@@ -580,7 +594,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 					shared.settings[change.setting] = { values, by };
 				}
 
-				songChanges.push({ tick: track.ticks, repeats: track.repeating, change, by });
+				songChanges.push({ tick: track.ticks, channel, repeats: track.repeating, change, by });
 			}
 		}
 	};
@@ -801,6 +815,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 						tempoAtEnd = lastTempo;
 						channelsAtEnd = tracks.map((each) => ({ ...each.settings }));
 						songAtEnd = { ...shared.settings };
+						velocityAtEnd = tracks.map((each) => ({ q: each.settings.quantization, table: each.velocityTable }));
 					}
 
 					track.at = -1;
@@ -840,8 +855,16 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				if (next !== undefined && next < NOTE_LOWEST) {
 					track.state.quantization = next;
 					track.state.gate = NOTE_DURATIONS[(next >> 4) & 7];
-					track.state.velocity =
-						VELOCITY_VALUES[(next & 0x0f) + (shared.secondVelocityTable ? NSPC_VELOCITY_OFFSET : 0)];
+					// `main.asm:2374-2375` tests the table against zero, so anything
+					// non-zero is the N-SPC half; `settingChanges` keeps it as 0 or 1.
+					const table = shared.settings.velocityTable;
+					track.state.velocity = VELOCITY_VALUES[(next & 0x0f) + (table.values[0] > 0 ? NSPC_VELOCITY_OFFSET : 0)];
+					track.velocityTable = table;
+					if (track.loopHead !== null && !phraseEnded) {
+						qReads.push({ channel, at: songChanges.length, tick: track.ticks, q: next, table });
+						track.readInLoop ||= track.atLoopNote === null;
+					}
+
 					track.snapshot = null;
 					// The frame's own address, which is how `noteMap` knows the note.
 					recordSettings(channel, track, aramAddress + track.frameAt, [next], true);
@@ -890,6 +913,12 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 
 			if (keysOn) {
 				track.atLoopNote = track.startsOnRest ? { ...track.settings } : track.atLoop;
+				track.loopNote = {
+					at: songChanges.length,
+					tick: track.ticks,
+					settings: { ...shared.settings },
+					velocity: { q: track.settings.quantization, table: track.velocityTable, readInLoop: track.readInLoop },
+				};
 			}
 		}
 
@@ -1190,12 +1219,6 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				dirty = false;
 				break;
 			case VCMD.Settings:
-				// `$FA $06` picks the velocity table. `main.asm:2374-2375` tests it
-				// against zero, so anything non-zero is the N-SPC half.
-				if (arg(0) === 0x06) {
-					shared.secondVelocityTable = arg(1) !== 0;
-				}
-
 				// A preset or the bits themselves, which the next `$FB` and every read-ahead read.
 				if (arg(0) === 0x7f || arg(0) === 0xfe) {
 					shared.patches = hotPatchesAfter(arg(0), [...song.subarray(argAt + 1, track.at + length)]);
@@ -1402,7 +1425,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		carries:
 			resolvedLoopTick === null || truncated || resolvedLoopTick >= ticks
 				? []
-				: carriesAt(resolvedLoopTick, ticks, channelsAtEnd, songAtEnd),
+				: carriesAt(resolvedLoopTick, ticks, channelsAtEnd, songAtEnd, velocityAtEnd),
 		// Sorted rather than pushed in order: a `$DD` is raised on the tick of the
 		// note that read it, which is behind the tick the byte was reached at, so
 		// `c4 v200 $DD …` records the two the other way round. Stable, so within one
@@ -1446,8 +1469,9 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		passTicks: number,
 		channels: readonly Readonly<Record<ChannelSetting, SettingState>>[] | null,
 		wide: Readonly<Record<SongSetting, SettingState>> | null,
+		velocities: readonly ChannelVelocity[] | null,
 	): SettingCarry[] {
-		if (channels === null || wide === null) {
+		if (channels === null || wide === null || velocities === null) {
 			return [];
 		}
 
@@ -1471,7 +1495,14 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 							channels[channel],
 						),
 			),
-			...songCarries(songChanges, at, wide),
+			...songCarries(
+				songChanges,
+				at,
+				wide,
+				tracks.map((track) => track.loopNote),
+				qReads,
+				velocities,
+			),
 		];
 
 		// One `@` both sets the instrument and silences `n`; the setting named

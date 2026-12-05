@@ -199,7 +199,14 @@ each warns where changed inside the loop and is quiet where written at the loop 
 the loop start fixes nothing, and the running driver's volume, instrument, legato, echo, master
 volume, transpose, fine tune and tremolo registers a few ticks into the repeat are what the walk
 says carried, and so is a glissando's count, which only a pitched note under `$FB $81` takes down,
-from 1 under the 1.0.9 hot patch. Remote code a rest cannot run is judged at the loop's first note, held to the driver
+from 1 under the 1.0.9 hot patch. An `$E4` a higher channel runs on the tick a lower one keys its
+first note of the loop on reaches that note only on the repeat, held to voice 0's pitch register
+on both passes, and a reset written on the lower channel, or one that channel starts on a rest
+for, is quiet. The velocity table is held to `$0211` on both passes: a table no `q` byte reads is
+quiet, one a `[ ]` in the loop reads or the loop's first note keeps is reported, and so is one a
+higher channel sets after `#0` reads its `q` at the loop start, while a song with no `/` is quiet
+on `#amk 2` and up, whose leading `$FA $06 $01` puts it back each pass, and reported under
+`#amk 1`. Remote code a rest cannot run is judged at the loop's first note, held to the driver
 the same way: a rest runs no key-on code, and a type 3 keeps a voice on through the loop's first
 rest only under legato or on a channel the phrase change cuts short.
 

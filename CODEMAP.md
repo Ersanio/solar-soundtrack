@@ -199,12 +199,12 @@ something in the directory, which load by themselves when such a file is opened.
 - `player.ts` (300+ lines) — SPC700 playback.
 - `protocol.ts` — The message contract between `player.ts` on the page and `worklet.ts` on the audio thread.
 - `render.ts` — A whole song rendered to PCM and wrapped as a `.wav`: the intro, the loop twice and a fade, as the ID666 tag `export.ts` writes describes it.
-- `repeat-settings.ts` (500+ lines) — The driver settings a looping song can carry from the end of one pass into the next.
+- `repeat-settings.ts` (750+ lines) — The driver settings a looping song can carry from the end of one pass into the next.
 - `slots.ts` — The slots of driver state a VCMD writes or clears, which is how the song walk names the command a note sounds under.
 - `song-walk-types.ts` (300+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
-  - `KEY_COUNT`:117 `vcmdLength`:137 `readAhead`:173 `remoteReach`:347 `walkSong`:389 `listOf`:1504
-  - `unreachableChannels`:1521
+  - `KEY_COUNT`:120 `vcmdLength`:140 `readAhead`:176 `remoteReach`:356 `walkSong`:398 `listOf`:1535
+  - `unreachableChannels`:1552
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
 
@@ -1191,7 +1191,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `pitch-range.ts` — `SST0513`, `SST0514` and `SST0515` — a note pitched past what its instrument can play, and a vibrato or an arpeggio that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
-- `repeat-carry.ts` — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
+- `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
 - `sample-song.ts` — The song a fresh editor opens on.
 - `sample-store.ts` (500+ lines) — The sample library: the bundled `.brr` files plus whatever the user has uploaded over or alongside them.
 - `silent-arpeggio.ts` — `SST0516` — a note under an arpeggio that never takes a step, and so is never keyed on.

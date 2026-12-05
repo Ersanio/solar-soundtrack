@@ -18,6 +18,45 @@ expectFix("volume", "#amk 4\n#0 v200 / o4 c4 v150 c4", "SST0511", "#amk 4\n#0 v2
 expectFix("master volume", "#amk 4\n#0 w200 / o4 c4 w150 c4", "SST0512", "#amk 4\n#0 w200 / w200 o4 c4 w150 c4");
 expectNoFix("back to the start value", "#amk 4\n#0 / o4 c4 v150 c4", "SST0511");
 
+section("a transposition is written on the channel whose first note of the loop hears it");
+expectFix(
+	"an $E4 $00 another channel runs too late",
+	"#amk 4\n#0 o4 c4 $E4 $05 d4\n#1 $E4 $00 r4 r4",
+	"SST0512",
+	"#amk 4\n#0 o4 $E4 $00 c4 $E4 $05 d4\n#1 $E4 $00 r4 r4",
+);
+expectFix(
+	"an $E4 another channel runs too late",
+	"#amk 4\n#0 o4 c4 d4\n#1 $E4 $05 r4 r4",
+	"SST0512",
+	"#amk 4\n#0 o4 $E4 $05 c4 d4\n#1 $E4 $05 r4 r4",
+);
+expectFix(
+	"an $E4 partway through",
+	"#amk 4\n#0 o4 c4 d4\n#1 r4 $E4 $05 r4",
+	"SST0512",
+	"#amk 4\n#0 o4 $E4 $00 c4 d4\n#1 r4 $E4 $05 r4",
+);
+
+section("a velocity table is written where the channel reads its q");
+expectFix(
+	"a velocity table another channel sets too late",
+	"#amk 4\n#0 q7F o4 c4 / q7F d4 e4\n#1 r4 / $FA $06 $00 r4 r4",
+	"SST0512",
+	"#amk 4\n#0 q7F o4 c4 / $FA $06 $00 q7F d4 e4\n#1 r4 / $FA $06 $00 r4 r4",
+);
+expectFix(
+	"a velocity the loop's first note keeps",
+	"#amk 4\n#0 q7F o4 c4 / d4 $FA $06 $00 q7E e4 q7F f4",
+	"SST0512",
+	"#amk 4\n#0 q7F o4 c4 / $FA $06 $01 q7F d4 $FA $06 $00 q7E e4 q7F f4",
+);
+expectNoFix(
+	"a kept velocity whose table changed before the loop",
+	"#amk 4\n#0 q7F o4 c4 $FA $06 $00 / d4 e4 q7E f4 q7F f4",
+	"SST0512",
+);
+
 section("remote code carried over is cancelled with the reset the message names");
 expectFix(
 	"remote key-on",

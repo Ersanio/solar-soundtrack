@@ -10,6 +10,13 @@
  *
  * The tempo is the one such setting kept apart, as `SongTimeline.tempoAtEnd`.
  *
+ * The transposition is read by a note as it keys on (`main.asm:439-440`), and
+ * on any tick the voices run in channel order, so it is judged at each
+ * channel's first note of the loop rather than at the loop tick: an `$E4` on
+ * `#1` comes after a note `#0` keys on in the same tick. The velocity table is
+ * read only with a `q` byte (`main.asm:2374-2380`), so it is judged at each `q`
+ * byte read in the loop, in the same order, and at a loop that starts with none.
+ *
  * A setting is judged at the loop's first note or rest, except remote code a
  * rest cannot read, which is judged at the loop's first note:
  *   - A key-on code runs only as a note keys on (`NormalNote`, `main.asm:388-429`).
@@ -34,7 +41,13 @@
  *   - Anything inside a `$FC` body, which the walk does not follow.
  */
 
-import { FIRST_PERCUSSION_NOTE, FIRST_VCMD, VCMD } from "@amk/core/hardcoded-tables";
+import {
+	FIRST_PERCUSSION_NOTE,
+	FIRST_VCMD,
+	NSPC_VELOCITY_OFFSET,
+	VCMD,
+	VELOCITY_VALUES,
+} from "@amk/core/hardcoded-tables";
 
 /** Settings the driver keeps per channel. */
 export const CHANNEL_SETTINGS = [
@@ -109,7 +122,55 @@ export interface SettingCarry {
 	repeat: SettingCommand;
 	/** Found at a rest the loop starts with, before its first note. Always false for a song setting. */
 	onRest: boolean;
+	/**
+	 * For the transposition and the velocity table, which are heard where a channel reads them,
+	 * the channel that hears the difference; otherwise `null`.
+	 */
+	heard: HeardCarry | null;
 }
+
+/** The channel that reads a song setting differently on the repeat. */
+export interface HeardCarry {
+	channel: number;
+	/** The change a higher channel ran on the tick the channel read it, after the read, if one did. */
+	late: { by: SettingCommand; channel: number } | null;
+	/**
+	 * The velocity table only: the loop's first note reads no `q` byte and keeps the velocity of
+	 * the last one, `q`. `settled` is that byte's table still standing at the note, so writing the
+	 * table and the `q` there leaves the first pass as it is.
+	 */
+	kept: { q: SettingCommand; settled: boolean } | null;
+}
+
+/** The `q` byte a channel last read, and the velocity table in force as it did. */
+export interface ChannelVelocity {
+	q: SettingState;
+	table: SettingState;
+}
+
+/** A channel's first note after the loop point on the first pass. */
+export interface LoopNote {
+	/** How many song changes the driver had run before it keyed on. */
+	at: number;
+	tick: number;
+	/** The song settings it keyed on under. */
+	settings: Readonly<Record<SongSetting, SettingState>>;
+	/** The velocity it keyed on at, and whether a `q` byte was read for it after the loop point. */
+	velocity: ChannelVelocity & { readInLoop: boolean };
+}
+
+/** A `q` byte read after its channel's loop point, on the first pass. */
+export interface QRead {
+	channel: number;
+	/** How many song changes the driver had run before it read the byte. */
+	at: number;
+	tick: number;
+	q: number;
+	table: SettingState;
+}
+
+/** Song settings a note reads as it keys on (`NormalNote`, `main.asm:439-440`; `PercNote` falls into it). */
+export const KEY_ON_SONG_SETTINGS: ReadonlySet<SongSetting> = new Set(["transpose"]);
 
 /** Where a channel's loop starts, as the first pass plays it. */
 export interface LoopStart {
@@ -507,7 +568,7 @@ export function channelCarries(
 		) {
 			return keyOf(setting, first.values) === keyOf(setting, repeat)
 				? []
-				: [{ setting, channel, first: first.by, repeat: carried, onRest: start.startsOnRest }];
+				: [{ setting, channel, first: first.by, repeat: carried, onRest: start.startsOnRest, heard: null }];
 		}
 
 		if (start.atNote === null) {
@@ -517,13 +578,14 @@ export function channelCarries(
 		const atNote = start.atNote[setting];
 		return keyOf(setting, atNote.values) === keyOf(setting, again(setting, start.head.length))
 			? []
-			: [{ setting, channel, first: atNote.by, repeat: carried, onRest: false }];
+			: [{ setting, channel, first: atNote.by, repeat: carried, onRest: false, heard: null }];
 	});
 }
 
 /** A song setting's change, on the tick the driver ran it. */
 export interface SongChange {
 	tick: number;
+	channel: number;
 	/** Read after its channel reached the point the song loops back to. */
 	repeats: boolean;
 	change: SettingChange;
@@ -534,13 +596,27 @@ export interface SongChange {
  * The song settings that differ where the loop starts: everything up to the loop
  * tick on the first pass, and on the repeat what the pass ended on with the
  * loop tick's repeating changes run again — the rule `tempoAtEnd` is read by.
+ * Two are judged where a channel reads them instead: a {@link KEY_ON_SONG_SETTINGS}
+ * member at each channel's first note of the loop, by {@link keyOnCarry}, and the
+ * velocity table at each `q` byte, by {@link velocityCarry}.
  */
 export function songCarries(
 	changes: readonly SongChange[],
 	loopTick: number,
 	atEnd: Readonly<Record<SongSetting, SettingState>>,
+	loopNotes: readonly (LoopNote | null)[],
+	reads: readonly QRead[],
+	velocityAtEnd: readonly ChannelVelocity[],
 ): SettingCarry[] {
 	return SONG_SETTINGS.flatMap((setting): SettingCarry[] => {
+		if (KEY_ON_SONG_SETTINGS.has(setting)) {
+			return keyOnCarry(setting, changes, atEnd, loopNotes);
+		}
+
+		if (setting === "velocityTable") {
+			return velocityCarry(changes, atEnd, loopNotes, reads, velocityAtEnd);
+		}
+
 		let first: SettingState = { values: START[setting], by: null };
 		let again = atEnd[setting].values;
 		for (const entry of changes) {
@@ -565,6 +641,152 @@ export function songCarries(
 		const carried = atEnd[setting].by;
 		return carried === null || keyOf(setting, first.values) === keyOf(setting, again)
 			? []
-			: [{ setting, channel: null, first: first.by, repeat: carried, onRest: false }];
+			: [{ setting, channel: null, first: first.by, repeat: carried, onRest: false, heard: null }];
 	});
+}
+
+/** The setting on the repeat where the first pass had run `at` changes: the pass's end with the repeating ones run again. */
+function onRepeat(
+	setting: SongSetting,
+	changes: readonly SongChange[],
+	atEnd: Readonly<Record<SongSetting, SettingState>>,
+	at: number,
+): readonly number[] {
+	let values = atEnd[setting].values;
+	for (const entry of changes.slice(0, at)) {
+		if (entry.repeats && entry.change.setting === setting) {
+			values = entry.change.apply(values);
+		}
+	}
+
+	return values;
+}
+
+/** The last change to `setting` a higher channel ran on `tick` after the read at `at`. */
+function lateChange(
+	setting: SongSetting,
+	changes: readonly SongChange[],
+	at: number,
+	tick: number,
+): HeardCarry["late"] {
+	const late = changes
+		.slice(at)
+		.filter((entry) => entry.tick === tick && entry.change.setting === setting)
+		.at(-1);
+	return late === undefined ? null : { by: late.by, channel: late.channel };
+}
+
+/**
+ * The lowest channel whose first note of the loop keys on under a different
+ * value on the repeat. A later change replays the same in both passes, so the
+ * first note is the only one to judge.
+ */
+function keyOnCarry(
+	setting: SongSetting,
+	changes: readonly SongChange[],
+	atEnd: Readonly<Record<SongSetting, SettingState>>,
+	loopNotes: readonly (LoopNote | null)[],
+): SettingCarry[] {
+	const carried = atEnd[setting].by;
+	if (carried === null) {
+		return [];
+	}
+
+	for (const [channel, note] of loopNotes.entries()) {
+		if (note === null) {
+			continue;
+		}
+
+		const first = note.settings[setting];
+		if (keyOf(setting, first.values) === keyOf(setting, onRepeat(setting, changes, atEnd, note.at))) {
+			continue;
+		}
+
+		return [
+			{
+				setting,
+				channel: null,
+				first: first.by,
+				repeat: carried,
+				onRest: false,
+				heard: { channel, late: lateChange(setting, changes, note.at, note.tick), kept: null },
+			},
+		];
+	}
+
+	return [];
+}
+
+/** A `q` byte's velocity under a table (`main.asm:2374-2380`). */
+function velocityOf(q: number, table: readonly number[]): number {
+	return VELOCITY_VALUES[(q & 0x0f) + (table[0] > 0 ? NSPC_VELOCITY_OFFSET : 0)];
+}
+
+/**
+ * The velocity table is read only with a `q` byte, and the velocity it gives
+ * stands until the channel's next one (`main.asm:2374-2380`). So the repeat
+ * differs where a `q` byte in the loop is read under another table, or where a
+ * channel's loop starts without one and keeps a velocity read under another.
+ * A `q` byte of another value is the quantization's carry, not this one.
+ */
+function velocityCarry(
+	changes: readonly SongChange[],
+	atEnd: Readonly<Record<SongSetting, SettingState>>,
+	loopNotes: readonly (LoopNote | null)[],
+	reads: readonly QRead[],
+	velocityAtEnd: readonly ChannelVelocity[],
+): SettingCarry[] {
+	const setting = "velocityTable";
+	const carried = atEnd[setting].by;
+	for (const read of reads) {
+		if (
+			carried === null ||
+			velocityOf(read.q, read.table.values) === velocityOf(read.q, onRepeat(setting, changes, atEnd, read.at))
+		) {
+			continue;
+		}
+
+		return [
+			{
+				setting,
+				channel: null,
+				first: read.table.by,
+				repeat: carried,
+				onRest: false,
+				heard: { channel: read.channel, late: lateChange(setting, changes, read.at, read.tick), kept: null },
+			},
+		];
+	}
+
+	for (const [channel, note] of loopNotes.entries()) {
+		const end = velocityAtEnd[channel];
+		if (note === null || note.velocity.readInLoop || end.table.by === null) {
+			continue;
+		}
+
+		const { q, table } = note.velocity;
+		const [byte] = q.values;
+		if (
+			q.by === null ||
+			byte < 0 ||
+			byte !== end.q.values[0] ||
+			velocityOf(byte, table.values) === velocityOf(byte, end.table.values)
+		) {
+			continue;
+		}
+
+		const settled = keyOf(setting, note.settings[setting].values) === keyOf(setting, table.values);
+		return [
+			{
+				setting,
+				channel: null,
+				first: table.by,
+				repeat: end.table.by,
+				onRest: false,
+				heard: { channel, late: null, kept: { q: q.by, settled } },
+			},
+		];
+	}
+
+	return [];
 }

@@ -87,7 +87,7 @@ function fixFor(song: CompiledSong, finding: RepeatFinding): Fix[] {
   }
 
   const text = finding.reset ?? finding.first;
-  const channel = finding.channel ?? playing(song)[0]?.channel;
+  const channel = finding.channel ?? finding.heardOn ?? playing(song)[0]?.channel;
   const at = text === null || channel === undefined ? null : loopStartOf(song, channel);
   if (text === null || at === null) {
     return [];

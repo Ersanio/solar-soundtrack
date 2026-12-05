@@ -116,6 +116,30 @@ section("a setting that carries over into the repeat is reported");
 		["a type the driver never runs", "(!1)[$E7 $FF]\n#0 o4 c4 (!1, 9) c4", false],
 		["a w the pass ends back on", "#0 w200 / o4 c4 w150 c4 w200 c4", false],
 		["an $E4 inside the loop", "#0 / o4 c4 $E4 $01 c4", true],
+		// A note reads `$E4` as it keys on, and on any tick the channels run lowest first.
+		["an $E4 at the start of #1, after #0's first note", "#0 o4 c4 d4\n#1 $E4 $05 r4 r4", true],
+		["an $E4 $00 on #1 too late for #0", "#0 o4 c4 $E4 $05 d4\n#1 $E4 $00 r4 r4", true],
+		["that $E4 $00 on #0", "#0 $E4 $00 o4 c4 $E4 $05 d4\n#1 r4 r4", false],
+		["that $E4 $00 on #1, with #0 starting on a rest", "#0 r4 o4 d4 $E4 $05 e4\n#1 $E4 $00 r4 r4 r4", false],
+		["an $E4 at #1's loop start, after #0's", "#0 o4 c4 / d4 e4\n#1 r4 / $E4 $05 r4 r4", true],
+		["an $E4 on #2, before #3's note and after #0's", "#0 o4 c4 d4\n#2 $E4 $05 r4 r4\n#3 o4 c4 d4", true],
+		["an $E4 on #2 with #0 and #1 silent", "#0 r4 r4\n#2 $E4 $05 r4 r4\n#3 o4 c4 d4", false],
+		["an $E4 at the very end of #1, which never runs", "#0 o4 c4 d4\n#1 r4 r4 $E4 $05", false],
+		// The velocity table is read only with a `q` byte, whose velocity stands until the next.
+		["a velocity table no q reads before the song ends", "#0 q7F o4 c4 / d4 e4 $FA $06 $00 f4", false],
+		["a velocity table a [ ] in the loop reads", "#0 q7F o4 c4 / [d4]1 e4 $FA $06 $00 f4", true],
+		["a velocity table the loop's first note keeps", "#0 q7F o4 c4 / d4 $FA $06 $00 q7E e4 q7F f4", true],
+		[
+			"a velocity table that loop starts by setting again",
+			"#0 q7F o4 c4 / $FA $06 $01 q7F d4 $FA $06 $00 q7E e4 q7F f4",
+			false,
+		],
+		["with no /, a velocity table changed on #1", "#0 q7F o4 c4 d4\n#1 $FA $06 $00 r4 r4", false],
+		[
+			"a velocity table on #1 after #0's q at the loop start",
+			"#0 q7F o4 c4 / q7F d4 e4\n#1 r4 / $FA $06 $00 r4 r4",
+			true,
+		],
 		["echo turned on inside the loop", "#0 / o4 c4 $EF $FF $30 $30 c4", true],
 		["echo set before the loop", "#0 $EF $FF $30 $30 / o4 c4 c4", false],
 		["one channel's echo switched inside the loop", "#0 $EF $00 $30 $30 / o4 c4 $F4 $03 c4", true],
@@ -153,6 +177,17 @@ section("a setting that carries over into the repeat is reported");
 	check(
 		"an @ that both changes the instrument and silences an n is reported once",
 		warn(song("#0 n1F / o4 c4 @2 c4")).length === 1,
+	);
+
+	const late = song("#0 o4 c4 $E4 $05 d4\n#1 $E4 $00 r4 r4");
+	const [order] = warn(late);
+	check(
+		"an $E4 another channel runs after the note points at it, and names the channel to write it on",
+		order?.code === "SST0512" &&
+			order.span.start > late.indexOf("#1") &&
+			textOf(late, order) === "$E4 $00" &&
+			order.message.includes("#0"),
+		`${textOf(late, order)} ${order?.message}`,
 	);
 
 	// Remote code is told by its type, and named with the reset that cancels it.
@@ -312,6 +347,74 @@ section("a setting that carries over into the repeat is reported");
 			`with ${name}, the driver carries what the walk says`,
 			heard === expected && found === (reported ? 1 : 0),
 			`driver ${heard}, ${found} reported`,
+		);
+	}
+
+	// Voice 0's pitch register a few ticks past the loop point, on the first pass
+	// and on the repeat: an `$E4` on `#1` on the tick `#0` keys a note on reaches
+	// that note only on the next pass.
+	for (const [name, body, reported] of [
+		["an $E4 $00 on #1 too late for #0", "#0 o4 c4 d4 $E4 $05 e4\n#1 $E4 $00 r4 r4 r4", true],
+		["that $E4 $00 on #0", "#0 $E4 $00 o4 c4 d4 $E4 $05 e4\n#1 r4 r4 r4", false],
+		["an $E4 at the start of #1", "#0 o4 c4 d4 e4\n#1 $E4 $05 r4 r4 r4", true],
+		["an $E4 at #1's loop start", "#0 o4 c4 / d4 e4\n#1 r4 / $E4 $05 r4 r4", true],
+	] as const) {
+		const source = song(body);
+		const { dsp, firstDsp } = aramInRepeat(source);
+		const pitch = (regs: Uint8Array | null) => (regs === null ? null : regs[2] | (regs[3] << 8));
+		const differs = pitch(dsp) !== pitch(firstDsp);
+		const found = warn(source).length;
+		check(
+			`with ${name}, #0's first note of the loop is heard ${reported ? "differently" : "the same"} on the repeat`,
+			dsp !== null && differs === reported && found === (reported ? 1 : 0),
+			`pitch ${pitch(firstDsp)?.toString(16)} then ${pitch(dsp)?.toString(16)}, ${found} reported`,
+		);
+	}
+
+	// Voice 0's velocity, `$0211`, at the same two points: the table matters only
+	// where a `q` byte is read (`main.asm:2374-2380`).
+	for (const [name, source, reported] of [
+		["a velocity table no q reads", song("#0 q7F o4 c4 / d4 e4 $FA $06 $00 f4\n#1 r4 / r4 r4 r4"), false],
+		["a velocity table a [ ] reads", song("#0 q7F o4 c4 / [d4]1 e4 $FA $06 $00 f4\n#1 r4 / r4 r4 r4"), true],
+		[
+			"a velocity table the loop's first note keeps",
+			song("#0 q7F o4 c4 / d4 $FA $06 $00 q7E e4 q7F f4\n#1 r4 / r4 r4 r4"),
+			true,
+		],
+		[
+			"a velocity table on #1 after #0's q at the loop start",
+			song("#0 q7F o4 c4 / q7F d4 e4 f4\n#1 r4 / $FA $06 $00 r4 r4 r4"),
+			true,
+		],
+		["with no /, a velocity table on #1", song("#0 q7F o4 c4 d4 e4 f4\n#1 $FA $06 $00 r4 r4 r4 r4"), false],
+		// `#amk 1` has no `$FA $06 $01` ahead of the song to put the table back each pass.
+		["under #amk 1, a velocity table on #1", "#amk 1\n#0 q7F o4 c4 d4 e4 f4\n#1 $FA $06 $01 r4 r4 r4 r4\n", true],
+	] as const) {
+		const { aram, firstAram } = aramInRepeat(source);
+		const velocity = (regs: Uint8Array | null) => (regs === null ? null : regs[0x0211]);
+		const differs = velocity(aram) !== velocity(firstAram);
+		const found = warn(source).length;
+		check(
+			`with ${name}, #0's velocity in the loop is ${reported ? "different" : "the same"} on the repeat`,
+			aram !== null && differs === reported && found === (reported ? 1 : 0),
+			`velocity ${velocity(firstAram)?.toString(16)} then ${velocity(aram)?.toString(16)}, ${found} reported`,
+		);
+	}
+
+	for (const [name, source, words] of [
+		["read in the loop", song("#0 q7F o4 c4 / [d4]1 e4 $FA $06 $00 f4"), ["reads a q in its loop", "$FA $06 $01"]],
+		["kept from before the loop", song("#0 q7F o4 c4 / d4 $FA $06 $00 q7E e4 q7F f4"), ["without reading a q", "q7F"]],
+		[
+			"read before another channel sets it",
+			song("#0 q7F o4 c4 / q7F d4 e4\n#1 r4 / $FA $06 $00 r4 r4"),
+			["lower-numbered channels go first", "#0"],
+		],
+	] as const) {
+		const [found] = warn(source);
+		check(
+			`a velocity table ${name} is worded for it`,
+			found?.code === "SST0512" && words.every((each) => found.message.includes(each)),
+			found?.message,
 		);
 	}
 }

@@ -47,6 +47,16 @@ export const SST = {
 	"0512": (command: string, first: string) => $localize`:@@sst.0512:sst.0512 ${command}:command: ${first}:first:`,
 	"0512.default": (command: string) => $localize`:@@sst.0512.default:sst.0512.default ${command}:command:`,
 	"0512.toggle": (command: string) => $localize`:@@sst.0512.toggle:sst.0512.toggle ${command}:command:`,
+	"0512.key-on": (command: string, channel: number, first: string) =>
+		$localize`:@@sst.0512.key-on:sst.0512.key-on ${command}:command: ${channel}:channel: ${first}:first:`,
+	"0512.order": (command: string, channel: number, first: string, repeat: string) =>
+		$localize`:@@sst.0512.order:sst.0512.order ${command}:command: ${channel}:channel: ${first}:first: ${repeat}:repeat:`,
+	"0512.velocity": (command: string, channel: number, first: string) =>
+		$localize`:@@sst.0512.velocity:sst.0512.velocity ${command}:command: ${channel}:channel: ${first}:first:`,
+	"0512.velocity.order": (command: string, channel: number, first: string, repeat: string) =>
+		$localize`:@@sst.0512.velocity.order:sst.0512.velocity.order ${command}:command: ${channel}:channel: ${first}:first: ${repeat}:repeat:`,
+	"0512.velocity.kept": (command: string, channel: number, first: string, q: string) =>
+		$localize`:@@sst.0512.velocity.kept:sst.0512.velocity.kept ${command}:command: ${channel}:channel: ${first}:first: ${q}:q:`,
 	"0513.high": (highest: string, instrument: string, heard: string) =>
 		$localize`:@@sst.0513.high:sst.0513.high ${highest}:highest: ${instrument}:instrument: ${heard}:heard:`,
 	"0513.low": (limit: string, heard: string) => $localize`:@@sst.0513.low:sst.0513.low ${limit}:limit: ${heard}:heard:`,

@@ -59,3 +59,17 @@ and moved away from, with the reason. The rule carries one index line per entry.
   two settings, one per `$FC` slot, judged at a rest only for the types that count through one (1,
   2, 5), or for 3 and 6 where legato or a channel the phrase change cuts short leaves a note
   sounding into it, and otherwise at the loop's first note.
+- **Judging the transposition at the loop tick, as the other song settings are** — `songCarries`
+  counted every change on or before `loopTick` as in force for every channel, so
+  `#0 c d $E4 $05 e f` / `#1 $E4 $00 r r r r` was quiet while the driver played `#0`'s first note of
+  the repeat transposed. A note reads `$43` as it keys on (`main.asm:439-440`) and on any tick the
+  voices run lowest first, so an `$E4` a higher channel runs on that tick comes after the note.
+  `KEY_ON_SONG_SETTINGS` are judged at each channel's first note of the loop in the walk's own
+  order, and the message names the channel to write the command on.
+- **Judging the velocity table at the loop tick, as a setting every note reads** — the table is read
+  only with a frame's `q` byte and the velocity stands in `$0211+x` until the next one
+  (`main.asm:2374-2380`), and the compiler writes no `q` byte after a `/`. So a table changed in
+  the loop that no `q` byte reads warned and changed nothing heard, and a table `#1` set after `#0`
+  read its `q` at the loop start was quiet while `#0` played its whole loop at another velocity on
+  the repeat. `velocityCarry` judges each `q` byte read in the loop in driver order, and a loop
+  whose first note reads none against the velocity the pass ended on.

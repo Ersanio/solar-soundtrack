@@ -153,8 +153,17 @@ pass ended on, taken when `tempoAtEnd` is. Remote code a rest cannot run is judg
 note: a key-on code, and a type 3 or 6 unless legato, or a phrase change that cuts the channel
 short, leaves a note sounding into the rest. Replaying rather than comparing commands is what makes a toggle right: an
 `$F4 $01` at the loop start flips both passes and fixes nothing. Song settings are judged at
-`loopTick` on the rule `tempoAtEnd` is. The app names each entry as it was written (`SST0511` for a
-channel's, `SST0512` for the song's).
+`loopTick` on the rule `tempoAtEnd` is, except the transposition (`KEY_ON_SONG_SETTINGS`): a note
+reads `$43` as it keys on (`main.asm:439-440`) and on any tick the voices run lowest first, so an
+`$E4` on `#1` comes after a note `#0` keys on in that tick. It is judged at each channel's first
+note of the loop, in the walk's own order, and the carry names that channel (`SettingCarry.heard`).
+The velocity table is the other exception: it is read only with a frame's `q` byte, and the
+velocity that gives stands in `$0211+x` until the channel's next one (`main.asm:2374-2380`), so a
+table no `q` byte reads is heard nowhere. It is judged at every `q` byte read in the loop, in the
+same order, and at a loop whose first note reads none and keeps the last one's velocity; the
+compiler writes no `q` byte after a `/`, only after `[`, `]`, a label or `*`. A `q` of another
+value there is the quantization's carry. The app names each entry as it was written (`SST0511`
+for a channel's, `SST0512` for the song's).
 
 `WalkNote.origins` is the same idea pointed at the commands rather than their values: the ARAM
 address of whatever last wrote each of `SLOTS`, so a reader can name the `$ED` a note sounds under
