@@ -31,6 +31,7 @@ import {
 	BRR_BLOCK_SAMPLES,
 	blockCount,
 	decodeBrr,
+	loopFrame,
 	parseBrr,
 	peaks,
 	validateBrr,
@@ -107,13 +108,31 @@ section("the container is validated before it is trusted");
 	check("a length that is not 2 + 9n is rejected", validateBrr(new Uint8Array(2 + 9 + 3)) !== null);
 	check("a valid one-block file passes", validateBrr(block(0, 0, new Array<number>(16).fill(0))) === null);
 
-	const pastEnd = block(0, 0, new Array<number>(16).fill(0));
+	const pastEnd = block(0, 0, new Array<number>(16).fill(0), 0x03);
 	pastEnd[0] = 0xff;
-	check("a loop point past the end is rejected", validateBrr(pastEnd) !== null);
+	check("a looping sample's loop point past the end is rejected", validateBrr(pastEnd) !== null);
 
 	const misaligned = new Uint8Array(2 + BRR_BLOCK_BYTES * 2);
 	misaligned[0] = 4; // not a multiple of 9
-	check("a loop point off the block grid is rejected", validateBrr(misaligned) !== null);
+	misaligned[2 + BRR_BLOCK_BYTES] = 0x03;
+	check("a looping sample's loop point off the block grid is rejected", validateBrr(misaligned) !== null);
+
+	const oneShot = block(0, 0, new Array<number>(16).fill(0), 0x01);
+	oneShot[0] = 0xff;
+	oneShot[1] = 0xff;
+	check(
+		"a one-shot's loop point past the end is accepted",
+		validateBrr(oneShot) === null,
+		String(validateBrr(oneShot)),
+	);
+	const oneShotParsed = parseBrr("t.brr", oneShot);
+	check("a one-shot keeps its loop header as read", oneShotParsed.loopOffset === 0xffff, `${oneShotParsed.loopOffset}`);
+	check("and does not loop", loopFrame(oneShotParsed) === null);
+
+	const oneShotMisaligned = new Uint8Array(2 + BRR_BLOCK_BYTES * 2);
+	oneShotMisaligned[0] = 4;
+	oneShotMisaligned[2 + BRR_BLOCK_BYTES] = 0x01;
+	check("a one-shot's loop point off the block grid is accepted", validateBrr(oneShotMisaligned) === null);
 
 	const parsed = parseBrr("t.brr", block(0, 0, new Array<number>(16).fill(0)));
 	check("parseBrr strips the 2-byte header", parsed.data.length === BRR_BLOCK_BYTES, `${parsed.data.length}`);

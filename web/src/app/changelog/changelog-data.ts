@@ -9,6 +9,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '5 December 2026',
+    items: ['Fix non-looping samples reporting an error about its loop point'],
+  },
+  {
     date: '27 November 2026',
     items: [
       "Add AddmusicK's optimized SMW samples and the ability to switch between that, or default",

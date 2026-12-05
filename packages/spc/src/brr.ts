@@ -46,6 +46,12 @@ export function validateBrr(bytes: Uint8Array): string | null {
 
 	const loopOffset = bytes[0] | (bytes[1] << 8);
 	const dataLength = bytes.length - 2;
+	// Without the loop flag on the last block the DSP never reads the loop point, and AddmusicK
+	// takes it unchecked (`globals.cpp:465`), so a one-shot's header may hold anything.
+	if ((bytes[2 + dataLength - BRR_BLOCK_BYTES] & 0x02) === 0) {
+		return null;
+	}
+
 	if (loopOffset >= dataLength) {
 		return $localize`:@@error.brr.the-loop-point-0x-is:error.brr.the-loop-point-0x-is ${hex(loopOffset)}:loopOffset: ${dataLength}:dataLength:`;
 	}
