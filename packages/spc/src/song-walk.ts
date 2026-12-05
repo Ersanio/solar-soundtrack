@@ -67,12 +67,22 @@ import {
 } from "./arpeggio";
 import { VOICES } from "./driver-state";
 import { CHANNEL_SLOTS, INSTRUMENT_SLOT, SLOTS, slotAt, slotsOf } from "./slots";
-import type { LoopRun, NoteState, SongTimeline, TempoChange, Vibrato, WalkCommand, WalkNote } from "./song-walk-types";
+import type {
+	LoopRun,
+	NoteState,
+	PitchEnvelope,
+	SongTimeline,
+	TempoChange,
+	Vibrato,
+	WalkCommand,
+	WalkNote,
+} from "./song-walk-types";
 
 export { SLOTS, type StateSlot, replacedByNextInSlot } from "./slots";
 export type {
 	LoopRun,
 	NoteState,
+	PitchEnvelope,
 	PitchSlide,
 	SongTimeline,
 	TempoChange,
@@ -320,6 +330,7 @@ interface ChannelState {
 	gate: number;
 	velocity: number;
 	vibrato: Vibrato | null;
+	pitchEnvelope: PitchEnvelope | null;
 	tremolo: boolean;
 	noise: number | null;
 	tune: number;
@@ -517,6 +528,8 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				gate: 0xff,
 				velocity: 0xff,
 				vibrato: null,
+				// `main.asm:2200` zeroes `$0300+x` as the song starts.
+				pitchEnvelope: null,
 				tremolo: false,
 				noise: null,
 				tune: 0,
@@ -642,6 +655,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			waitTime: shared.waitTime,
 			velocity: track.state.velocity,
 			vibrato: track.state.vibrato,
+			pitchEnvelope: track.state.pitchEnvelope,
 			tremolo: track.state.tremolo,
 			noise: track.state.noise,
 			transpose: shared.transpose,
@@ -1150,6 +1164,22 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				break;
 			case VCMD.VibratoOff:
 				state.vibrato = null;
+				break;
+			case VCMD.PitchEnvelopeRelease:
+			case VCMD.PitchEnvelopeAttack:
+				// Delay, length, semitones (`Commands.asm:434-452`); a length of 0 is no envelope (`main.asm:465-467`).
+				state.pitchEnvelope =
+					arg(1) === 0
+						? null
+						: {
+								release: vcmd === VCMD.PitchEnvelopeRelease,
+								delay: arg(0),
+								length: arg(1),
+								semitones: arg(2),
+							};
+				break;
+			case VCMD.PitchEnvelopeOff:
+				state.pitchEnvelope = null;
 				break;
 			case VCMD.VibratoFade:
 				if (state.vibrato === null) {

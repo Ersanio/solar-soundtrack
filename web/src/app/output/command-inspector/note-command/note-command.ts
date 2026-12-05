@@ -6,11 +6,13 @@ import type { Command } from '@amk/tokens';
 import type { CommandGlyph } from '../../../editor/command-palette/command-icon';
 import { glyphOf } from '../../../editor/command-palette/glyph-of';
 import { definedAt, notePreceding } from '../../../state/commands-in-force';
+import { DriverStore } from '../../../state/driver-store';
 import { EditorRequests } from '../../../state/editor-requests';
 import { EditorStore } from '../../../state/editor-store';
 import { CommandChip } from '../command-chip/command-chip';
 import { NoteLength } from '../note-length/note-length';
 import { NotePalette, type NotePaletteModel } from '../note-palette/note-palette';
+import { slideLines } from './slide-target';
 import { vibratoLine } from './vibrato-swing';
 
 /** One command acting on the note, drawn as the palette draws it. */
@@ -68,6 +70,8 @@ export class NoteCommand {
   private readonly store = inject(EditorStore);
 
   private readonly requests = inject(EditorRequests);
+
+  private readonly drivers = inject(DriverStore);
 
   readonly command = input.required<Command>();
 
@@ -196,6 +200,19 @@ export class NoteCommand {
       ? $localize`:@@inspector.note.the-commands-acting-on-a:inspector.note.the-commands-acting-on-a`
       : null,
   );
+
+  /** Where this pass's pitch envelope and `$DD` slide it to, read under the `q`. */
+  protected readonly slides = computed<readonly string[]>(() => {
+    const pass = this.pass();
+    return pass === null
+      ? []
+      : slideLines(
+          pass,
+          this.store.notesByAddress().get(pass.address)?.written,
+          this.drivers.instruments(),
+          this.store.timeline()?.customInstruments ?? [],
+        );
+  });
 
   /** The notes the vibrato swings this pass between, read under the `q`. */
   protected readonly vibrato = computed(() => {

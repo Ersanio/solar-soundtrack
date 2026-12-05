@@ -35,14 +35,14 @@ import { keyName } from '../editor/views/piano-roll/roll-layout';
 /** `$80`, the byte that is o1 c and so key 0. */
 const KEY_ZERO = 0x80;
 
-interface Tuning {
+export interface Tuning {
   srcn: number;
   multiplier: number;
   sub: number;
 }
 
 /** Bytes 0, 4 and 5 of the instrument in force (`Commands.asm:103-125, 211-216`), or `null` where no table holds it. */
-function tuningOf(
+export function tuningOf(
   instrument: number | null,
   tables: InstrumentTables,
   custom: readonly (readonly number[])[],
@@ -70,7 +70,7 @@ function tuningOf(
 }
 
 /** The note number a key-on puts in `$11`, before the eight bits wrap it (`main.asm:434-452`); `null` for a `$D9`. */
-function driverKey(note: WalkNote, tables: InstrumentTables): number | null {
+export function driverKey(note: WalkNote, tables: InstrumentTables): number | null {
   // A drum plays at its own entry's note byte, which `ApplyInstrument` hands back (`Commands.asm:219-221`).
   const key =
     note.key ??

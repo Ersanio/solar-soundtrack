@@ -38,6 +38,8 @@ export interface NoteState {
 	 * which leaves no vibrato at all.
 	 */
 	vibrato: Vibrato | null;
+	/** The `$EB`/`$EC` in force, or `null` after a `$FE` or one of length 0, which the key-on skips (`main.asm:465-467`). */
+	pitchEnvelope: PitchEnvelope | null;
 	/** `$EE`'s byte, `$02D1+x`: 256ths of a semitone the driver puts under every note's number (`main.asm:434-435`). */
 	fineTune: number;
 	/**
@@ -90,6 +92,18 @@ export interface Vibrato {
 	depth: number;
 	/** `$0341+x` — `$EA`'s ticks to fade the depth in over on every note; 0, as `$DE` leaves it, for none. */
 	fade: number;
+}
+
+/** A `$EB` or `$EC` as the driver holds it (`Commands.asm:434-452`), run on every key-on (`main.asm:465-481`). */
+export interface PitchEnvelope {
+	/** `$0320+x`: `$EB`, which slides away from the note, rather than `$EC`, which slides into it. */
+	release: boolean;
+	/** `$0301+x` — ticks before the slide moves. */
+	delay: number;
+	/** `$0300+x` — ticks the slide takes. */
+	length: number;
+	/** `$0321+x` — semitones, added in eight bits. */
+	semitones: number;
 }
 
 /**

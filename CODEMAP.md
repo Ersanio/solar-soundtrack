@@ -203,8 +203,8 @@ something in the directory, which load by themselves when such a file is opened.
 - `slots.ts` — The slots of driver state a VCMD writes or clears, which is how the song walk names the command a note sounds under.
 - `song-walk-types.ts` (300+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
-  - `KEY_COUNT`:120 `vcmdLength`:140 `readAhead`:176 `remoteReach`:356 `walkSong`:398 `listOf`:1535
-  - `unreachableChannels`:1552
+  - `KEY_COUNT`:130 `vcmdLength`:150 `readAhead`:186 `remoteReach`:367 `walkSong`:409 `listOf`:1565
+  - `unreachableChannels`:1582
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
 
@@ -475,7 +475,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `not-notes.ts` — `walktest`: the commands that must not be walked as notes.
 - `notes-mapped.ts` — `walktest`: every note the walk finds is a note the compiler mapped.
 - `percussion.ts` — `walktest`: percussion follows the channel it is written on.
-- `pitch-range.ts` — `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`).
+- `pitch-range.ts` (300+ lines) — `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`), and where a slide takes a note.
 - `repeat-settings.ts` (300+ lines) — `walktest`: a setting that carries over into the repeat is reported.
 - `repeat-tempo.ts` — `walktest`: a tempo that carries over into the repeat is reported.
 - `slide-read-ahead.ts` — `walktest`: the pitch slide a note reads ahead into.
@@ -958,6 +958,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `inspector-and-palette.md`
 
 - `note-command.ts` — A note, and the commands acting on it.
+- `slide-target.ts` — Where a pitch envelope or a `$DD` slides a note to, which the note inspector reads out under the `q`.
 - `vibrato-swing.ts` — The notes a vibrato peaks and dips at, which the note inspector reads out under the `q`.
 
 ## web/src/app/output/command-inspector/note-length

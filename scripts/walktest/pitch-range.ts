@@ -1,12 +1,24 @@
-/** `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`). */
+/** `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`), and where a slide takes a note. */
 
 import "../localize";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { emptySample } from "@amk/spc/brr";
+import { TICK_POLL_HZ } from "@amk/spc/driver-state";
+import { buildSpc } from "@amk/spc/export";
 import { readInstrumentTables } from "@amk/spc/instruments";
+import { type NoteSlide, noteSlides } from "@amk/spc/pitch";
+import { SPC_SAMPLE_RATE, instantiate } from "@amk/spc/wasm-host";
+import { slideLines } from "../../web/src/app/output/command-inspector/note-command/slide-target";
 import { pitchRange } from "../../web/src/app/state/pitch-range";
-import { check, section } from "../harness";
-import { build, driver } from "./support";
+import { SPC_ASSETS, check, section } from "../harness";
+import { BY_NAME, build, driver } from "./support";
 
 const tables = readInstrumentTables(driver.programData, driver.manifest.programPos);
+
+/** `!PlayingVoices` and `$02b1`, voice 0's note number. */
+const PLAYING_VOICES = 0x0382;
+const NOTE_NUMBER = 0x02b1;
 
 /** Every finding on a song, as its code, the text under its span and its message. */
 const findings = (body: string): { code: string; text: string; message: string }[] => {
@@ -257,4 +269,124 @@ section("a note whose tuning the walk cannot vouch for is left alone");
 		findings("(!1)[$FA $02 $05]\n#0 (!1, -1) @0 o6 f4").length === 0 &&
 			findings("(!1)[$FA $01 $9F]\n#0 (!1, -1) @0 o6 f4").length === 1,
 	);
+}
+
+// ---------------------------------------------------------------------------
+section("the walk carries the pitch envelope in force");
+// ---------------------------------------------------------------------------
+{
+	const { timeline } = build("#amk 2\n#0 @0 o4 $EB $00 $10 $0C c4 $EC $02 $08 $05 c4 $FE c4 $EB $00 $00 $0C c4\n");
+	const held = timeline.notes.map((note) => {
+		const envelope = note.state.pitchEnvelope;
+		return envelope === null
+			? "none"
+			: `${envelope.release ? "release" : "attack"} ${envelope.delay},${envelope.length},${envelope.semitones}`;
+	});
+	check(
+		"$EB and $EC with their operands, and none after $FE or a length of 0",
+		held.join(" / ") === "release 0,16,12 / attack 2,8,5 / none / none",
+		held.join(" / "),
+	);
+}
+
+// ---------------------------------------------------------------------------
+section("the note inspector names where a pitch envelope or a $DD slides a note");
+// ---------------------------------------------------------------------------
+{
+	/** The first note's lines, and the note number the running driver's slides take it through. */
+	const run = (body: string): { lines: string[]; slides: NoteSlide[]; heard: number[] } => {
+		const { result, timeline } = build(`#amk 2\n#0 t40 v200 ${body} r1\n`);
+		const note = timeline.notes[0];
+		const written = result.noteMap?.find((entry) => entry.address === note.address)?.written;
+		const lines = slideLines(note, written, tables, timeline.customInstruments);
+		const key = (note.key ?? 0) + note.state.transpose + note.state.tune;
+
+		const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+		const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
+		emu.loadSpc(
+			buildSpc({
+				songData: result.data ?? new Uint8Array(0),
+				driver,
+				samples,
+				echoBufferSize: result.stats?.echoBufferSize,
+				date: new Date(2026, 6, 28),
+			}).spc,
+		);
+
+		// Every value `$02b1+x` takes from the note's key-on, through the rest the slide runs on under,
+		// to the repeat's key-on, which puts the first value back.
+		const heard: number[] = [];
+		let rested = false;
+		for (let poll = 0; poll < 12 * TICK_POLL_HZ * 4; poll++) {
+			emu.renderView(SPC_SAMPLE_RATE / TICK_POLL_HZ / 4);
+			const aram = emu.aram();
+			const on = (aram[PLAYING_VOICES] & 1) !== 0;
+			rested ||= heard.length > 0 && !on;
+			if (rested && aram[NOTE_NUMBER] === heard[0]) {
+				break;
+			}
+
+			if ((heard.length > 0 || on) && heard.at(-1) !== aram[NOTE_NUMBER]) {
+				heard.push(aram[NOTE_NUMBER]);
+			}
+		}
+
+		return { lines, slides: noteSlides(note, key), heard };
+	};
+
+	/** Up or down for each run of moves in one direction. */
+	const turns = (heard: number[]): boolean[] => {
+		const ups: boolean[] = [];
+		for (let i = 1; i < heard.length; i++) {
+			const up = heard[i] > heard[i - 1];
+			if (ups.at(-1) !== up) {
+				ups.push(up);
+			}
+		}
+
+		return ups;
+	};
+
+	const CASES: [string, string, string[]][] = [
+		["a $DD up", "@0 o4 c1 $DD $00 $10 $AD", ["Slides up to o4 a"]],
+		["a $DD down", "@0 o4 c1 $DD $00 $10 $A0", ["Slides down to o3 g+"]],
+		["a $DD under $E4, which moves both ends", "@0 $E4 $0C o4 c1 $DD $00 $10 $AD", ["Slides up to o4 a"]],
+		["an $EB away from the note", "@0 o4 $EB $00 $10 $0C c1", ["Slides up to o5 c"]],
+		["an $EC into the note itself", "@0 o4 $EC $00 $10 $05 c1", ["Slides up to o4 c"]],
+		[
+			"an $EB past o1 c, which wraps up and out of the driver's range",
+			"@0 o1 $EB $00 $10 $F4 c1",
+			["Slides up to o10 g+, past the highest note the driver plays: it goes silent"],
+		],
+		[
+			"an $EC from below o1 c, which starts wrapped and slides down",
+			"@0 o1 $EC $00 $10 $0C c1",
+			["Slides down to o1 c"],
+		],
+		["named from the pitch written, not the byte @2 made of it", "@2 o5 $EB $00 $10 $02 g1", ["Slides up to o5 a"]],
+		[
+			"a target past @1's highest true pitch",
+			"@1 o6 $EB $00 $10 $0C a1",
+			["Slides up to o7 a, past the highest pitch @1 can play: the SNES runs out of pitch and it sounds as o5 g+"],
+		],
+		[
+			"an envelope, then the $DD from where it ends",
+			"@0 o4 $EB $00 $04 $0C c1 $DD $00 $10 $AD",
+			["Slides up to o5 c", "Slides down to o4 a"],
+		],
+	];
+	for (const [label, body, expected] of CASES) {
+		const { lines, slides, heard } = run(body);
+		check(label, lines.join(" | ") === expected.join(" | "), lines.join(" | "));
+		check(
+			`${label}: the driver goes the same way and ends there`,
+			heard.at(-1) === slides.at(-1)?.target && turns(heard).join() === slides.map((each) => each.up).join(),
+			`${heard.join(",")} against ${JSON.stringify(slides)}`,
+		);
+	}
+
+	const none = (body: string): boolean => run(body).lines.length === 0;
+	check("nothing for a drum", none("$EB $00 $10 $0C @21 c1"));
+	check("nothing under noise", none("@0 $F8 $10 o4 $EB $00 $10 $0C c1"));
+	check("nothing for a $DD in a one-tick frame, which never arms", none("@0 o4 c=1 $DD $00 $01 $AD c1"));
 }

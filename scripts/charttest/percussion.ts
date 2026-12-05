@@ -42,6 +42,7 @@ section("the drum lanes are the driver's own drums");
 			waitTime: 2,
 			velocity: 0xff,
 			vibrato: null,
+			pitchEnvelope: null,
 			tremolo: false,
 			noise,
 			transpose: 0,

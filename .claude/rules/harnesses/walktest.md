@@ -286,6 +286,17 @@ and a vibrato under an arpeggio, which each step restarts, are not judged. Under
 under an arpeggio, a glissando under an unknown hot-patch preset or a pitch-moving remote body
 nothing is raised.
 
+Last, the pitch envelope a note sounds under (`NoteState.pitchEnvelope`) — `$EB`, `$EC`, none after
+`$FE` or a length of 0 — and the note inspector's line naming where each slide goes
+(`note-command/slide-target.ts`, over `noteSlides` in `@amk/spc/pitch`), each held to the running
+driver: `$02b1+x` from the key-on is read until the repeat keys the note on again, and must end on
+the target `noteSlides` names, moving the way it says. A `$DD` up, down and under `$E4`, an `$EB`
+away from the note and an `$EC` into it, an `$EB $F4` on o1 c that wraps **up** to o10 g+ and
+silence, an `$EC` from below o1 c that starts wrapped and slides **down**, `@2` named from its
+written pitch, a target past `@1`'s highest true pitch, and an envelope with a `$DD` behind it
+starting from the envelope's end. Nothing for a drum, under noise, or for a `$DD` in a one-tick
+frame.
+
 ### `tempo-shortfall.ts`
 
 The **measured** clock, which is the only figure in the app that had to be played to be found:

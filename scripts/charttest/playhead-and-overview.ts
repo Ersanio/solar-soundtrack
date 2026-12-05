@@ -179,6 +179,7 @@ section("the overview bar's minimap");
 			waitTime: 2,
 			velocity: 0xff,
 			vibrato: null,
+			pitchEnvelope: null,
 			tremolo: false,
 			noise: null,
 			transpose: 0,

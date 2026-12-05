@@ -1,6 +1,6 @@
 /** The driver's pitch arithmetic: how a note number becomes the DSP's pitch register, and where that stops being the note. */
 
-import type { Vibrato } from "./song-walk-types";
+import type { Vibrato, WalkNote } from "./song-walk-types";
 
 /** `PitchTable` (`main.asm:3514-3527`): one octave and the note above it, which `SetPitch` interpolates between. */
 const PITCH_TABLE: readonly number[] = [
@@ -116,4 +116,48 @@ export function vibratoReach(vibrato: Vibrato, steps: number): { up: number; dow
 	}
 
 	return { up, down };
+}
+
+/** Where a slide on a note ends, as a note number 0-127, and which way it goes to get there. */
+export interface NoteSlide {
+	target: number;
+	up: boolean;
+}
+
+/**
+ * The slides a note runs — its pitch envelope, then its `$DD` — from `key`, the note number its key-on
+ * makes before the eight bits wrap it.
+ *
+ * `$02b1` holds eight bits and `CalcPortamentoDelta` keeps seven of the target (`main.asm:2719`), and
+ * the direction is the carry of the one taken from the other (`main.asm:2747-2748, 2760-2764`), so a
+ * slide past either end wraps and may go the other way. An attack starts `semitones` below and so
+ * ends on the note; a release starts on it (`main.asm:465-481`). A `$DD` adds `$43` to its byte
+ * (`main.asm:3277-3285`), and peeks only once no slide runs (`main.asm:3247-3249`), so behind an
+ * envelope it starts from that envelope's end. `!HTuneValues` reaches a `$DD`'s target only under a
+ * hot-patch bit nothing tracks. A slide that does not move, a `$DD` of duration 0 and one in a
+ * one-tick frame, which never arms, are left out.
+ */
+export function noteSlides(note: WalkNote, key: number): NoteSlide[] {
+	const slides: NoteSlide[] = [];
+	let at = key & 0xff;
+	const slide = (start: number, target: number): void => {
+		if (target !== start) {
+			slides.push({ target, up: target > start });
+		}
+
+		at = target;
+	};
+
+	const envelope = note.state.pitchEnvelope;
+	if (envelope !== null) {
+		const start = envelope.release ? at : (at - envelope.semitones) & 0xff;
+		slide(start, (start + envelope.semitones) & 0x7f);
+	}
+
+	const bend = note.bend;
+	if (bend !== null && bend.duration !== 0 && bend.frameTicks > 1) {
+		slide(at, (bend.target + note.state.transpose) & 0x7f);
+	}
+
+	return slides;
 }
