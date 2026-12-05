@@ -957,6 +957,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `inspector-and-palette.md`
 
+- `arpeggio-pitches.ts` — The pitches an arpeggio plays a note at, which the note inspector reads out under the `q`.
 - `note-command.ts` — A note, and the commands acting on it.
 - `slide-target.ts` — Where a pitch envelope or a `$DD` slides a note to, which the note inspector reads out under the `q`.
 - `vibrato-swing.ts` — The notes a vibrato peaks and dips at, which the note inspector reads out under the `q`.

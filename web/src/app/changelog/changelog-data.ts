@@ -13,6 +13,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       'Add warning for pitch bends cut off by the next note (SST0520, can be suppressed)',
       'Note inspector shows the pitch a pitch bend slides to',
+      'Note inspector shows the pitches an arpeggio plays',
     ],
   },
   {

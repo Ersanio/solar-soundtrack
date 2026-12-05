@@ -12,6 +12,7 @@ import { EditorStore } from '../../../state/editor-store';
 import { CommandChip } from '../command-chip/command-chip';
 import { NoteLength } from '../note-length/note-length';
 import { NotePalette, type NotePaletteModel } from '../note-palette/note-palette';
+import { arpeggioLine } from './arpeggio-pitches';
 import { slideLines } from './slide-target';
 import { vibratoLine } from './vibrato-swing';
 
@@ -212,6 +213,14 @@ export class NoteCommand {
           this.drivers.instruments(),
           this.store.timeline()?.customInstruments ?? [],
         );
+  });
+
+  /** The pitches the arpeggio plays this pass at, read under the `q`. */
+  protected readonly arpeggio = computed(() => {
+    const pass = this.pass();
+    return pass === null
+      ? null
+      : arpeggioLine(pass, this.store.notesByAddress().get(pass.address)?.written);
   });
 
   /** The notes the vibrato swings this pass between, read under the `q`. */
