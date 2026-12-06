@@ -11,6 +11,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '6 December 2026',
     items: [
+      'Piano roll playhead remembers its position. Press stop twice to reset it to the song start',
       'Add warning for pitch bends cut off by the next note (SST0520, can be suppressed)',
       'Note inspector shows the pitch a pitch bend slides to',
       'Note inspector shows the pitches an arpeggio plays',

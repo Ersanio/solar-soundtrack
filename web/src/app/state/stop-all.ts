@@ -8,9 +8,9 @@ import type { Playback } from './playback';
  * own accord — so the Stop button and the roll's `Space` both come here rather
  * than each stopping one of them.
  *
- * The transport half is guarded: `Playback.stop` rests the song at tick 0, so a
- * stop with it already idle would throw away a position seeked to while
- * stopped, which is where the next press of play picks the song up.
+ * The transport half is guarded: `Playback.stop` on a stopped song rewinds it
+ * to tick 0, which only the Stop button asks for, and anything else stopping the
+ * sound would throw away where the porter placed the playhead.
  */
 export function stopAll(playback: Playback, audition: Audition): void {
   if (!playback.isIdle()) {

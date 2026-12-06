@@ -56,6 +56,9 @@ export class Playback {
   /** Where the seek bar is being dragged to, in ticks, while the drag goes on. */
   private readonly scrubbing = signal<number | null>(null);
 
+  /** Where a stop puts the playhead: the tick play started from, or the last seek. */
+  private returnTick = 0;
+
   /**
    * The note map and source text of the song the player is actually holding —
    * snapshotted when an SPC is handed over, because the editor may compile any
@@ -346,22 +349,35 @@ export class Playback {
       return;
     }
 
-    // Wherever the transport was left, which is the start unless it was seeked
-    // while stopped. Clamped because the compile just above may have shortened
+    // Wherever the transport was left, which is where the last stop put it or a
+    // seek moved it. Clamped because the compile just above may have shortened
     // the song out from under a position set against the previous one.
-    this.player.play(spc, clamp(this.songTicks().ticks, 0, this.durationTicks()), this.timing());
+    const from = clamp(this.songTicks().ticks, 0, this.durationTicks());
+    this.returnTick = from;
+    this.player.play(spc, from, this.timing());
     this.loaded.set(this.captureLoaded());
     this.state.set('playing');
   }
 
+  /**
+   * Stops the song and puts the playhead back where it was placed. On a song
+   * already stopped, back to the beginning instead.
+   */
   stop(): void {
+    if (this.isIdle()) {
+      this.returnTick = 0;
+      this.scrubbing.set(null);
+      this.songTicks.set({ ticks: 0, at: performance.now() });
+      return;
+    }
+
     this.player.stop();
     this.rest();
   }
 
   /**
-   * Back to the beginning with nothing loaded — what a stop and a song running
-   * out both leave behind.
+   * Back to where the playhead was placed, with nothing loaded — what a stop
+   * and a song running out both leave behind.
    *
    * One statement of it because the two have to agree: the roll and the source
    * view read `driver` and `loaded` to decide what to light, and a reset that
@@ -370,7 +386,10 @@ export class Playback {
    */
   private rest(): void {
     this.state.set('idle');
-    this.songTicks.set({ ticks: 0, at: performance.now() });
+    this.songTicks.set({
+      ticks: clamp(this.returnTick, 0, this.durationTicks()),
+      at: performance.now(),
+    });
     this.scrubbing.set(null);
     this.driver.set(null);
     this.loaded.set(null);
@@ -433,6 +452,7 @@ export class Playback {
     }
 
     const target = clamp(songTicks, 0, this.durationTicks());
+    this.returnTick = target;
     // The anchor moves before the emulator does, because the worklet
     // replays the song from the top to get here and posts nothing until it
     // arrives — nothing at all while paused, where it renders no audio — so a

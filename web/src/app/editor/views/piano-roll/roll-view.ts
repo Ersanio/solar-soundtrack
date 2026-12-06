@@ -203,12 +203,10 @@ export function rollView(sources: ViewSources, sinks: ViewSinks): RollView {
    * roll saying where the music had got to. Parked, this runs on past the pane
    * and the clip takes it from there.
    *
-   * It asks the transport when idle rather than assuming the beginning. A stop
-   * does put it back to tick 0 and the line follows it there, but a scrub made
-   * while the song is stopped seeks without starting it, and a roll that read a
-   * stopped transport as tick 0 would throw that scrub away the moment it was
-   * released — the marker would move, the song would not, and nothing would say
-   * why.
+   * It asks the transport when idle rather than assuming the beginning: a stop
+   * puts the playhead back where it was placed, and a scrub made while the song
+   * is stopped seeks without starting it, so a roll that read a stopped
+   * transport as tick 0 would draw the line where the next play does not start.
    */
   const transportTick = computed(() =>
     playback.isIdle() ? playback.songTicks().ticks : playhead.tick(),
@@ -540,10 +538,10 @@ export function rollView(sources: ViewSources, sinks: ViewSinks): RollView {
     commitSeek();
   };
 
-  // Sanctioned effect: re-measuring the pages on a stop. A stop is back to the
-  // beginning, so the grid is measured from it again — one still anchored on
-  // some earlier scroll would draw the song's first tick at whatever offset
-  // that anchor gave it. Guarded on the drag so it cannot fire in the middle
+  // Sanctioned effect: re-measuring the pages on a stop. The grid is measured
+  // from the song's start again — one still anchored on some earlier scroll
+  // would turn over at an offset the stopped playhead knows nothing about, and
+  // `pageStart` finds the page holding wherever the stop left it. Guarded on the drag so it cannot fire in the middle
   // of a gesture. On the transition, so a roll rebuilt while the transport is
   // already stopped leaves the camera it came back to alone.
   onChange(playback.isIdle, (idle) => {

@@ -54,9 +54,15 @@ export class TransportControls {
   };
   protected readonly VOLUME_MAX = VOLUME_MAX;
 
+  /** Whether nothing is going: the song stopped, no preview, no recording. */
+  private readonly quiet = computed(
+    () => this.playback.isIdle() && !this.audition.previewing() && !this.requests.recording(),
+  );
+
   /**
    * Anything there is to stop: the song, a note or selection being previewed, or
-   * a recording in the piano roll.
+   * a recording in the piano roll — or, with all of them quiet, a playhead to
+   * take back to the beginning.
    *
    * The first two are asked separately because they are separate — the previewer
    * has its own AudioContext and neither interrupts the other of its own accord —
@@ -64,9 +70,7 @@ export class TransportControls {
    * recording waiting for its first key is neither playing nor sounding, which
    * is why it is asked about by name.
    */
-  protected readonly canStop = computed(
-    () => !this.playback.isIdle() || this.audition.previewing() || this.requests.recording(),
-  );
+  protected readonly canStop = computed(() => !this.quiet() || this.playback.songTicks().ticks > 0);
 
   /** Which face the clock shows; a click flips it, and the choice is kept. */
   protected readonly clockFace = signal<ClockFace>(readClockFace());
@@ -145,9 +149,15 @@ export class TransportControls {
   /**
    * Stops whichever of them is going, and all where all are — the roll's `Space`
    * too. A recording is asked to stop rather than stopped from here: the roll
-   * owns it, and stopping one is writing it.
+   * owns it, and stopping one is writing it. With nothing going, the playhead
+   * goes back to the beginning.
    */
   protected stop(): void {
+    if (this.quiet()) {
+      this.playback.stop();
+      return;
+    }
+
     if (this.requests.recording()) {
       this.requests.stopRecording();
     }

@@ -9,7 +9,7 @@ export const SAMPLE_SONG = `#amk 4
     #comment "Demo for Solar Soundtrack"
 }
 
-#0 w255 t54
+#0 w255 t54 @0
 o2
 
 g32. r12 e32. r48 f16 r16 g32. r8^48 > c32 r64 < b32 r64 > c32 r64 < b32 r64 > c32 < r64

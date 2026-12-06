@@ -316,8 +316,9 @@ nothing to reset. **The anchor is what a scroll moves**: measured from the song'
 seek would drop the playhead wherever its place in that fixed grid happened to fall, and the notes
 would jump back the moment the drag ended — by exactly as far as the scroll had just moved them.
 A scroll re-anchors the grid on the view it leaves behind, so the roll carries on from what is on
-screen and turns a page a full pane later. A stop puts the anchor back on tick 0, since a stop is
-back to the beginning — the transition and not the state, so that a roll built while the transport is
+screen and turns a page a full pane later. A stop puts the anchor back on tick 0, so the pages are
+the song's own again and `pageStart` finds the one holding wherever the stop left the playhead —
+the transition and not the state, so that a roll built while the transport is
 already stopped leaves the anchor it was rebuilt from alone. The mark window is unchanged and does not need to be told: it already carries a
 screen of margin either side of a playhead at a fifth, and every page a sweep can produce falls
 inside that — `charttest` pins the coupling, because a roll drawing the wrong span scrolls perfectly

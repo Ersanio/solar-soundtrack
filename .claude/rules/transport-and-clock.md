@@ -106,6 +106,11 @@ That is why the conversion runs one way only. `secondsAtTick` has no inverse: se
 for a label and never consumed, so no position ever has to survive a round trip through a clock that
 is a prediction until the song has been measured.
 
+**A stop returns the playhead to where it was placed**, as FL Studio's does: `Playback.returnTick`
+is the tick play started from or the last `seek`, in any state, and `rest()` puts `songTicks` there,
+for a song that runs out as well as for Stop. Stop on a stopped song is the way back to tick 0; only
+the transport's button asks for it, so `stopAll` stays guarded on the song not being idle.
+
 Two things stay in seconds because they genuinely are wall-clock, not because they were missed: the
 fade past the end of the song — the driver has stopped reading music data by then, so there are no
 ticks left to count — and the frame timing inside the piano roll, which is about the display's
