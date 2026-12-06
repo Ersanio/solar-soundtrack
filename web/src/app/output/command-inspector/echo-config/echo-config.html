@@ -22,11 +22,6 @@
   (commit)="bytes.commit(1, $event)"
 />
 
-<!-- Above the filter buttons, since selecting the other one is half the fix. -->
-@if (runawayNote(); as problem) {
-  <p class="text-danger text-xs leading-relaxed">{{ problem }}</p>
-}
-
 <!-- Two presets, because the driver ships exactly two filter tables. -->
 <div class="flex flex-col gap-1">
   <span i18n="@@inspector.echo-config.filter" class="text-ink-muted text-[11px]"
@@ -48,9 +43,6 @@
   </div>
   @if (bytes.lockedBecause(2); as reason) {
     <span class="text-ink-muted text-[11px] leading-snug italic">{{ reason }}</span>
-  }
-  @if (filterNote(); as note) {
-    <span class="text-warn text-[11px] leading-snug">{{ note }}</span>
   }
 </div>
 

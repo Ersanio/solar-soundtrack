@@ -107,11 +107,9 @@ function runsNothing(call: RemoteCall, found: boolean, chips: number): string | 
     return $localize`:@@inspector.remote-code.type-runs-no-code-so:inspector.remote-code.type-runs-no-code-so ${call.type}:type: ${call.label}:label:`;
   }
 
-  // SST0509's own two sentences (`parser.ts:2417`).
+  // A call with no body to run is SST0509's to say (`parser.ts:2417`).
   if (!found) {
-    return call.label === 0
-      ? $localize`:@@inspector.remote-code.remote-code-0-can-never:inspector.remote-code.remote-code-0-can-never`
-      : $localize`:@@inspector.remote-code.no-remote-code-is-defined:inspector.remote-code.no-remote-code-is-defined ${call.label}:label:`;
+    return null;
   }
 
   return chips === 0

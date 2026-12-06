@@ -146,3 +146,16 @@ considered there and moved away from, with the reason. The rule carries one inde
   run, whose fix deletes the markers the list ends in and lowers the count; a list left empty keeps
   its duration and is Off. `hazard` is gone, and `canMark` still keeps the last slot from offering
   a marker.
+- **A panel repeating what the Problems list says** — the `$DD` panel's `reachability` printed
+  each of `SST0507`'s seven sentences and both of `SST0520`'s (`bendShortfall`), the note
+  inspector `SST0516`'s silent arpeggio, the `$FB` rows a "loop point is overwritten" label for
+  `SST0517`, the echo and FIR panels `SST0500`/`SST0501`'s runaway, the remote panel `SST0509`'s
+  missing body, and five panels an AddmusicK error (`AMK0071`, `AMK0074`, `AMK0087`/`AMK0088`,
+  `AMK0089`, `AMK0163`). Two copies drift — the `l` row said an out-of-range length "is kept"
+  where AddmusicK refuses the song — and the panel's copy could not be suppressed and had no fix
+  beside it. The finding is said once, in Problems, against the text as written; a panel shows
+  what a command does and says nothing about one the driver never arms (`note()` and the graph are
+  `null` for a `$DD` that does not ride), since naming the note it would ride on says the
+  opposite of `SST0507`. What the panels lose is the warning during a drag, before the commit:
+  the scan findings arrive on the commit's own keystroke. The runaway interlock
+  (`runaway-guard.ts`) stays, being an action rather than a sentence.

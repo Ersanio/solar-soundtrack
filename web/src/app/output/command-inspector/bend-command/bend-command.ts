@@ -8,7 +8,7 @@ import { Slider } from '../../../shared/slider/slider';
 import { CommitAudition } from '../../../state/commit-audition';
 import { EditorStore } from '../../../state/editor-store';
 import { tempoBefore } from '@amk/tokens/dialect';
-import { bendAnchor, bendShortfall } from '@amk/tokens/command-hazards';
+import { bendAnchor } from '@amk/tokens/command-hazards';
 import { BendGraph } from '../bend-graph/bend-graph';
 import { toSigned } from '@amk/core/bytes';
 import { dragPreview } from '../commands/preview';
@@ -105,7 +105,9 @@ export class BendCommand {
   protected readonly to = computed(() => {
     if (this.isPitchBend()) {
       const start = this.start();
-      return (start.kind === 'note' || start.kind === 'slide') && start.byte !== null
+      return this.anchor().kind === 'rides' &&
+        (start.kind === 'note' || start.kind === 'slide') &&
+        start.byte !== null
         ? this.shownTarget() - start.byte
         : null;
     }
@@ -113,15 +115,23 @@ export class BendCommand {
     return this.vcmd() === VCMD.PitchEnvelopeAttack ? 0 : toSigned(this.shownTarget());
   });
 
+  /**
+   * Where the slide starts, or `null` for a `$DD` the driver never arms: that one is `SST0507`'s,
+   * and a sentence naming the note it would ride on would say the opposite.
+   */
   protected readonly note = computed(() => {
-    if (this.noteTarget()) {
-      return $localize`:@@inspector.bend.the-slide-rides-on-the:inspector.bend.the-slide-rides-on-the`;
-    }
-
     if (!this.isPitchBend()) {
       return this.vcmd() === VCMD.PitchEnvelopeAttack
         ? $localize`:@@inspector.bend.every-later-note-starts-this:inspector.bend.every-later-note-starts-this`
         : $localize`:@@inspector.bend.every-later-note-starts-at:inspector.bend.every-later-note-starts-at`;
+    }
+
+    if (this.anchor().kind !== 'rides') {
+      return null;
+    }
+
+    if (this.noteTarget()) {
+      return $localize`:@@inspector.bend.the-slide-rides-on-the:inspector.bend.the-slide-rides-on-the`;
     }
 
     const start = this.start();
@@ -173,61 +183,6 @@ export class BendCommand {
       text === null || !notes ? null : { text, notes },
       this.store.source(),
     );
-  });
-
-  /**
-   * Whether the driver reaches this bend, and whether it fits the note it rides on.
-   *
-   * Four of the five answers are fatal rather than merely lossy, and they say what
-   * `SST0507` says: `$DD` is picked up by a peek at the byte standing at the track
-   * pointer (`main.asm:L_10E4`) and its own dispatch slot is `$0000`, so anything
-   * that breaks that adjacency stops the song rather than shortening the slide.
-   *
-   * Where it does ride, the seconds beside the two sliders are unconditional and the
-   * song is not: the next key-on overwrites the slide state outright
-   * (`main.asm:465-466`), so a `$DD` that outlasts its window is cut off mid-slide and
-   * never reaches the target. `bendShortfall` judges it, and `SST0520` says the same.
-   */
-  protected readonly reachability = computed(() => {
-    if (!this.isPitchBend()) {
-      return null;
-    }
-
-    const anchor = this.anchor();
-    switch (anchor.kind) {
-      case 'nothing':
-        return $localize`:@@inspector.bend.no-note-plays-before-this:inspector.bend.no-note-plays-before-this`;
-      case 'blocked':
-        return $localize`:@@inspector.bend.the-written-between-this-and:inspector.bend.the-written-between-this-and ${anchor.by.name}:name:`;
-      case 'tooShort':
-        if (anchor.ticks > 1) {
-          return anchor.tied
-            ? $localize`:@@inspector.bend.tie-pieces:inspector.bend.tie-pieces ${anchor.ticks}:ticks:`
-            : $localize`:@@inspector.bend.note-pieces:inspector.bend.note-pieces ${anchor.ticks}:ticks:`;
-        }
-
-        return anchor.tied
-          ? $localize`:@@inspector.bend.tie-one-tick:inspector.bend.tie-one-tick`
-          : $localize`:@@inspector.bend.note-one-tick:inspector.bend.note-one-tick`;
-
-      case 'crowded':
-        return $localize`:@@inspector.bend.crowded:inspector.bend.crowded`;
-      case 'rides':
-        break;
-    }
-
-    const shortfall = bendShortfall(anchor, this.shownDelay(), this.shownDuration());
-    if (shortfall === null) {
-      return null;
-    }
-
-    const { window } = shortfall;
-    if (shortfall.kind === 'silent') {
-      return $localize`:@@inspector.bend.the-slide-has-ticks-before:inspector.bend.the-slide-has-ticks-before ${window}:window:`;
-    }
-
-    const { span } = shortfall;
-    return $localize`:@@inspector.bend.the-slide-has-ticks-before-2:inspector.bend.the-slide-has-ticks-before-2 ${window}:window: ${span}:span:`;
   });
 
   protected editable(index: number): boolean {

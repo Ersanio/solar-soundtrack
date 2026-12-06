@@ -79,9 +79,7 @@
     />
   }
 
-  @if (reachability(); as problem) {
-    <p class="text-warn text-xs leading-relaxed">{{ problem }}</p>
+  @if (note(); as said) {
+    <p class="text-ink-muted text-xs leading-relaxed">{{ said }}</p>
   }
-
-  <p class="text-ink-muted text-xs leading-relaxed">{{ note() }}</p>
 }

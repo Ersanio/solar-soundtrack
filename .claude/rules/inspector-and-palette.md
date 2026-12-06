@@ -57,3 +57,6 @@ A new entry goes there, with its line here, in the same change.
   `command-hazards.ts`, `hazard-fixes.ts`
 - **The arpeggio inspector warning of a loop point in the last slot, and of a list of nothing
   else** — `hazard`, `SST0519`, `trailingLoopPoints`, `canMark`, `Commands.asm:1216-1220`
+- **A panel repeating what the Problems list says** — `reachability`, `bendShortfall`, `SST0507`,
+  `SST0520`, `SST0516`, `SST0517`, `SST0500`, `SST0501`, `SST0509`, `AMK0071`, `AMK0074`,
+  `AMK0087`, `AMK0089`, `AMK0163`, `runaway-guard.ts`

@@ -264,11 +264,6 @@ export class InstrumentInspector {
     return $localize`:@@inspector.instrument.noise-at-clock:inspector.instrument.noise-at-clock ${hex2(sample.clock)}:clock:`;
   });
 
-  protected readonly incompleteCustom = computed(() => {
-    const custom = this.custom();
-    return custom !== null && !custom.complete;
-  });
-
   /** How the command was written, for the heading row. */
   protected readonly writtenLabel = computed(() =>
     this.raw()

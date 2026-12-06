@@ -1,17 +1,14 @@
 @let row = note();
 @if (row.isMarker) {
   <!-- A marker occupies the slot rather than sitting between two, so it
-       replaces the row rather than decorating it. -->
-  <span class="flex-1 py-1 text-center text-xs font-semibold" [class.text-accent]="row.isLive">
-    @if (row.isLive) {
-      <ng-container i18n="@@inspector.arpeggio-note.loop-point"
-        >inspector.arpeggio-note.loop-point</ng-container
-      >
-    } @else {
-      <ng-container i18n="@@inspector.arpeggio-note.warning-this-loop-point"
-        >inspector.arpeggio-note.warning-this-loop-point</ng-container
-      >
-    }
+       replaces the row rather than decorating it. Only the one the driver keeps
+       is lit; SST0517 is what says the others are passed over. -->
+  <span
+    i18n="@@inspector.arpeggio-note.loop-point"
+    class="flex-1 py-1 text-center text-xs font-semibold"
+    [class.text-accent]="row.isLive"
+  >
+    inspector.arpeggio-note.loop-point
   </span>
 } @else {
   <amk-slider

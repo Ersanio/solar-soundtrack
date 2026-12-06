@@ -107,20 +107,6 @@ export class QuantizationCommand {
       $localize`:@@inspector.quantization.of-full-from-the-table:inspector.quantization.of-full-from-the-table ${Math.round((this.velocityByte() / 0xff) * 100)}:amount: ${this.tableName()}:tableName:`,
   );
 
-  /**
-   * `parser.ts`'s `parseQuantization` — `q00` is an error, so the gate never
-   * reaches index 0 alone.
-   *
-   * Read off the dragged nibbles, so the warning arrives while there is still
-   * time to not let go.
-   */
-  protected readonly outOfRange = computed(() => {
-    const value = (this.shownGate() << 4) | this.shownVelocity();
-    return value < 1 || value > 0x7f
-      ? $localize`:@@inspector.quantization.q-must-be-between-01:inspector.quantization.q-must-be-between-01 ${hex2(value)}:byte:`
-      : null;
-  });
-
   protected readonly editable = computed(() => argEditable(this.command(), 0));
 
   protected readonly lockedBecause = computed(() => argLockedBecause(this.command(), 0));

@@ -94,16 +94,10 @@ export class InstrumentEntryEditor {
   });
 
   /**
-   * What the picker calls a name the song does not list.
-   *
-   * An entry may name a `.brr` that no `#samples` block loads — that is an
-   * AMK0089 at compile time, and hiding it here would make the control show a
-   * file the source does not name.
+   * What the picker calls a name the song does not list: the name, so the control shows the file
+   * the source names. That no `#samples` block loads it is AMK0089's to say.
    */
-  protected readonly unknownSampleLabel = computed(
-    () =>
-      $localize`:@@inspector.instrument-entry.not-in-this-songs-samples:inspector.instrument-entry.not-in-this-songs-samples ${this.sampleName()}:sampleName:`,
-  );
+  protected readonly unknownSampleLabel = computed(() => `"${this.sampleName()}"`);
 
   /**
    * What the sliders are showing, dropped the moment the entry is re-scanned.

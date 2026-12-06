@@ -280,10 +280,8 @@ const envelope: Resolver = (command) => {
 			};
 		}
 
-		return {
-			params: [form],
-			note: $localize`:@@inspector.param.amk0163-this-form-was-never:inspector.param.amk0163-this-form-was-never`,
-		};
+		// `$83` is AMK0163, which the Problems list says.
+		return { params: [form] };
 	}
 
 	if (sub !== undefined && (sub & 0x80) !== 0) {
@@ -513,7 +511,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		// slide delay in music tempo ticks", and the second is the divisor
 		// `CalcPortamentoDelta` (ARAM `$131B`) divides the pitch distance by, not a
 		// rate like `$DE`'s second byte. The delay is counted from the *second* tick
-		// of the note this rides on, which is what `bend-command` warns about.
+		// of the note this rides on, which is what `bend-command` says.
 		ticks($localize`:@@inspector.param.delay:inspector.param.delay`),
 		DURATION,
 		u8($localize`:@@inspector.param.target-note:inspector.param.target-note`, "note", {

@@ -79,12 +79,6 @@ export class EchoConfig {
     return $localize`:@@inspector.echo-config.ms-kib-of-aram-reserved:inspector.echo-config.ms-kib-of-aram-reserved ${masked * 16}:ms: ${masked * 2}:kib:`;
   });
 
-  protected readonly filterNote = computed(() =>
-    this.filter() > 1
-      ? $localize`:@@inspector.echo-config.only-00-and-01-exist:inspector.echo-config.only-00-and-01-exist`
-      : null,
-  );
-
   /**
    * Feeds the FIR graph's repeat curves, so dragging the feedback shows the echo
    * building up or dying away as you move rather than after you let go.
@@ -113,19 +107,6 @@ export class EchoConfig {
   });
 
   private readonly runaway = computed(() => this.stability()?.runaway === true);
-
-  /** The same sentence the FIR designer prints, said while the slider moves. */
-  protected readonly runawayNote = computed(() => {
-    const stability = this.stability();
-    if (!stability?.runaway) {
-      return null;
-    }
-
-    const gain = stability.loopGain.toFixed(2);
-    return this.filter() === 0
-      ? $localize`:@@inspector.echo-config.runaway-filter-zero:inspector.echo-config.runaway-filter-zero ${gain}:gain:`
-      : $localize`:@@inspector.echo-config.runaway:inspector.echo-config.runaway ${this.filter()}:filter: ${gain}:gain:`;
-  });
 
   constructor() {
     // The feedback is a slider and the player keeps running through a drag, so

@@ -78,8 +78,9 @@ const defaultLength: Resolver = (command) => ({
 			max: TICKS_PER_WHOLE,
 			stops: NOTE_DENOMINATORS,
 			describe: (value) => {
+				// Out of range is AMK0071, which the Problems list says.
 				if (value < 1 || value > TICKS_PER_WHOLE) {
-					return $localize`:@@inspector.param.out-of-range-so-the:inspector.param.out-of-range-so-the`;
+					return null;
 				}
 
 				// parser.ts:parseDefaultLength floors, so l128 and l192 both come to a single tick.

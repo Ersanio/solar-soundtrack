@@ -13,16 +13,13 @@ const MOST_NAMED = 8;
  * What the arpeggio in force plays one pass of a note at: each pitch once, in the order first heard.
  *
  * Named from the pitch the note is written at, the row the roll draws it on, as the vibrato line
- * is. `null` with no arpeggio, where its steps cannot be known, on a drum and under noise.
+ * is. `null` with no arpeggio, where its steps cannot be known, on a drum and under noise, and
+ * where it takes no step at all, which is `SST0516`'s.
  */
 export function arpeggioLine(note: WalkNote, written: number | undefined): string | null {
   const steps = note.arpeggioSteps;
-  if (steps === null || note.key === null || note.state.noise !== null) {
+  if (steps === null || steps.length === 0 || note.key === null || note.state.noise !== null) {
     return null;
-  }
-
-  if (steps.length === 0) {
-    return $localize`:@@inspector.note-arpeggio.silent:inspector.note-arpeggio.silent`;
   }
 
   const key = (written ?? note.note) - KEY_ZERO;

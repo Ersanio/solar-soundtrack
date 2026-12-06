@@ -25,7 +25,6 @@ import { builtInFilterName, firOverriddenBy } from '@amk/tokens/fir-override';
 import { FirGraph } from '../fir-graph/fir-graph';
 import { stopWhenRunaway } from '../runaway-guard';
 import { feedbackBefore } from '@amk/tokens/echo-hazards';
-import { Hex2Pipe } from '../../../util/hex.pipe';
 
 type Mode = 'presets' | 'draw';
 
@@ -54,7 +53,7 @@ const MERGE_HZ = 500;
  */
 @Component({
   selector: 'amk-fir-designer',
-  imports: [Button, FirGraph, Hex2Pipe, Slider, Toggle],
+  imports: [Button, FirGraph, Slider, Toggle],
   templateUrl: './fir-designer.html',
   host: { class: 'flex flex-col gap-3' },
 })
@@ -114,8 +113,8 @@ export class FirDesigner {
     feedbackBefore(this.command(), this.store.tokens().commands),
   );
 
-  /** The verdict the panel prints, and the one the interlock acts on. */
-  protected readonly stability = computed(() => echoStability(this.shownTaps(), this.feedback()));
+  /** The verdict the interlock acts on; `SST0500` says it in the Problems list. */
+  private readonly stability = computed(() => echoStability(this.shownTaps(), this.feedback()));
 
   /**
    * Just the flag, so the interlock runs on a genuine change.

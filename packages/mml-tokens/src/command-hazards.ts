@@ -108,15 +108,14 @@ export function deadLoopPoints(command: Command): number[] {
  *
  * The read-ahead is skipped on any tick that fetches music data
  * (`main.asm:2337-2339`), so every tick of a one-tick frame fetches and the peek
- * never runs at all. Lives here so the bend inspector and the diagnostic state
- * the rule once.
+ * never runs at all.
  */
 export const MIN_BEND_TICKS = 2;
 
 /**
  * How a slide that arms falls short of its window: its delay alone fills it (`silent`), or delay and
  * steps run past it (`cut`). The next key-on overwrites the slide state (`main.asm:465-466`), so the
- * rest is never heard. Shared by the bend inspector and `SST0520`.
+ * rest is never heard. `SST0520` says which.
  */
 export type BendShortfall = { kind: "silent"; window: number } | { kind: "cut"; window: number; span: number };
 

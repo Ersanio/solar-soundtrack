@@ -29,8 +29,4 @@
     (preview)="preview('velocity', $event)"
     (commit)="setVelocity($event)"
   />
-
-  @if (outOfRange(); as problem) {
-    <p class="text-warn text-xs leading-relaxed">{{ problem }}</p>
-  }
 }
