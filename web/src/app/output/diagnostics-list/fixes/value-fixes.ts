@@ -1,0 +1,134 @@
+/**
+ * Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or
+ * tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles
+ * to, and an echo delay written as the four bits the driver keeps.
+ */
+
+import { VCMD } from '@amk/core/hardcoded-tables';
+import { dollarHex } from '@amk/core/hex';
+import { argEditable, argumentText, spliceArg, spliceArgs } from '@amk/tokens/edits';
+import { fadeDurationAt, surroundAsCompiled, wobbleOf } from '@amk/tokens/value-hazards';
+import type { Fix, FixRequest } from './fixes';
+import { commandOf, makeFix, nextOnChannel } from './fix-text';
+
+/** The four bits `ModifyEchoDelay` keeps (`main.asm:2606`). */
+const ECHO_DELAY_MASK = 0x0f;
+
+/**
+ * SST0521: the depth zeroed, which plays the same where the next thing the channel plays is a note
+ * or a rest: a key-on puts the phase at 0. Before a tie, the phase a vibrato before it reached is
+ * held instead, and zeroing the depth would move the pitch.
+ */
+function stillWobble(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  if (command === null) {
+    return [];
+  }
+
+  const wobble = wobbleOf(command);
+  if (wobble?.rate !== 0 || wobble.depth === 0) {
+    return [];
+  }
+
+  const after = nextOnChannel(song.index, command, command.span.end);
+  if (
+    after === null ||
+    after.tied ||
+    after.called ||
+    after.next.noteLength === undefined ||
+    !argEditable(command, wobble.depthAt)
+  ) {
+    return [];
+  }
+
+  return [
+    makeFix(song.text, $localize`:@@output.fix.zero-depth:output.fix.zero-depth`, [
+      spliceArg(song.text, command, wobble.depthAt, argumentText(command, 0)),
+    ]),
+  ];
+}
+
+/** SST0522: a duration of 1, which sets the value on the next tick, as the porter asked for it. */
+function instantFade(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  const at = command === null ? null : fadeDurationAt(command);
+  if (
+    command === null ||
+    at === null ||
+    command.args[at]?.value !== 0 ||
+    !argEditable(command, at)
+  ) {
+    return [];
+  }
+
+  return [
+    makeFix(song.text, $localize`:@@output.fix.fade-over-one-tick:output.fix.fade-over-one-tick`, [
+      spliceArg(song.text, command, at, argumentText(command, 1)),
+    ]),
+  ];
+}
+
+/** SST0525: the two surround arguments written as the byte AddmusicK compiles them to. */
+function surroundAsWritten(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  if (command?.kind.toLowerCase() !== 'y' || command.args.length !== 3) {
+    return [];
+  }
+
+  const [, left, right] = command.args.map((arg) => arg.value);
+  const compiled = surroundAsCompiled(left, right);
+  if ((left !== 2 && right !== 2) || !argEditable(command, 1) || !argEditable(command, 2)) {
+    return [];
+  }
+
+  return [
+    makeFix(
+      song.text,
+      $localize`:@@output.fix.surround-as-compiled:output.fix.surround-as-compiled ${compiled.left}:left: ${compiled.right}:right:`,
+      [spliceArgs(song.text, command, [null, String(compiled.left), String(compiled.right)])],
+    ),
+  ];
+}
+
+/** SST0526: the delay the driver plays, so AddmusicK reserves only the buffer that needs. */
+function maskedEchoDelay(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  const written = command?.args[0]?.value;
+  if (
+    command?.vcmd !== VCMD.EchoDelay ||
+    written === undefined ||
+    written <= ECHO_DELAY_MASK ||
+    !argEditable(command, 0)
+  ) {
+    return [];
+  }
+
+  const masked = written & ECHO_DELAY_MASK;
+  return [
+    makeFix(
+      song.text,
+      $localize`:@@output.fix.masked-echo-delay:output.fix.masked-echo-delay ${dollarHex(masked)}:delay:`,
+      [spliceArg(song.text, command, 0, argumentText(command, masked))],
+    ),
+  ];
+}
+
+export const valueFixes = {
+  codes: new Set(['SST0521', 'SST0522', 'SST0525', 'SST0526']),
+  fixes(request: FixRequest): readonly Fix[] {
+    switch (request.diagnostic.code) {
+      case 'SST0521':
+        return stillWobble(request);
+      case 'SST0522':
+        return instantFade(request);
+      case 'SST0525':
+        return surroundAsWritten(request);
+      default:
+        return maskedEchoDelay(request);
+    }
+  },
+};

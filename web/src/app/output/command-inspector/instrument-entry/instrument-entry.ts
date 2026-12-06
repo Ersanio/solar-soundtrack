@@ -130,9 +130,7 @@ export class InstrumentEntryEditor {
 
   protected readonly noiseLabel = computed(() => {
     const clock = this.shownNoiseClock();
-    return clock === 0
-      ? $localize`:@@inspector.instrument-entry.silent:inspector.instrument-entry.silent`
-      : `${Math.round(noiseHz(clock)).toLocaleString()} Hz`;
+    return `${Math.round(noiseHz(clock)).toLocaleString()} Hz`;
   });
 
   /** `@n` as the slider is showing it, so the label keeps up with the thumb. */
@@ -199,10 +197,14 @@ export class InstrumentEntryEditor {
   protected readonly tuningNote = computed(() => {
     const { multiplier, tuning, subTuning } = this.shownTuning();
     const semitones = tuningSemitones(multiplier);
-    const said = Number.isFinite(semitones)
-      ? $localize`:@@inspector.instrument-entry.semitones:inspector.instrument-entry.semitones ${semitones > 0 ? '+' : ''}:sign: ${semitones.toFixed(1)}:semitones:`
-      : $localize`:@@inspector.instrument-entry.silent:inspector.instrument-entry.silent`;
-    return `${dollarHex(tuning)}.${dollarHex(subTuning)} — ${said}`;
+    const bytes = `${dollarHex(tuning)}.${dollarHex(subTuning)}`;
+    // A multiplier of 0 plays nothing, which is SST0527's to say.
+    if (!Number.isFinite(semitones)) {
+      return bytes;
+    }
+
+    const said = $localize`:@@inspector.instrument-entry.semitones:inspector.instrument-entry.semitones ${semitones > 0 ? '+' : ''}:sign: ${semitones.toFixed(1)}:semitones:`;
+    return `${bytes} — ${said}`;
   });
 
   protected readonly tuningLocked = computed(() =>

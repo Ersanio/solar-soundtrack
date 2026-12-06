@@ -12,7 +12,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '6 December 2026',
     items: [
       'Piano roll playhead remembers its position. Press stop twice to reset it to the song start',
-      'Add warning for pitch bends cut off by the next note (SST0520, can be suppressed)',
+      'Add warning for pitch bends cut off by the next note or played on a rest, with a fix (SST0520, can be suppressed)',
+      'Add warnings for commands whose values do nothing or break the song, most with a fix (SST0521–SST0527, can be suppressed)',
       'Note inspector shows the pitch a pitch bend slides to',
       'Note inspector shows the pitches an arpeggio plays',
       "Note inspector shows a note's transposed pitch, pitch envelope, tremolo, volume and panning",

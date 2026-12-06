@@ -136,10 +136,8 @@ section("the note inspector names the notes a vibrato swings between");
 		"and one that keys off before a delay of 0 is up",
 		...said("$DE $00 $10 $F2 o4 c=2", "Keys off before the vibrato starts, so it plays steady"),
 	);
-	check(
-		"a rate of 0 never moves",
-		...said("$DE $00 $00 $F2 o4 c4", "The vibrato's rate of 0 never moves it, so this note plays steady"),
-	);
+	// A rate of 0 is SST0521's, on the command that writes it.
+	check("nothing at a rate of 0", ...said("$DE $00 $00 $F2 o4 c4", null));
 	check("nothing without a vibrato", ...said("o4 c4", null));
 	check("nor for a drum, which sounds at its percussion entry's pitch", ...said("$DE $00 $10 $F2 @21 o4 c4", null));
 	check("nor under noise, which no pitch reaches", ...said("$DE $00 $10 $F2 $F8 $10 o4 c4", null));

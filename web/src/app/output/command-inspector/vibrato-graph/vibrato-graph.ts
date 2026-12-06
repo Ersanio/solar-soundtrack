@@ -102,7 +102,7 @@ export class VibratoGraph {
   protected readonly cycleLabel = computed(() => {
     const rate = this.rate();
     if (rate <= 0) {
-      return $localize`:@@inspector.vibrato-graph.no-wobble-a-rate-of:inspector.vibrato-graph.no-wobble-a-rate-of`;
+      return '—';
     }
 
     const ticks = Math.round(256 / rate);

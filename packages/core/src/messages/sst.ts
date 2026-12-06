@@ -87,4 +87,31 @@ export const SST = {
 	"0519": () => $localize`:@@sst.0519:sst.0519`,
 	"0520.silent": (window: number) => $localize`:@@sst.0520.silent:sst.0520.silent ${window}:window:`,
 	"0520.cut": (window: number, span: number) => $localize`:@@sst.0520.cut:sst.0520.cut ${window}:window: ${span}:span:`,
+	// main.asm:361-380: a rest keys nothing on, so the slide moves the pitch of a voice already keyed off.
+	"0520.rest": () => $localize`:@@sst.0520.rest:sst.0520.rest`,
+	// main.asm:453-458 resets the phase at each key-on, and a rate of 0 never moves it off 0.
+	"0521.vibrato": () => $localize`:@@sst.0521.vibrato:sst.0521.vibrato`,
+	"0521.tremolo": () => $localize`:@@sst.0521.tremolo:sst.0521.tremolo`,
+	// main.asm:2461, :2472, :2490, :2785, :2817: each fade counter is tested for 0 before it is stepped.
+	"0522": () => $localize`:@@sst.0522:sst.0522`,
+	// Commands.asm:556-570 and :667-679: no bounds check, and a `$0000` slot in each table.
+	"0523.empty": (command: string, sub: string) =>
+		$localize`:@@sst.0523.empty:sst.0523.empty ${command}:command: ${sub}:sub:`,
+	"0523.past": (command: string, sub: string, last: string) =>
+		$localize`:@@sst.0523.past:sst.0523.past ${command}:command: ${sub}:sub: ${last}:last:`,
+	// main.asm:3486: `PanValues` has 21 entries, and the pan indexes it unchecked.
+	"0524.pan": (pan: string) => $localize`:@@sst.0524.pan:sst.0524.pan ${pan}:pan:`,
+	"0524.fade": (pan: string) => $localize`:@@sst.0524.fade:sst.0524.fade ${pan}:pan:`,
+	// Music.cpp:714 rejects only `> 2`, and `parsePan` shifts the argument into a byte.
+	"0525.left": () => $localize`:@@sst.0525.left:sst.0525.left`,
+	"0525.right": () => $localize`:@@sst.0525.right:sst.0525.right`,
+	// main.asm:2606 keeps four bits; Music.cpp reserves the buffer by the byte as written.
+	"0526": (written: string, masked: string, kib: number) =>
+		$localize`:@@sst.0526:sst.0526 ${written}:written: ${masked}:masked: ${kib}:kib:`,
+	"0527.noise": () => $localize`:@@sst.0527.noise:sst.0527.noise`,
+	"0527.multiplier": (command: string) => $localize`:@@sst.0527.multiplier:sst.0527.multiplier ${command}:command:`,
+	"0527.entry-noise": (instrument: number) =>
+		$localize`:@@sst.0527.entry-noise:sst.0527.entry-noise ${instrument}:instrument:`,
+	"0527.entry-tuning": (instrument: number) =>
+		$localize`:@@sst.0527.entry-tuning:sst.0527.entry-tuning ${instrument}:instrument:`,
 };

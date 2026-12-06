@@ -7,7 +7,7 @@ export type SlideStart =
   | { kind: 'note'; byte: number }
   /** The target the `$DD` before it reached; `null` where that target is written as a note. */
   | { kind: 'slide'; byte: number | null }
-  /** `$C7`: the slide runs on a keyed-off voice. */
+  /** `$C7`, or a slide after one: the slide runs on a keyed-off voice. */
   | { kind: 'rest' }
   /** `$D0`-`$D8`, which sounds at its percussion entry's pitch (`Commands.asm:219-220`), not the byte's. */
   | { kind: 'drum' }
@@ -47,6 +47,10 @@ export function slideStart(
 ): SlideStart {
   if (anchor.kind === 'nothing' || anchor.from === null) {
     return { kind: 'nothing' };
+  }
+
+  if (anchor.kind === 'rides' && anchor.rest) {
+    return { kind: 'rest' };
   }
 
   if (anchor.from.kind === 'slide') {

@@ -23,8 +23,9 @@ export function tremoloLine(note: WalkNote): string | null {
     return null;
   }
 
+  // A rate of 0 never moves the phase off the 0 a key-on gives it, which is SST0521's to say.
   if (tremolo.rate === 0) {
-    return $localize`:@@inspector.note-tremolo.rate-of-zero:inspector.note-tremolo.rate-of-zero`;
+    return null;
   }
 
   if (note.tremoloTicks === 0) {

@@ -12,8 +12,8 @@ having seen the top of the file would pass a whole-document test and mis-colour 
 also holds the inspector's two arithmetic claims about a fade, both of which read as plausible while
 being wrong: a tempo fade's seconds are checked against a closed form derived independently of the
 per-tick walk that produces them, because `$E3` is the one command whose duration cannot be priced
-at the tempo in force; and every fade command is checked to report a duration of 0 as dropped rather
-than instant, which is what the driver does with it. It pins `commands/in-force.ts` as well: that
+at the tempo in force; and every fade over 0 ticks is checked to be `SST0522`, a fade the driver
+never runs, rather than an instant one, where `$EA`'s 0 is read as no fade-in. It pins `commands/in-force.ts` as well: that
 every VCMD and every named letter has a scope, since a table that quietly loses a row is a command
 the roll silently stops drawing; that `<` and `>` are never commands at all, where reading
 `LETTER_NAMES` would suggest they are; and that the parse-time half — `q`, `h` and `@21`-`@29`, the
@@ -71,7 +71,8 @@ and is why the pass takes the whole `TokenIndex`: `(` raises no command at all, 
 alone cannot see it. `SST0506` is then every `$F7` at every dialect, `SST0507` every slide the
 walk-free answer says is stranded, `SST0520` a warning on one that arms but whose delay, or delay
 and steps, run past that room — the chain whose second slide has 23 ticks and asks for 24
-included, and nothing while its duration is unwritten — `SST0508` a `$E4` under `#am4` and nowhere else, and `SST0517`
+included, and nothing while its duration is unwritten, and one riding a rest or chained behind one —
+`SST0508` a `$E4` under `#am4` and nowhere else, and `SST0517`
 an `$FB` list holding loop points before its last — a warning on the whole run, but not for a list
 that ends in one or is nothing else, nor for one not yet written to its end, nor for a trill's
 interval. A list that ends in one or is nothing else is `SST0519`, severe on the whole run, and a
@@ -103,6 +104,7 @@ name>` runs one section alone.
 | `dialect.ts`                     | The dialect a command is read under: the velocity table, the target markers, `#am4`'s `$ED` and `$E5`, and a command stopping at its argument count.        |
 | `pitch-slide-note.ts`            | `$DD`'s note target and `bendAnchor`, and a remote call's `$` wait read as an argument.                                                                     |
 | `hazards.ts`                     | Command hazards, the bytes that compile clean and then break the song.                                                                                      |
+| `value-hazards.ts`               | `SST0521`-`SST0527`, each with what must not raise it: `p`'s two forms, `#am4`'s `$E5`, `$EA`, `$F4 $85`, `$FA`'s hot patches and dialects, noise's tuning. |
 | `arpeggio-count.ts`              | `SST0518`: an `$FB` sequence one short or over, the count that fits, and where none does or nothing is raised.                                              |
 | `restartability.ts`              | Restartability, that `copyState` copies, that the scanner always makes progress, and the empty document.                                                    |
 | `driver-lengths.ts`              | The scanner agrees with the driver about command lengths.                                                                                                   |

@@ -1,7 +1,7 @@
 ---
 paths:
   - 'packages/mml-compiler/**'
-  - 'packages/mml-tokens/src/{tokens,dialect,echo-hazards,fir-override,arpeggio-count}.ts'
+  - 'packages/mml-tokens/src/{tokens,dialect,echo-hazards,value-hazards,fir-override,arpeggio-count}.ts'
   - 'packages/mml-tokens/src/commands/availability.ts'
   - 'packages/core/src/messages/**'
   - 'scripts/selftest/**'
@@ -11,7 +11,8 @@ paths:
 
 Read before changing `packages/mml-compiler`, the `@amk/tokens` scanner, a diagnostic, or the
 scanner-side files that restate the parser's conditions or raise findings of their own
-(`commands/availability.ts`, `echo-hazards.ts`, `fir-override.ts`, `arpeggio-count.ts`). Adding a diagnostic is the
+(`commands/availability.ts`, `echo-hazards.ts`, `value-hazards.ts`, `fir-override.ts`,
+`arpeggio-count.ts`). Adding a diagnostic is the
 `add-diagnostic` skill; adding or changing a command is `add-command`.
 
 ## `#path`, the one deliberate divergence
@@ -35,9 +36,12 @@ AddmusicK objects to something it has no opinion about. The echo hazards, the un
 warning, the tempo shortfall, a tempo, channel setting or song setting that carries over into the
 song's repeat (`SST0510`-`SST0512`), the `#path` notice, the runaway-replacement guard, the six
 command hazards — `$F7`'s dead dispatch slot, a `$DD` no note's read-ahead can reach, one cut off
-by the next note before it reaches its target (`SST0520`), `#am4`'s
+by the next note before it reaches its target or riding a rest (`SST0520`), `#am4`'s
 silent `$E4` offset, an arpeggio with more than one loop point (`SST0517`), and one that ends on a
-loop point (`SST0519`) — a remote call that
+loop point (`SST0519`) — the value hazards — a vibrato or tremolo of rate 0 (`SST0521`), a fade
+over 0 ticks (`SST0522`), a `$F4` or `$FA` sub-command with no handler (`SST0523`), a pan past the
+driver's table (`SST0524`), `y`'s surround argument of 2 (`SST0525`), an echo delay past `$0F`
+(`SST0526`) and a noise clock or pitch multiplier of 0 (`SST0527`) — a remote call that
 points at no body (`SST0509`), and a note pitched past
 what its instrument can play or a vibrato or an arpeggio that takes one there (`SST0513`-`SST0515`),
 a note an arpeggio never keys on (`SST0516`), and an `$FB` whose count disagrees with the notes

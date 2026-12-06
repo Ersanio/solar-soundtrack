@@ -1,9 +1,11 @@
 /** What every family of fixes shares: building a {@link Fix}, finding tokens near a span, and taking a line out. */
 
+import { VCMD } from '@amk/core/hardcoded-tables';
 import type { Span } from '@amk/core/types';
-import type { Token, TokenIndex } from '@amk/tokens';
+import type { Command, Token, TokenIndex } from '@amk/tokens';
+import { commandScope } from '@amk/tokens/commands/in-force';
 import { type Edit, insertAt, spliceOut, spliceRange } from '@amk/tokens/edits';
-import type { Fix } from './fixes';
+import type { Fix, FixRequest, ScannedText } from './fixes';
 
 /** The button text of a diagnostic's one fix. */
 export const FIX_LABEL = $localize`:@@output.fix.label:output.fix.label`;
@@ -158,4 +160,57 @@ export function quoted(text: string, token: Token): string {
 export function indentOf(text: string, offset: number): string {
   const start = lineStart(text, offset);
   return /^[ \t]*/.exec(text.slice(start))?.[0] ?? '';
+}
+
+/** The scanned command the diagnostic's span is exactly. */
+export function commandOf(song: ScannedText, request: FixRequest): Command | null {
+  const { span } = request.diagnostic;
+  return (
+    song.index.commands.find(
+      (command) => command.span.start === span.start && command.span.end === span.end,
+    ) ?? null
+  );
+}
+
+/** What a channel reaches next after a command: a note, a rest, a bracket or a `$DD`. */
+export interface NextOnChannel {
+  readonly next: Command;
+  /** A tie stands before it, which keys nothing on. */
+  readonly tied: boolean;
+  /** A loop call or a remote call stands before it, which plays music from elsewhere. */
+  readonly called: boolean;
+}
+
+/**
+ * The first note, rest, bracket or `$DD` on `command`'s channel from `from` on, a `$DD`'s note
+ * target aside, since it plays nothing; `null` at the end of the channel.
+ */
+export function nextOnChannel(
+  index: TokenIndex,
+  command: Command,
+  from: number,
+): NextOnChannel | null {
+  const remote = command.inRemoteDefinition ?? false;
+  const ours = (other: { channel: number; inRemoteDefinition?: boolean }): boolean =>
+    other.channel === command.channel && (other.inRemoteDefinition ?? false) === remote;
+  const targets = new Set(
+    index.commands.flatMap((other) => (other.noteTarget ? [other.noteTarget.span.start] : [])),
+  );
+  const next = index.commands.find(
+    (other) =>
+      other.span.start >= from &&
+      ours(other) &&
+      (other.vcmd === VCMD.PitchBend || commandScope(other) === 'structure') &&
+      !targets.has(other.span.start),
+  );
+  if (next === undefined) {
+    return null;
+  }
+
+  const before = (at: number): boolean => at >= from && at < next.span.start;
+  return {
+    next,
+    tied: index.ties.some((run) => ours(run) && before(run.span.start)),
+    called: index.tokens.some((token) => token.kind === 'label' && before(token.start)),
+  };
 }

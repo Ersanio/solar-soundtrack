@@ -112,25 +112,26 @@ export function ticks(name: string, extra: Partial<ParamDescriptor> = {}): Param
 }
 
 /**
- * What a fade duration of 0 does, which is nothing at all.
- *
- * Every fade counter is tested before it is decremented — `main.asm:2461` for
- * `$E3`, `:2472` for `$F2`, `:2490` for `$E1`, `:2785` and `:2817` for `$E8` and
- * `$DC`, `:3302` for `$EA` — and each branches straight past its own block on a
- * zero.
- */
-const NO_FADE = $localize`:@@inspector.param.no-fade-the-driver-skips:inspector.param.no-fade-the-driver-skips`;
-
-/**
  * The fade duration `$E1` and `$E8` share with `w` and `v`'s comma forms, which
  * compile to exactly those two (`parser.ts:parseFadeableValue`). Shared rather
  * than restated, so the two spellings of one command cannot drift apart.
  *
- * Not folded into {@link ticks}: a `$DD` or `$DE` delay of 0 means no delay,
- * where a fade over 0 ticks is dropped outright.
+ * Not folded into {@link ticks}, which leaves out the seconds. A fade over 0 ticks is never run, and
+ * `SST0522` says so.
  */
 export const DURATION = ticks($localize`:@@inspector.param.over:inspector.param.over`, {
-	describe: (value, _command, context) => (value === 0 ? NO_FADE : fadeTicksLabel(value, context.tempo)),
+	describe: (value, _command, context) => fadeTicksLabel(value, context.tempo),
+});
+
+/**
+ * `$EA`'s, whose 0 is no fade-in at all: `main.asm:3302` skips the fade and the vibrato keeps the
+ * depth `$DE` gave it.
+ */
+export const VIBRATO_FADE_DURATION = ticks($localize`:@@inspector.param.over:inspector.param.over`, {
+	describe: (value, _command, context) =>
+		value === 0
+			? $localize`:@@inspector.param.no-fade-in:inspector.param.no-fade-in`
+			: fadeTicksLabel(value, context.tempo),
 });
 
 /**
@@ -142,8 +143,7 @@ export const DURATION = ticks($localize`:@@inspector.param.over:inspector.param.
  */
 export const TEMPO_FADE_DURATION = ticks($localize`:@@inspector.param.over:inspector.param.over`, {
 	min: 1,
-	describe: (value, command, context) =>
-		value === 0 ? NO_FADE : tempoFadeLabel(value, context.tempo, command.args[1]?.value ?? null),
+	describe: (value, command, context) => tempoFadeLabel(value, context.tempo, command.args[1]?.value ?? null),
 });
 
 /** A byte the inspector has nothing to say about, shown but not interpreted. */

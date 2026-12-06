@@ -37,13 +37,11 @@ function fadeable(name: string, describe: (value: number) => string | null): Res
 /** Said where a comma was written and the dialect does not read one. */
 const NOT_A_FADE = $localize`:@@inspector.param.the-comma-form-needs-amk:inspector.param.the-comma-form-needs-amk`;
 
-/** The vibrato rate. */
+/** The vibrato rate. A rate of 0 is `SST0521`'s to say. */
 const RATE = u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate", {
 	min: 1,
 	describe: (value) =>
-		value === 0
-			? $localize`:@@inspector.param.rate-zero.vibrato:inspector.param.rate-zero.vibrato`
-			: $localize`:@@inspector.param.higher-is-faster:inspector.param.higher-is-faster`,
+		value === 0 ? null : $localize`:@@inspector.param.higher-is-faster:inspector.param.higher-is-faster`,
 });
 
 /**
@@ -137,9 +135,7 @@ export const LETTER_PARAMS: Readonly<Record<string, Resolver>> = {
 			u8($localize`:@@inspector.param.noise-clock:inspector.param.noise-clock`, "rate", {
 				max: 0x1f,
 				describe: (value) =>
-					value === 0
-						? $localize`:@@inspector.param.silent:inspector.param.silent`
-						: $localize`:@@inspector.param.hz:inspector.param.hz ${Math.round(noiseHz(value)).toLocaleString()}:hz:`,
+					$localize`:@@inspector.param.hz:inspector.param.hz ${Math.round(noiseHz(value)).toLocaleString()}:hz:`,
 			}),
 		],
 		// One DSP register drives every voice's noise (`main.asm:2554` ModifyNoise),

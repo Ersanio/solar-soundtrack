@@ -92,9 +92,10 @@ export class VibratoCommand {
 
   protected readonly delayLabel = computed(() => ticksLabel(this.shownDelay(), this.tempo()));
 
+  /** A rate of 0 is SST0521's to say. */
   protected readonly rateNote = computed(() =>
     this.shownRate() === 0
-      ? $localize`:@@inspector.vibrato.a-rate-of-0-never:inspector.vibrato.a-rate-of-0-never`
+      ? null
       : $localize`:@@inspector.vibrato.higher-is-faster-one-cycle:inspector.vibrato.higher-is-faster-one-cycle ${Math.round(256 / this.shownRate())}:amount:`,
   );
 

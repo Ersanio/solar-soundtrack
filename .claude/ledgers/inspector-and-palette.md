@@ -159,3 +159,17 @@ considered there and moved away from, with the reason. The rule carries one inde
   opposite of `SST0507`. What the panels lose is the warning during a drag, before the commit:
   the scan findings arrive on the commit's own keystroke. The runaway interlock
   (`runaway-guard.ts`) stays, being an action rather than a sentence.
+- **A panel warning of a value that does nothing or breaks the song** — the parameter rows and
+  panels said in red what one command's values did wrong: a vibrato or tremolo rate of 0
+  (`RATE`'s `stillAtZero`, `vibrato-graph`, and the note inspector's vibrato and tremolo lines), a
+  fade over 0 ticks (`NO_FADE` on every fade's duration, `$DD`'s and `$EA`'s included, where a 0
+  is no such thing), a `$F4` or `$FA` sub-byte with no handler, a pan past `PanValues`, `y`'s
+  surround argument of 2 (`overflowed`, which said the right speaker's 2 was lost where it sets the
+  left's bit), an echo delay past `$0F`, a noise clock or pitch multiplier of 0 (the `$F3` row
+  calling it silence, where the fraction the last instrument set carries over), and a `$DD` riding a
+  rest. Each was read only with the command selected, with no fix and no suppression. They are
+  `SST0520`'s rest variant and `SST0521`-`SST0527` (`value-hazards.ts`, raised through
+  `commandHazards`), with a fix where one edit keeps or restores what was written (`value-fixes.ts`,
+  `hazard-fixes.ts`); the rows read out plain values. `$EA`'s 0 has a row of its own,
+  `VIBRATO_FADE_DURATION`, since it means no fade-in, and the echo delay's ARAM readout counts the
+  byte as written, which is what AddmusicK reserves.

@@ -1,14 +1,20 @@
 /**
  * Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a
- * dead `$F7` deleted, a `$DD` moved back against the note it was written to ride on, and an
- * arpeggio's earlier loop points deleted, and the ones it ends in.
+ * dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it
+ * was written to ride on and one cut off shortened to fit, and an arpeggio's earlier loop points
+ * deleted, and the ones it ends in.
  */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
 import { hex2 } from '@amk/core/hex';
 import { FIR_TAPS, type FirTaps, echoStability, signedByte } from '@amk/spc/fir';
 import type { Command } from '@amk/tokens';
-import { bendAnchor, deadLoopPoints, trailingLoopPoints } from '@amk/tokens/command-hazards';
+import {
+  bendAnchor,
+  bendShortfall,
+  deadLoopPoints,
+  trailingLoopPoints,
+} from '@amk/tokens/command-hazards';
 import { builtInTaps, echoDelayBefore } from '@amk/tokens/echo-hazards';
 import {
   argEditable,
@@ -18,8 +24,9 @@ import {
   spliceArg,
   spliceOut,
 } from '@amk/tokens/edits';
-import type { Fix, FixRequest, ScannedText } from './fixes';
-import { makeFix } from './fix-text';
+import { deadSubcommand } from '@amk/tokens/value-hazards';
+import type { Fix, FixRequest } from './fixes';
+import { commandOf, makeFix, nextOnChannel } from './fix-text';
 
 /**
  * What may stand between a note and the `$DD` moved in front of it. Each emits a byte of its own
@@ -42,16 +49,6 @@ const MOVABLE_ACROSS = new Set([
   'noise',
 ]);
 
-/** The scanned command the diagnostic's span is exactly. */
-function commandOf(song: ScannedText, request: FixRequest): Command | null {
-  const { span } = request.diagnostic;
-  return (
-    song.index.commands.find(
-      (command) => command.span.start === span.start && command.span.end === span.end,
-    ) ?? null
-  );
-}
-
 /** SST0506: the `$F7` and its arguments, which run nothing but a jump to `$0000`. */
 function deadCommand(request: FixRequest): Fix[] {
   const song = request.context.live;
@@ -63,6 +60,67 @@ function deadCommand(request: FixRequest): Fix[] {
   return [
     makeFix(song.text, $localize`:@@output.fix.remove-f7:output.fix.remove-f7`, [
       spliceOut(song.text, command.span),
+    ]),
+  ];
+}
+
+/** SST0523: the `$F4` or `$FA` and its arguments, which run nothing but a jump out of the driver. */
+function deadSubcommandFix(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  if (command === null || deadSubcommand(command) === null || !commandRewritable(command)) {
+    return [];
+  }
+
+  return [
+    makeFix(
+      song.text,
+      $localize`:@@output.fix.remove-dead-subcommand:output.fix.remove-dead-subcommand`,
+      [spliceOut(song.text, command.span)],
+    ),
+  ];
+}
+
+/**
+ * SST0520 (cut): the duration shortened to the ticks the delay leaves the window, so the slide
+ * reaches its target, faster, before the note that ends it. Only where that note keys on and is the
+ * same one every pass: a rest leaves the slide running, inaudibly, and a bracket or a call between
+ * makes the window a reading of the source order alone.
+ */
+function cutSlide(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const command = commandOf(song, request);
+  const duration = command?.args[1]?.value;
+  if (command?.vcmd !== VCMD.PitchBend || duration === undefined || !argEditable(command, 1)) {
+    return [];
+  }
+
+  const anchor = bendAnchor(command, song.index);
+  const delay = command.args[0]?.value ?? 0;
+  const shortfall = bendShortfall(anchor, delay, duration);
+  if (anchor.kind !== 'rides' || anchor.rest || shortfall?.kind !== 'cut') {
+    return [];
+  }
+
+  const after = nextOnChannel(
+    song.index,
+    command,
+    command.noteTarget?.span.end ?? command.span.end,
+  );
+  const next = after?.next;
+  if (
+    after === null ||
+    after.called ||
+    next?.noteLength === undefined ||
+    next.kind.toLowerCase() === 'r'
+  ) {
+    return [];
+  }
+
+  const fitted = shortfall.window - delay;
+  return [
+    makeFix(song.text, $localize`:@@output.fix.fit-slide:output.fix.fit-slide ${fitted}:ticks:`, [
+      spliceArg(song.text, command, 1, argumentText(command, fitted)),
     ]),
   ];
 }
@@ -230,7 +288,16 @@ function runawayEcho(request: FixRequest): Fix[] {
 }
 
 export const hazardFixes = {
-  codes: new Set(['SST0500', 'SST0501', 'SST0506', 'SST0507', 'SST0517', 'SST0519']),
+  codes: new Set([
+    'SST0500',
+    'SST0501',
+    'SST0506',
+    'SST0507',
+    'SST0517',
+    'SST0519',
+    'SST0520',
+    'SST0523',
+  ]),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
       case 'SST0506':
@@ -241,6 +308,10 @@ export const hazardFixes = {
         return deadLoopPointsFix(request);
       case 'SST0519':
         return loopPastEndFix(request);
+      case 'SST0520':
+        return cutSlide(request);
+      case 'SST0523':
+        return deadSubcommandFix(request);
       default:
         return runawayEcho(request);
     }

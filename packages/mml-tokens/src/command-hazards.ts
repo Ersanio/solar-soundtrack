@@ -5,6 +5,7 @@ import type { Diagnostic, Span } from "@amk/core/types";
 import { noteFrames, VCMD } from "@amk/core/hardcoded-tables";
 import { SST } from "@amk/core/messages/sst";
 import { commandScope, isPercussionInstrument } from "./commands/in-force";
+import { valueHazards } from "./value-hazards";
 
 /**
  * Diagnostics for bytes that compile without a word and then break the song.
@@ -156,9 +157,20 @@ export type BendAnchor =
 	 * The read-ahead arms the slide on tick `arms` of a frame of {@link MIN_BEND_TICKS} or more: 1
 	 * straight after the note, later behind a slide still running. `window` is how many ticks it
 	 * then has before a key-on resets it, and `lead` how many ticks of the note sounding come before
-	 * that frame, so the arm is `lead + arms` ticks into it.
+	 * that frame, so the arm is `lead + arms` ticks into it. `rest` is a slide on a voice a rest keyed
+	 * off, which moves a pitch nothing is sounding at.
 	 */
-	| { kind: "rides"; note: Span; from: SlideFrom | null; frame: number; lead: number; arms: number; window: number }
+	| {
+			kind: "rides";
+			note: Span;
+			from: SlideFrom | null;
+			frame: number;
+			lead: number;
+			arms: number;
+			window: number;
+			/** The voice was keyed off by a rest, and no note has keyed it on since. */
+			rest: boolean;
+	  }
 	/**
 	 * The last frame is one tick, so no read-ahead ever runs on it. `ticks` is the length that was
 	 * cut into frames, and `tied` whether that length is a tie.
@@ -461,6 +473,7 @@ export function bendAnchors(index: TokenIndex): Map<Command, BendAnchor> {
 		// Ticks since the note sounding was keyed on.
 		let ticks = 0;
 		let from: SlideFrom | null = null;
+		let keyedOff = false;
 		let frame: { note: Span; length: number; first: number; lead: number; cut: number; tied: boolean } | null = null;
 		let blocker: { name: string; span: Span } | null = null;
 		let failed: BendAnchor | null = null;
@@ -473,6 +486,7 @@ export function bendAnchors(index: TokenIndex): Map<Command, BendAnchor> {
 				}
 
 				if (item.keysOn || item.rest) {
+					keyedOff = item.rest;
 					ticks = 0;
 					from = { kind: "note", span: { ...item.span } };
 				}
@@ -526,6 +540,7 @@ export function bendAnchors(index: TokenIndex): Map<Command, BendAnchor> {
 							lead: frame.lead,
 							arms,
 							window: slideWindow(command, index, bends, frame.length, arms),
+							rest: keyedOff,
 						};
 						free = arm + occupancy(command);
 						const target = command.noteTarget === undefined ? (command.args[2]?.value ?? null) : null;
@@ -624,6 +639,16 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 				});
 			}
 
+			if (anchor.kind === "rides" && anchor.rest) {
+				diagnostics.push({
+					severity: "warning",
+					code: CODE_SLIDE_CUT_OFF,
+					message: SST["0520.rest"](),
+					span: { ...command.span },
+				});
+				continue;
+			}
+
 			// Judged once the duration is written; a hex value being typed only grows.
 			const duration = command.args[1]?.value;
 			const shortfall = duration === undefined ? null : bendShortfall(anchor, command.args[0]?.value ?? 0, duration);
@@ -674,5 +699,5 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 		}
 	}
 
-	return diagnostics;
+	return [...diagnostics, ...valueHazards(index)];
 }

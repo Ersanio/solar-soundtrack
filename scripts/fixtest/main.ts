@@ -21,6 +21,7 @@ await runSections([
 	["names", () => import("./names")],
 	["samples", () => import("./samples")],
 	["hazards", () => import("./hazards")],
+	["values", () => import("./values")],
 	["arpeggio", () => import("./arpeggio")],
 	["lengths", () => import("./lengths")],
 	["repeat", () => import("./repeat")],

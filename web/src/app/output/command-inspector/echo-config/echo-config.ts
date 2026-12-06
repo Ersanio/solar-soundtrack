@@ -7,7 +7,6 @@ import { firOverriddenBefore } from '@amk/tokens/fir-override';
 import { Slider } from '../../../shared/slider/slider';
 import { Toggle } from '../../../shared/toggle/toggle';
 import { EditorStore } from '../../../state/editor-store';
-import { hex2 } from '../../../util/format';
 import { byteArgs } from '../commands/byte-args';
 import { FirGraph } from '../fir-graph/fir-graph';
 import { stopWhenRunaway } from '../runaway-guard';
@@ -65,18 +64,12 @@ export class EchoConfig {
   }
 
   /**
-   * `main.asm:2606` masks the delay to four bits, so an out-of-range value wraps
-   * in silence rather than erroring — worth saying, since nothing else in the
-   * toolchain does.
+   * `main.asm:2606` plays the low four bits, and AddmusicK reserves ARAM by the whole byte; a delay
+   * past $0F is SST0526's to say.
    */
   protected readonly delayNote = computed(() => {
     const written = this.bytes.shownAt(0);
-    const masked = written & 0x0f;
-    if (written > 0x0f) {
-      return $localize`:@@inspector.echo-config.is-out-of-range-the:inspector.echo-config.is-out-of-range-the ${hex2(written)}:written: ${hex2(masked)}:masked:`;
-    }
-
-    return $localize`:@@inspector.echo-config.ms-kib-of-aram-reserved:inspector.echo-config.ms-kib-of-aram-reserved ${masked * 16}:ms: ${masked * 2}:kib:`;
+    return $localize`:@@inspector.echo-config.ms-kib-of-aram-reserved:inspector.echo-config.ms-kib-of-aram-reserved ${(written & 0x0f) * 16}:ms: ${written * 2}:kib:`;
   });
 
   /**

@@ -1,0 +1,39 @@
+/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, and an echo delay masked to what the driver plays. */
+
+import { check, section } from "../harness";
+import { expectFix, expectNoFix, sameBytes, song } from "./support";
+
+section("a vibrato or tremolo of rate 0 has its depth zeroed where a note keys on next");
+expectFix("$DE", "#amk 2\n#0 @0 $DE $00 $00 $40 o4 c4", "SST0521", "#amk 2\n#0 @0 $DE $00 $00 $00 o4 c4");
+expectFix("$E5", "#amk 2\n#0 @0 $E5 $00 $00 $40 o4 c4", "SST0521", "#amk 2\n#0 @0 $E5 $00 $00 $00 o4 c4");
+expectFix("p, two arguments", "#amk 2\n#0 @0 p0,64 o4 c4", "SST0521", "#amk 2\n#0 @0 p0,0 o4 c4");
+expectFix("p, three", "#amk 2\n#0 @0 p24,0,64 o4 c4", "SST0521", "#amk 2\n#0 @0 p24,0,0 o4 c4");
+
+section("but not before a tie, which holds the phase a vibrato before it reached, nor before a bracket");
+expectNoFix("before a tie", "#amk 2\n#0 @0 o4 $DE $00 $10 $40 c4 $DE $00 $00 $40 ^4 d4", "SST0521");
+expectNoFix("before a loop bracket", "#amk 2\n#0 @0 o4 [c4 $DE $00 $00 $40]2", "SST0521");
+expectNoFix("a depth a replacement wrote", '#amk 2\n"dep=$40"\n#0 @0 $DE $00 $00 dep o4 c4', "SST0521");
+
+section("a fade over 0 ticks is given 1, in the spelling it was written in");
+expectFix("v", "#amk 4\n#0 @0 v0,200 o4 c4", "SST0522", "#amk 4\n#0 @0 v1,200 o4 c4");
+expectFix("t", "#amk 4\n#0 @0 t0,200 o4 c4", "SST0522", "#amk 4\n#0 @0 t1,200 o4 c4");
+expectFix("$E8", "#amk 4\n#0 @0 $E8 $00 $C8 o4 c4", "SST0522", "#amk 4\n#0 @0 $E8 $01 $C8 o4 c4");
+expectFix("$F2", "#amk 4\n#0 @0 $F2 $00 $10 $10 o4 c4", "SST0522", "#amk 4\n#0 @0 $F2 $01 $10 $10 o4 c4");
+expectNoFix("a duration a replacement wrote", '#amk 4\n"dur=$00"\n#0 @0 $E8 dur $C8 o4 c4', "SST0522");
+
+section("y's surround is written as the byte AddmusicK compiles it to, and plays the same");
+for (const [name, from, to] of [
+	["a 2 on the left", "y10,2,0", "y10,0,0"],
+	["a 2 on the right", "y10,0,2", "y10,1,0"],
+	["a 2 on both", "y10,2,2", "y10,1,0"],
+	["a 2 on the right and a 1 on the left", "y10,1,2", "y10,1,0"],
+] as const) {
+	const before = `#amk 4\n#0 @0 ${from} o4 c4`;
+	const after = expectFix(name, before, "SST0525", `#amk 4\n#0 @0 ${to} o4 c4`);
+	check(`${name}: the same bytes`, sameBytes(song(before), after));
+}
+
+expectNoFix("an argument a replacement wrote", '#amk 4\n"two=2"\n#0 @0 y10,0,two o4 c4', "SST0525");
+
+section("an echo delay past $0F is written as the four bits the driver plays");
+expectFix("$F1 $12", "#amk 4\n#0 @0 $F1 $12 $40 $01 o4 c4", "SST0526", "#amk 4\n#0 @0 $F1 $02 $40 $01 o4 c4");

@@ -133,7 +133,7 @@ export function detailRows(input: DetailInputs): DetailRow[] {
   rows.push({
     label: $localize`:@@inspector.instrument.tuning:inspector.instrument.tuning`,
     value: `×${multiplier.toFixed(3)}`,
-    note: `${dollarHex(bytes[4])}.${dollarHex(bytes[5])} — ${semitones(tuningSemitones(multiplier))}`,
+    note: tuningNote(bytes[4], bytes[5], tuningSemitones(multiplier)),
   });
 
   if (bytes.length > 6) {
@@ -172,11 +172,14 @@ export function sampleByte(sample: { form: string; srcn?: number; byte?: number 
   return -1;
 }
 
-function semitones(value: number): string {
+/** The two tuning bytes, and the semitones they move the sample; a multiplier of 0 is SST0527's to say. */
+function tuningNote(whole: number, fraction: number, value: number): string {
+  const bytes = `${dollarHex(whole)}.${dollarHex(fraction)}`;
   if (!Number.isFinite(value)) {
-    return $localize`:@@inspector.instrument.silent:inspector.instrument.silent`;
+    return bytes;
   }
 
   const rounded = value.toFixed(1);
-  return $localize`:@@inspector.instrument.semitones:inspector.instrument.semitones ${value > 0 ? '+' : ''}:sign: ${rounded}:rounded:`;
+  const said = $localize`:@@inspector.instrument.semitones:inspector.instrument.semitones ${value > 0 ? '+' : ''}:sign: ${rounded}:rounded:`;
+  return `${bytes} — ${said}`;
 }

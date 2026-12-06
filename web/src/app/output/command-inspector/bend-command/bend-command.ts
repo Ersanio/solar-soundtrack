@@ -144,8 +144,9 @@ export class BendCommand {
           : $localize`:@@inspector.bend.picks-up-where-the-slide:inspector.bend.picks-up-where-the-slide ${noteName(start.byte)}:byte: ${this.startsOn()}:startsOn:`;
       case 'unknown':
         return $localize`:@@inspector.bend.the-slide-rides-on-the-3:inspector.bend.the-slide-rides-on-the-3 ${this.startsOn()}:startsOn:`;
+      // A slide on a keyed-off voice is SST0520's to say.
       case 'rest':
-        return $localize`:@@inspector.bend.the-slide-rides-on-the-4:inspector.bend.the-slide-rides-on-the-4`;
+        return null;
       case 'drum':
         return $localize`:@@inspector.bend.the-slide-rides-on-a:inspector.bend.the-slide-rides-on-a`;
       case 'nothing':

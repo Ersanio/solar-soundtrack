@@ -39,10 +39,6 @@
     (commit)="setRight($event)"
   />
 
-  @if (overflowed(); as problem) {
-    <p class="text-warn text-xs leading-relaxed">{{ problem }}</p>
-  }
-
   @if (unusedBit(); as unused) {
     <p class="text-ink-muted text-xs leading-relaxed">{{ unused }}</p>
   }

@@ -9,6 +9,7 @@ import {
 	type ParamDescriptor,
 	type Resolver,
 	TEMPO_FADE_DURATION,
+	VIBRATO_FADE_DURATION,
 	choice,
 	fixed,
 	raw,
@@ -38,25 +39,18 @@ const MAX_TEMPO = 254;
 // Shared descriptors
 // ---------------------------------------------------------------------------
 
-/** The vibrato and tremolo rate — `$DE`'s and `$E5`'s second byte. */
-const RATE = (stillAtZero: string): ParamDescriptor =>
-	u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate", {
-		min: 1,
-		describe: (value) =>
-			value === 0 ? stillAtZero : $localize`:@@inspector.param.higher-is-faster:inspector.param.higher-is-faster`,
-	});
+/** The vibrato and tremolo rate — `$DE`'s and `$E5`'s second byte. A rate of 0 is `SST0521`'s to say. */
+const RATE = u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate", {
+	min: 1,
+	describe: (value) =>
+		value === 0 ? null : $localize`:@@inspector.param.higher-is-faster:inspector.param.higher-is-faster`,
+});
 
 const PAN = u8($localize`:@@inspector.param.pan:inspector.param.pan`, "pan", {
 	max: 20,
-	describe: (value) => {
-		if (value > 0x14) {
-			// main.asm:3486 — `PanValues` has 21 entries, and the readme's own $13
-			// ceiling is one short of the table it describes.
-			return $localize`:@@inspector.param.past-the-drivers-21-entry:inspector.param.past-the-drivers-21-entry`;
-		}
-
-		return panLabel(value);
-	},
+	// main.asm:3486 — `PanValues` has 21 entries, and the readme's own $13 ceiling is one short of
+	// the table it describes. Past it is `SST0524`'s to say.
+	describe: (value) => (value > 0x14 ? null : panLabel(value)),
 });
 
 const ECHO_VOLUME = (side: string): ParamDescriptor =>
@@ -333,7 +327,7 @@ const tremolo: Resolver = (command) => {
 	return {
 		params: [
 			ticks($localize`:@@inspector.param.delay:inspector.param.delay`),
-			RATE($localize`:@@inspector.param.rate-zero.tremolo:inspector.param.rate-zero.tremolo`),
+			RATE,
 			u8($localize`:@@inspector.param.depth:inspector.param.depth`, "level"),
 		],
 	};
@@ -344,17 +338,8 @@ const misc: Resolver = (command) => {
 	const sub = command.args[0]?.value;
 	const selector = choice($localize`:@@inspector.param.sub-command:inspector.param.sub-command`, FA_SUBCOMMANDS, {
 		structural: true,
-		// Commands.asm:667-679 — a 16-bit index into a seven-entry table with no
-		// bounds check. $05's slot was emptied when remote code replaced it.
-		describe: (value) => {
-			if (value === 0x05) {
-				return $localize`:@@inspector.param.replaced-by-remote-code-type:inspector.param.replaced-by-remote-code-type`;
-			}
-
-			return value > 0x06 && value !== 0x7f && value !== 0xfe
-				? $localize`:@@inspector.param.past-the-table-the-spc:inspector.param.past-the-table-the-spc`
-				: null;
-		},
+		// Commands.asm:667-679 — a 16-bit index into a seven-entry table with no bounds check, whose
+		// $05 slot is $0000. A sub-command with no handler is `SST0523`'s to say.
 	});
 
 	switch (sub) {
@@ -522,7 +507,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 	]),
 	[VCMD.Vibrato]: fixed([
 		ticks($localize`:@@inspector.param.delay:inspector.param.delay`),
-		RATE($localize`:@@inspector.param.rate-zero.vibrato:inspector.param.rate-zero.vibrato`),
+		RATE,
 		u8($localize`:@@inspector.param.depth:inspector.param.depth`, "level"),
 	]),
 	[VCMD.VibratoOff]: fixed([]),
@@ -575,7 +560,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		$localize`:@@inspector.param.written-by-the-compiler-from:inspector.param.written-by-the-compiler-from`,
 	),
 	[VCMD.VibratoFade]: fixed(
-		[DURATION],
+		[VIBRATO_FADE_DURATION],
 		$localize`:@@inspector.param.fades-to-the-amplitude-the:inspector.param.fades-to-the-amplitude-the`,
 	),
 	[VCMD.PitchEnvelopeRelease]: fixed([
@@ -599,15 +584,10 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 	[VCMD.EchoDelay]: fixed([
 		u8($localize`:@@inspector.param.delay:inspector.param.delay`, "index", {
 			max: 0x0f,
-			describe: (value) => {
-				const masked = value & 0x0f;
-				if (value > 0x0f) {
-					// main.asm:2606 masks it, so an out-of-range value wraps in silence.
-					return $localize`:@@inspector.param.is-out-of-range-the:inspector.param.is-out-of-range-the ${hex2(value)}:byte: ${hex2(masked)}:masked:`;
-				}
-
-				return $localize`:@@inspector.param.ms-kib-of-aram-reserved:inspector.param.ms-kib-of-aram-reserved ${masked * 16}:ms: ${masked * 2}:kib:`;
-			},
+			// main.asm:2606 plays the low four bits, and AddmusicK reserves ARAM by the whole byte
+			// (`parser.ts:3138-3141`); a delay past $0F is `SST0526`'s to say.
+			describe: (value) =>
+				$localize`:@@inspector.param.ms-kib-of-aram-reserved:inspector.param.ms-kib-of-aram-reserved ${(value & 0x0f) * 16}:ms: ${value * 2}:kib:`,
 		}),
 		s8($localize`:@@inspector.param.feedback:inspector.param.feedback`, "level", {
 			describe: (value) =>
@@ -634,9 +614,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 			}),
 			u8($localize`:@@inspector.param.tuning-multiplier:inspector.param.tuning-multiplier`, "rate", {
 				describe: (value) =>
-					value === 0
-						? $localize`:@@inspector.param.a-multiplier-of-0-is:inspector.param.a-multiplier-of-0-is`
-						: $localize`:@@inspector.param.the-whole-part-only-the:inspector.param.the-whole-part-only-the ${value}:multiplier:`,
+					$localize`:@@inspector.param.the-whole-part-only-the:inspector.param.the-whole-part-only-the ${value}:multiplier:`,
 			}),
 		],
 		note: $localize`:@@inspector.param.changes-the-sample-and-coarse:inspector.param.changes-the-sample-and-coarse`,
@@ -644,17 +622,8 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 	[VCMD.Toggles]: fixed([
 		choice($localize`:@@inspector.param.sub-command:inspector.param.sub-command`, F4_SUBCOMMANDS, {
 			structural: true,
-			// Commands.asm:556-565 — ten entries, no bounds check, and $04's is
-			// `dw $0000`. Neither value is offered above; both are reachable by hand.
-			describe: (value) => {
-				if (value === 0x04) {
-					return $localize`:@@inspector.param.this-driver-has-no-such:inspector.param.this-driver-has-no-such`;
-				}
-
-				return value >= 0x0a
-					? $localize`:@@inspector.param.past-the-table-the-spc:inspector.param.past-the-table-the-spc`
-					: null;
-			},
+			// Commands.asm:556-565 — ten entries, no bounds check, and $04's is `dw $0000`. Neither is
+			// offered above; both are reachable by hand, and `SST0523` says so.
 		}),
 	]),
 	[VCMD.Fir]: fixed(
@@ -681,9 +650,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		u8($localize`:@@inspector.param.noise-clock:inspector.param.noise-clock`, "rate", {
 			max: 0x1f,
 			describe: (value) =>
-				value === 0
-					? $localize`:@@inspector.param.silent:inspector.param.silent`
-					: $localize`:@@inspector.param.hz:inspector.param.hz ${Math.round(noiseHz(value)).toLocaleString()}:hz:`,
+				$localize`:@@inspector.param.hz:inspector.param.hz ${Math.round(noiseHz(value)).toLocaleString()}:hz:`,
 		}),
 	]),
 	// The handler at $1083 writes the first argument to $0167 and the second to

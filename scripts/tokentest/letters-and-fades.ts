@@ -247,13 +247,8 @@ section("a fade in a song with no tempo yet is read at the driver's default");
 	check("nor does a $DE one", overNote("$DE $18 $02 $10", "$DE") === "24 ticks · an eighth note");
 }
 
-section("a fade over 0 ticks is dropped, not applied");
+section("a fade over 0 ticks reads as the 0 it is, and $EA's 0 as no fade-in");
 {
-	// Every fade counter is tested before it is decremented and branches past its
-	// own block on a zero — main.asm:2461 for $E3, :2472 for $F2, :2490 for $E1,
-	// :2785 and :2817 for $E8 and $DC, :3302 for $EA. The destination byte is read
-	// only where the counter *reaches* zero (main.asm:2464 for $E3), so `t0,200`
-	// stores a tempo the driver never looks at and the song carries on unchanged.
 	const durationRow = (body: string, needle: string) => {
 		const source = `#amk 4\n#0 ${body}\n`;
 		const command = commandAt(tokenize(source).commands, source.indexOf(needle));
@@ -262,6 +257,8 @@ section("a fade over 0 ticks is dropped, not applied");
 
 	const durationNote = (body: string, needle: string) => durationRow(body, needle)?.note;
 
+	// A fade over 0 ticks is never run, which SST0522 says on the command (`hazards.ts`), so the row
+	// reads its ticks as it reads any other duration's.
 	for (const [body, needle] of [
 		["t0,200", "t0"],
 		["$E3 $00 $C8", "$E3"],
@@ -271,12 +268,17 @@ section("a fade over 0 ticks is dropped, not applied");
 		["$E1 $00 $C8", "$E1"],
 		["$DC $00 $14", "$DC"],
 		["$F2 $00 $10 $10", "$F2"],
-		["$EA $00", "$EA"],
 	] as const) {
 		const note = durationNote(body, needle);
-		check(`${body} says the fade is skipped`, note?.startsWith("no fade") === true, note ?? "no row");
-		check(`and does not call it instant`, note?.includes("instant") === false, note ?? "no row");
+		check(`${body} reads as 0 ticks`, note?.startsWith("0 ticks") === true, note ?? "no row");
 	}
+
+	// `main.asm:3302` skips `$EA`'s fade at 0, so the vibrato starts at the depth `$DE` gave it.
+	check(
+		"$EA $00 is no fade-in",
+		durationNote("$EA $00", "$EA") === "no fade-in: full depth from the start",
+		durationNote("$EA $00", "$EA") ?? "no row",
+	);
 
 	check(
 		"a duration of 1 still gets an ordinary reading",
@@ -285,8 +287,7 @@ section("a fade over 0 ticks is dropped, not applied");
 	);
 
 	// The control floors at 1 so a fade that never runs cannot be dragged into a
-	// song, in both spellings — but a 0 already written still shows as itself,
-	// which is the pair of checks above.
+	// song, in both spellings — but a 0 already written still shows as itself.
 	for (const [body, needle] of [
 		["t18,144", "t18"],
 		["$E3 $12 $90", "$E3"],

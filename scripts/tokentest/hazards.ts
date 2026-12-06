@@ -256,6 +256,24 @@ section("command hazards — bytes that compile clean and then break the song");
 		JSON.stringify(chain),
 	);
 
+	// A rest keys nothing on (`main.asm:361-380`), so a slide riding one moves the pitch of a voice
+	// already keyed off: SST0520 again, judged before what the slide asks for.
+	const restSong = "#amk 4\n#0 o4 c4 r4 $DD $00 $40 $A4 d4\n";
+	const rest = commandHazards(tokenize(restSong));
+	check(
+		"a slide on a rest is SST0520, a warning",
+		rest.length === 1 &&
+			rest[0].code === "SST0520" &&
+			rest[0].severity === "warning" &&
+			rest[0].message.startsWith("This $DD rides on a rest"),
+		JSON.stringify(rest),
+	);
+	check(
+		"and so is one chained behind it",
+		codesIn("#amk 4\n#0 o4 r4 $DD $00 $08 $A4 $DD $00 $08 $A7 d4\n") === "SST0520,SST0520",
+	);
+	check("a note keyed on after the rest is not", codesIn("#amk 4\n#0 o4 r4 c4 $DD $00 $08 $A4 d4\n") === "");
+
 	// `Commands.asm:633` leaves the body commented out, so the label collapses onto
 	// cmdF9 and the slot is `$0000` (main.bin @ $13A6). No argument redeems it, and
 	// no dialect does either.

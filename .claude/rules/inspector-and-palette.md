@@ -60,3 +60,6 @@ A new entry goes there, with its line here, in the same change.
 - **A panel repeating what the Problems list says** — `reachability`, `bendShortfall`, `SST0507`,
   `SST0520`, `SST0516`, `SST0517`, `SST0500`, `SST0501`, `SST0509`, `AMK0071`, `AMK0074`,
   `AMK0087`, `AMK0089`, `AMK0163`, `runaway-guard.ts`
+- **A panel warning of a value that does nothing or breaks the song** — `RATE`, `NO_FADE`,
+  `overflowed`, `SST0520`, `SST0521`-`SST0527`, `value-hazards.ts`, `value-fixes.ts`,
+  `VIBRATO_FADE_DURATION`

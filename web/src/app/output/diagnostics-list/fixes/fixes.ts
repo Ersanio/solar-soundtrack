@@ -20,6 +20,7 @@ import { nameFixes } from './name-fixes';
 import { repeatFixes } from './repeat-fixes';
 import { sampleFixes } from './sample-fixes';
 import { textFixes } from './text-fixes';
+import { valueFixes } from './value-fixes';
 
 /** One way to answer a diagnostic. */
 export interface Fix {
@@ -76,6 +77,7 @@ const FAMILIES: readonly FixFamily[] = [
   nameFixes,
   sampleFixes,
   hazardFixes,
+  valueFixes,
   arpeggioFixes,
   lengthFixes,
   repeatFixes,

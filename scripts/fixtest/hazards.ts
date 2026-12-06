@@ -36,6 +36,31 @@ expectNoFix("across an octave", "#amk 2\n#0 @0 o4 c4 v200 > $DD $00 $08 e d4", "
 expectNoFix("across a loop end", "#amk 2\n#0 @0 o4 [c4 d4]2 $DD $00 $08 $A4 e4", "SST0507");
 expectNoFix("behind a slide still running", "#amk 2\n#0 @0 o4 c8 $DD $00 $18 $B0 $DD $00 $18 $B5 d4", "SST0507");
 
+section("a $F4 or $FA with no handler is deleted with its argument");
+expectFix("$F4 $04", "#amk 2\n#0 @0 o4 c4 $F4 $04 d4", "SST0523", "#amk 2\n#0 @0 o4 c4 d4");
+expectFix("$FA past its table", "#amk 2\n#0 @0 o4 c4 $FA $07 $00 d4", "SST0523", "#amk 2\n#0 @0 o4 c4 d4");
+expectNoFix("through a replacement", '#amk 2\n"tog=$F4 $04"\n#0 @0 o4 c4 tog d4', "SST0523");
+
+section("a slide cut off by the next note is shortened to reach its target before it");
+// 48 ticks less the one the read-ahead arms on, less the delay.
+expectFix("no delay", "#amk 2\n#0 @0 o4 c4 $DD $00 $40 $A4 d4", "SST0520", "#amk 2\n#0 @0 o4 c4 $DD $00 $2F $A4 d4");
+expectFix("a delay", "#amk 2\n#0 @0 o4 c4 $DD $10 $30 $A4 d4", "SST0520", "#amk 2\n#0 @0 o4 c4 $DD $10 $1F $A4 d4");
+// A tie written after it is room the slide has, and the fit counts it.
+expectFix(
+	"a tie after it",
+	"#amk 2\n#0 @0 o4 c4 $DD $00 $60 $A4 ^4 d4",
+	"SST0520",
+	"#amk 2\n#0 @0 o4 c4 $DD $00 $5E $A4 ^4 d4",
+);
+
+section("a slide whose delay fills its room, one on a rest, or one that ends anywhere but a note, is left alone");
+expectNoFix("its delay fills the room", "#amk 2\n#0 @0 o4 c4 $DD $30 $08 $A4 d4", "SST0520");
+expectNoFix("on a rest", "#amk 2\n#0 @0 o4 c4 r4 $DD $00 $40 $A4 d4", "SST0520");
+expectNoFix("ended by a rest", "#amk 2\n#0 @0 o4 c4 $DD $00 $40 $A4 r4 d4", "SST0520");
+expectNoFix("ended by a loop bracket", "#amk 2\n#0 @0 o4 [c4 $DD $00 $40 $A4]2 d4", "SST0520");
+expectNoFix("at the end of the channel", "#amk 2\n#0 @0 o4 c4 $DD $00 $40 $A4", "SST0520");
+expectNoFix("a duration a replacement wrote", '#amk 2\n"dur=$40"\n#0 @0 o4 c4 $DD $00 dur $A4 d4', "SST0520");
+
 section("an arpeggio's earlier loop points are deleted, and every note steps as it did");
 {
 	/** Each note's arpeggio steps, as the walk follows `HandleArpeggio`. */

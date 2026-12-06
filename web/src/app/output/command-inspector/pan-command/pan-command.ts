@@ -83,29 +83,8 @@ export class PanCommand {
 
   protected readonly panLabel = computed(() => panLabel(this.shownPan()));
 
-  protected readonly panNote = computed(() =>
-    // main.asm:3486 — `PanValues` holds 21 entries, and the driver indexes it
-    // with all five bits it kept, so anything past $14 reads off the end.
-    this.shownPan() > 0x14
-      ? $localize`:@@inspector.pan.past-the-drivers-21-entry:inspector.pan.past-the-drivers-21-entry`
-      : `${dollarHex(this.shownPan())} of $14`,
-  );
-
-  /**
-   * `Music.cpp:714` rejects only `> 2`, so `y10,2,0` compiles — and `2 << 7` is
-   * `$100`, which does not fit the byte `append` writes. The flag is lost rather
-   * than set, and the panel says so instead of showing an unnamed value.
-   */
-  protected readonly overflowed = computed(() => {
-    if (this.packed()) {
-      return null;
-    }
-
-    const spilled = [this.left(), this.right()].some((value) => value >= 2);
-    return spilled
-      ? $localize`:@@inspector.pan.addmusick-accepts-2-here-but:inspector.pan.addmusick-accepts-2-here-but`
-      : null;
-  });
+  /** `PanValues` ends at $14 (`main.asm:3486`); past it is SST0524's to say. */
+  protected readonly panNote = computed(() => `${dollarHex(this.shownPan())} of $14`);
 
   /** Bit 5 is in neither of the driver's masks, so nothing reads it. */
   protected readonly unusedBit = computed(() =>
