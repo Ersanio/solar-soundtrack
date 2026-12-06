@@ -73,6 +73,7 @@ import type {
 	PitchEnvelope,
 	SongTimeline,
 	TempoChange,
+	Tremolo,
 	Vibrato,
 	WalkCommand,
 	WalkNote,
@@ -86,6 +87,7 @@ export type {
 	PitchSlide,
 	SongTimeline,
 	TempoChange,
+	Tremolo,
 	Vibrato,
 	WalkCommand,
 	WalkNote,
@@ -331,7 +333,8 @@ interface ChannelState {
 	velocity: number;
 	vibrato: Vibrato | null;
 	pitchEnvelope: PitchEnvelope | null;
-	tremolo: boolean;
+	tremolo: Tremolo | null;
+	volumeMultiplier: number;
 	noise: number | null;
 	tune: number;
 	fineTune: number;
@@ -399,6 +402,10 @@ function remoteReach(song: Uint8Array, at: number): "none" | "channel" | "song" 
 /** See {@link WalkNote.vibratoTicks}. */
 const vibratoSteps = (vibrato: Vibrato | null, gateTicks: number, frames: number): number =>
 	vibrato === null ? 0 : Math.max(0, gateTicks - frames - vibrato.delay);
+
+/** See {@link WalkNote.tremoloTicks}. */
+const tremoloSteps = (tremolo: Tremolo | null, gateTicks: number): number =>
+	tremolo === null || tremolo.rate === 0 ? 0 : Math.max(0, gateTicks - tremolo.delay);
 
 /**
  * Reads a compiled song into a timeline of one pass.
@@ -530,7 +537,8 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				vibrato: null,
 				// `main.asm:2200` zeroes `$0300+x` as the song starts.
 				pitchEnvelope: null,
-				tremolo: false,
+				tremolo: null,
+				volumeMultiplier: 0,
 				noise: null,
 				tune: 0,
 				fineTune: 0,
@@ -657,6 +665,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			vibrato: track.state.vibrato,
 			pitchEnvelope: track.state.pitchEnvelope,
 			tremolo: track.state.tremolo,
+			volumeMultiplier: track.state.volumeMultiplier,
 			noise: track.state.noise,
 			transpose: shared.transpose,
 			tune: track.state.tune,
@@ -961,6 +970,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				previous.gateTicks = previous.ticks - ticks + frameSoundingTicks(ticks, track.state.gate, shared.waitTime);
 				track.heldFrames += 1;
 				previous.vibratoTicks = vibratoSteps(previous.state.vibrato, previous.gateTicks, track.heldFrames);
+				previous.tremoloTicks = tremoloSteps(previous.state.tremolo, previous.gateTicks);
 			}
 
 			track.ticks += ticks;
@@ -1026,6 +1036,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			ticks,
 			gateTicks,
 			vibratoTicks: vibratoSteps(state.vibrato, gateTicks, 1),
+			tremoloTicks: tremoloSteps(state.tremolo, gateTicks),
 			arpeggioSteps: null,
 			note: byte,
 			key: percussion === null ? byte - NOTE_LOWEST : null,
@@ -1221,8 +1232,12 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				break;
 			case VCMD.Tremolo:
 			case VCMD.TremoloOff:
-				// `$FD` is `$E5`'s tail with a zero depth (`Commands.asm:353`).
-				state.tremolo = vcmd === VCMD.Tremolo && arg(2) !== 0;
+				// Delay, rate, depth (`Commands.asm:346-355`). `$FD` is `$E5`'s tail with a zero depth, and a
+				// depth of 0 is skipped (`main.asm:2793-2794`). A high delay is a tremolo too: the driver's
+				// Addmusic 4.05 sample-load branch is commented out (`Commands.asm:348`), and `#am4`'s
+				// compiler emits that form as a `$F3` (`Music.cpp:1820`), which never reaches here.
+				state.tremolo =
+					vcmd === VCMD.TremoloOff || arg(2) === 0 ? null : { delay: arg(0), rate: arg(1), depth: arg(2) };
 				break;
 			case VCMD.Volume:
 			case VCMD.VolumeFade:
@@ -1255,10 +1270,12 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 					track.arpeggioEvents.push({ kind: "patches", patches: shared.patches });
 				}
 
-				// `$FA $02` is the channel's semitone tune, and the one `$FA` that
-				// changes what a note reports.
+				// `$FA $02` is the channel's semitone tune and `$FA $03` its volume multiplier
+				// (`Commands.asm:259-261`), the two `$FA`s that change what a note reports.
 				if (arg(0) === 0x02) {
 					state.tune = (arg(1) << 24) >> 24;
+				} else if (arg(0) === 0x03) {
+					state.volumeMultiplier = arg(1);
 				} else {
 					dirty = false;
 				}

@@ -33,15 +33,7 @@
 <div class="flex flex-col gap-2.5">
   <amk-note-length [command]="command()" [pass]="pass()" />
 
-  @if (arpeggio(); as line) {
-    <span class="text-ink-muted text-[11px] leading-snug">{{ line }}</span>
-  }
-
-  @for (line of slides(); track $index) {
-    <span class="text-ink-muted text-[11px] leading-snug">{{ line }}</span>
-  }
-
-  @if (vibrato(); as line) {
+  @for (line of readouts(); track $index) {
     <span class="text-ink-muted text-[11px] leading-snug">{{ line }}</span>
   }
 </div>

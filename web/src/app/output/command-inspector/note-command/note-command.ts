@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 
+import { VCMD } from '@amk/core/hardcoded-tables';
 import type { Span } from '@amk/core/types';
 import type { WalkNote } from '@amk/spc/song-walk';
 import type { Command } from '@amk/tokens';
@@ -13,8 +14,12 @@ import { CommandChip } from '../command-chip/command-chip';
 import { NoteLength } from '../note-length/note-length';
 import { NotePalette, type NotePaletteModel } from '../note-palette/note-palette';
 import { arpeggioLine } from './arpeggio-pitches';
+import { pitchCaveats, transpositionLine } from './heard-pitch';
+import { pitchEnvelopeLines } from './pitch-envelope';
 import { slideLines } from './slide-target';
+import { tremoloLine } from './tremolo-dip';
 import { vibratoLine } from './vibrato-swing';
+import { panLines, sideVolumes, volumeLine } from './voice-volume';
 
 /** One command acting on the note, drawn as the palette draws it. */
 interface Acting {
@@ -202,33 +207,42 @@ export class NoteCommand {
       : null,
   );
 
-  /** Where this pass's pitch envelope and `$DD` slide it to, read under the `q`. */
-  protected readonly slides = computed<readonly string[]>(() => {
+  /**
+   * What this pass sounds like, read under the `q`: its pitch first — transposed, stepped, slid,
+   * swung, and what the walk cannot follow of it — then its volume and where it is panned.
+   */
+  protected readonly readouts = computed<readonly string[]>(() => {
     const pass = this.pass();
-    return pass === null
-      ? []
-      : slideLines(
-          pass,
-          this.store.notesByAddress().get(pass.address)?.written,
-          this.drivers.instruments(),
-          this.store.timeline()?.customInstruments ?? [],
-        );
-  });
+    if (pass === null) {
+      return [];
+    }
 
-  /** The pitches the arpeggio plays this pass at, read under the `q`. */
-  protected readonly arpeggio = computed(() => {
-    const pass = this.pass();
-    return pass === null
-      ? null
-      : arpeggioLine(pass, this.store.notesByAddress().get(pass.address)?.written);
-  });
+    const written = this.store.notesByAddress().get(pass.address)?.written;
+    const volumes = sideVolumes(pass);
+    const fading = this.store
+      .commandsInForce()(pass)
+      .some((command) => command.vcmd === VCMD.VolumeFade || command.vcmd === VCMD.PanFade);
+    const lines = [
+      transpositionLine(pass, written),
+      arpeggioLine(pass, written),
+      ...pitchEnvelopeLines(pass, written),
+      ...slideLines(
+        pass,
+        written,
+        this.drivers.instruments(),
+        this.store.timeline()?.customInstruments ?? [],
+      ),
+      vibratoLine(pass, written),
+      ...pitchCaveats(pass),
+      volumeLine(volumes),
+      fading && volumes !== null
+        ? $localize`:@@inspector.note-volume.after-fade:inspector.note-volume.after-fade`
+        : null,
+      tremoloLine(pass),
+      ...panLines(pass, volumes),
+    ];
 
-  /** The notes the vibrato swings this pass between, read under the `q`. */
-  protected readonly vibrato = computed(() => {
-    const pass = this.pass();
-    return pass === null
-      ? null
-      : vibratoLine(pass, this.store.notesByAddress().get(pass.address)?.written);
+    return lines.filter((line) => line !== null);
   });
 
   /** What the palette needs to hide duplicates — nothing without a pass. */

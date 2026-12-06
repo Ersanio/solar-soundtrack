@@ -203,8 +203,8 @@ something in the directory, which load by themselves when such a file is opened.
 - `slots.ts` — The slots of driver state a VCMD writes or clears, which is how the song walk names the command a note sounds under.
 - `song-walk-types.ts` (300+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
-  - `KEY_COUNT`:130 `vcmdLength`:150 `readAhead`:186 `remoteReach`:367 `walkSong`:409 `listOf`:1565
-  - `unreachableChannels`:1582
+  - `KEY_COUNT`:132 `vcmdLength`:152 `readAhead`:188 `remoteReach`:370 `walkSong`:416 `listOf`:1582
+  - `unreachableChannels`:1599
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
 
@@ -485,7 +485,9 @@ something in the directory, which load by themselves when such a file is opened.
 - `tempo-map.ts` — `walktest`: the song's tempo map.
 - `tempo-shortfall.ts` — `walktest`: the driver does not always run the song as fast as it is written.
 - `ties-gates-range.ts` — `walktest`: ties, gates and the pitched range.
+- `tremolo.ts` — `walktest`: the tremolo and volume multiplier a note sounds under, and how long the tremolo moves before the key-off.
 - `vibrato.ts` — `walktest`: the vibrato a note sounds under, how long it moves before the key-off, and the note inspector's reading of it.
+- `voice-volume.ts` — `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`.
 - `written-pitch.ts` — `walktest`: the note map keeps the pitch that was written.
 
 ## scripts/xmtest
@@ -958,9 +960,13 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `inspector-and-palette.md`
 
 - `arpeggio-pitches.ts` — The pitches an arpeggio plays a note at, which the note inspector reads out under the `q`.
+- `heard-pitch.ts` — The pitch a note sounds at once the driver transposes it, and what keeps the inspector from knowing, read out under the `q`.
 - `note-command.ts` — A note, and the commands acting on it.
+- `pitch-envelope.ts` — When a `$EB`/`$EC` pitch envelope moves a note, which the note inspector reads out under the `q`.
 - `slide-target.ts` — Where a pitch envelope or a `$DD` slides a note to, which the note inspector reads out under the `q`.
+- `tremolo-dip.ts` — How far a tremolo dips a note's volume, which the note inspector reads out under the `q`.
 - `vibrato-swing.ts` — The notes a vibrato peaks and dips at, which the note inspector reads out under the `q`.
+- `voice-volume.ts` — The volume a note plays at on each side, and where it is panned, which the note inspector reads out under the `q`.
 
 ## web/src/app/output/command-inspector/note-length
 

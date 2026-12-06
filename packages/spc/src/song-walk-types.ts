@@ -58,7 +58,16 @@ export interface NoteState {
 	 * walk cannot see since it does not follow `$FC` bodies. True from the first such call on.
 	 */
 	remotePitch: boolean;
-	tremolo: boolean;
+	/**
+	 * The `$E5` in force, or `null` after a `$FD` or a `$E5` of depth 0, which the driver skips
+	 * outright (`main.asm:2793-2794`).
+	 */
+	tremolo: Tremolo | null;
+	/**
+	 * `$FA $03`'s byte, `!VolumeMult+x` (`Commands.asm:259-261`): the voice's volume is raised by
+	 * this many 256ths of itself (`main.asm:2858-2864`). 0 from the song's start (`main.asm:2195-2196`).
+	 */
+	volumeMultiplier: number;
 	/** `$F8`'s clock, or `null` when the channel is not making noise. */
 	noise: number | null;
 	/** `$E4` song-wide transposition, in semitones. */
@@ -92,6 +101,26 @@ export interface Vibrato {
 	depth: number;
 	/** `$0341+x` — `$EA`'s ticks to fade the depth in over on every note; 0, as `$DE` leaves it, for none. */
 	fade: number;
+}
+
+/**
+ * A `$E5` as the driver holds it (`Commands.asm:346-355`), run on every tick of the note
+ * (`main.asm:2792-2812`).
+ *
+ * Each step the phase's triangle `t`, 0-255, takes `⌊⌊t × depth / 256⌋ × velocity / 256⌋` off the
+ * velocity before it meets the volume (`main.asm:3450-3462`), so the deepest dip leaves about
+ * `1 − depth / 256` of it.
+ */
+export interface Tremolo {
+	/** `$0370+x` — ticks the tremolo waits after each key-on. */
+	delay: number;
+	/** `$0361+x` — phase added per tick, 256 to a cycle. */
+	rate: number;
+	/**
+	 * `$B1+x` — how far it dips, in 256ths of the velocity. `$FF` stops the phase at `$80`, the
+	 * bottom of the dip, once it gets there (`main.asm:2798-2803`).
+	 */
+	depth: number;
 }
 
 /** A `$EB` or `$EC` as the driver holds it (`Commands.asm:434-452`), run on every key-on (`main.asm:465-481`). */
@@ -176,6 +205,16 @@ export interface WalkNote {
 	 * own step, which then does nothing (`main.asm:2577-2578, 3239-3243, 3298-3300`).
 	 */
 	vibratoTicks: number;
+	/**
+	 * Ticks on which the tremolo in force moves the volume before {@link gateTicks}' key-off; 0 when
+	 * its delay outlasts the note, its rate is 0, or there is none.
+	 *
+	 * A key-on zeroes the delay counter `$B0+x` and the phase (`main.asm:453-458`). Unlike the
+	 * vibrato's, both run on every tick, a frame's first included: `L_0FEB` follows the fetch loop
+	 * for every voice (`main.asm:2504-2507`), counts up to the delay and steps the phase from the
+	 * tick it reaches it (`main.asm:2792-2812`), so the key-on tick counts too.
+	 */
+	tremoloTicks: number;
 	/**
 	 * The offset in semitones of each step the arpeggio takes over the note and its ties, in order:
 	 * the pitches it sounds at, since under an arpeggio its key-on plays nothing (`arpeggio.ts`).

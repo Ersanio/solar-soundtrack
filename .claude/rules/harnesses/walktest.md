@@ -242,6 +242,23 @@ compiles: `$F2` a cent short of two semitones at each end, a sub-semitone depth 
 reading the same both ways, the written pitch rather than `@2`'s byte, the steady lines for a delay
 the note does not outlast and a rate of 0, and nothing for a drum or under noise.
 
+### `tremolo.ts`
+
+The tremolo a note sounds under (`NoteState.tremolo`): `$E5`'s three values, a delay with the high
+bit still a tremolo, and none after a `$FD` or a `$E5` of depth 0; and `$FA $03`'s volume
+multiplier, 0 until one runs. Then **how often it steps before the key-off**
+(`WalkNote.tremoloTicks`), held to the running driver over `vibrato.ts`'s lengths: at a rate of 1
+the phase at `$0360` counts the steps, read at the last poll the voice is keyed on, since the
+tremolo steps on after the key-off. Unlike the vibrato it steps on every tick, a frame's first
+included, so a tied note with no delay moves on every tick it sounds.
+
+### `voice-volume.ts`
+
+The volume the note inspector says a note plays at on each side (`note-command/voice-volume.ts`),
+held to voice 0's `VxVOL` pair on the running driver: velocity, `v`, `w`, the pan table at both
+ends and between, each surround bit and both, and `$FA $03` including the multiplier that carries
+past eight bits.
+
 ### `arpeggio.ts`
 
 The steps an `$FB` plays each note at (`WalkNote.arpeggioSteps`, from `@amk/spc/arpeggio`): a
