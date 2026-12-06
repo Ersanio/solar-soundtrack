@@ -5,6 +5,7 @@ import type { Diagnostic, Span } from "@amk/core/types";
 import { noteFrames, VCMD } from "@amk/core/hardcoded-tables";
 import { SST } from "@amk/core/messages/sst";
 import { commandScope, isPercussionInstrument } from "./commands/in-force";
+import { firOverrides } from "./fir-override";
 import { valueHazards } from "./value-hazards";
 
 /**
@@ -699,5 +700,5 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 		}
 	}
 
-	return [...diagnostics, ...valueHazards(index)];
+	return [...diagnostics, ...valueHazards(index), ...firOverrides(index)];
 }

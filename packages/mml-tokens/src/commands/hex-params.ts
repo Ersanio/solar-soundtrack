@@ -450,14 +450,8 @@ const remote: Resolver = (command) => {
 		params: [
 			u8($localize`:@@inspector.param.address-low:inspector.param.address-low`, "address", { control: "readonly" }),
 			u8($localize`:@@inspector.param.address-high:inspector.param.address-high`, "address", { control: "readonly" }),
-			choice($localize`:@@inspector.param.event-type:inspector.param.event-type`, REMOTE_TYPES, {
-				// Commands.asm:1260-1269 stores any other value in the normal slot
-				// with that type, and nothing ever tests for it.
-				describe: (value) =>
-					value >= 0x09 && value <= 0xfe
-						? $localize`:@@inspector.param.no-such-event-the-code:inspector.param.no-such-event-the-code`
-						: null,
-			}),
+			// A type no event answers to is SST0530's.
+			choice($localize`:@@inspector.param.event-type:inspector.param.event-type`, REMOTE_TYPES),
 			ticks($localize`:@@inspector.param.wait:inspector.param.wait`, {
 				describe: (value) =>
 					value === 0

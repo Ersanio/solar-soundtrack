@@ -9,6 +9,7 @@ import { tokenize } from "@amk/tokens";
 import { arpeggioCounts } from "@amk/tokens/arpeggio-count";
 import { commandHazards } from "@amk/tokens/command-hazards";
 import { echoHazards } from "@amk/tokens/echo-hazards";
+import { remoteHazards } from "@amk/tokens/remote-hazards";
 import { applied } from "../../web/src/app/output/diagnostics-list/fixes/fix-diff";
 import { type Fix, type FixContext, fixesFor } from "../../web/src/app/output/diagnostics-list/fixes/fixes";
 import { repeatSettings, repeatTempo } from "../../web/src/app/state/repeat-carry";
@@ -46,6 +47,7 @@ export function song(text: string): Song {
 		...echoHazards(index.commands),
 		...commandHazards(index),
 		...arpeggioCounts(index, text),
+		...remoteHazards(text, index),
 		...(timeline ? unreachableChannels(timeline, result.noteMap ?? []) : []),
 		...(timeline ? repeatTempo(timeline, result.commandMap ?? []) : []),
 		...(timeline ? repeatSettings(timeline, { result, text }) : []),

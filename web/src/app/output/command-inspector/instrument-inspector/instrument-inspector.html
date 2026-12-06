@@ -27,274 +27,135 @@
       >
         inspector.instrument.no-number-given-so
       </p>
-    } @else {
-      @switch (band()) {
-        @case ('unsupported') {
-          <div class="text-warn space-y-2 text-xs leading-relaxed">
-            <p i18n="@@inspector.instrument.emits-nothing-addmusick-writes">
-              inspector.instrument.emits-nothing-addmusick-writes
-              <code class="text-ink">{{
-                written() // i18n(ph='written')
-              }}</code>
-              <code class="text-ink"></code> <code class="text-ink"></code>
-              <code class="text-ink"></code> <code class="text-ink"></code>
-              <code class="text-ink"></code>
-            </p>
-            <p i18n="@@inspector.instrument.it-is-not-inert">
-              inspector.instrument.it-is-not-inert <code class="text-ink"></code>
-              <code class="text-ink"></code> <code class="text-ink"></code>
-            </p>
-            <p i18n="@@inspector.instrument.valid-instruments-are">
-              inspector.instrument.valid-instruments-are
-              {{
-                validRanges // i18n(ph='ranges')
-              }}
-            </p>
-            @if (!direct()) {
-              <p i18n="@@inspector.instrument.does-not-help-the">
-                inspector.instrument.does-not-help-the
-                <code class="text-ink">{{
-                  written() // i18n(ph='written')
-                }}</code>
-                <code class="text-ink">{{
-                  written() + 11 // i18n(ph='remapped')
-                }}</code>
-                <code class="text-ink">{{
-                  written() | hex // i18n(ph='written_hex')
-                }}</code>
-              </p>
-            }
-          </div>
-        }
-
-        @case ('beyond') {
-          <p
-            i18n="@@inspector.instrument.da-reads-past-the"
-            class="text-warn text-xs leading-relaxed"
-          >
-            inspector.instrument.da-reads-past-the
-            <code class="text-ink">{{
-              written() | hex // i18n(ph='written_hex')
-            }}</code>
-            <code class="text-ink"></code> <code class="text-ink"></code>
-          </p>
-        }
-
-        @case ('undefined') {
-          <p class="text-warn text-xs leading-relaxed">
-            @if (customCount() === 0) {
-              @if (direct()) {
-                <ng-container i18n="@@inspector.instrument.undefined.direct-none"
-                  >inspector.instrument.undefined.direct-none
-                  <code class="text-ink">{{
-                    written() // i18n(ph='written')
-                  }}</code>
-                  <code class="text-ink">{{
-                    emitted() // i18n(ph='remapped')
-                  }}</code>
-                  <code class="text-ink"></code> <code class="text-ink"></code
-                ></ng-container>
-              } @else if (rawRemapped()) {
-                <ng-container i18n="@@inspector.instrument.undefined.am4-none"
-                  >inspector.instrument.undefined.am4-none <code class="text-ink"></code>
-                  <code class="text-ink">{{
-                    written() | hex // i18n(ph='written_hex')
-                  }}</code>
-                  <code class="text-ink">{{
-                    emitted() // i18n(ph='remapped')
-                  }}</code>
-                  <code class="text-ink"></code> <code class="text-ink"></code
-                ></ng-container>
-              } @else {
-                <ng-container i18n="@@inspector.instrument.undefined.plain-none"
-                  >inspector.instrument.undefined.plain-none
-                  <code class="text-ink">{{
-                    written() // i18n(ph='written')
-                  }}</code>
-                  <code class="text-ink"></code> <code class="text-ink"></code
-                ></ng-container>
-              }
-            } @else {
-              @if (direct()) {
-                <ng-container i18n="@@inspector.instrument.undefined.direct-some"
-                  >inspector.instrument.undefined.direct-some
-                  <code class="text-ink">{{
-                    written() // i18n(ph='written')
-                  }}</code>
-                  <code class="text-ink">{{
-                    emitted() // i18n(ph='remapped')
-                  }}</code>
-                  {{
-                    customCount() // i18n(ph='defined')
-                  }}
-                  <code class="text-ink">{{
-                    29 + customCount() // i18n(ph='highest')
-                  }}</code></ng-container
-                >
-              } @else if (rawRemapped()) {
-                <ng-container i18n="@@inspector.instrument.undefined.am4-some"
-                  >inspector.instrument.undefined.am4-some <code class="text-ink"></code>
-                  <code class="text-ink">{{
-                    written() | hex // i18n(ph='written_hex')
-                  }}</code>
-                  <code class="text-ink">{{
-                    emitted() // i18n(ph='remapped')
-                  }}</code>
-                  {{
-                    customCount() // i18n(ph='defined')
-                  }}
-                  <code class="text-ink">{{
-                    29 + customCount() // i18n(ph='highest')
-                  }}</code></ng-container
-                >
-              } @else {
-                <ng-container i18n="@@inspector.instrument.undefined.plain-some"
-                  >inspector.instrument.undefined.plain-some
-                  <code class="text-ink">{{
-                    written() // i18n(ph='written')
-                  }}</code>
-                  {{
-                    customCount() // i18n(ph='defined')
-                  }}
-                  <code class="text-ink">{{
-                    29 + customCount() // i18n(ph='highest')
-                  }}</code></ng-container
-                >
-              }
-            }
-          </p>
-        }
-
-        @default {
-          <table class="w-full border-collapse text-xs">
-            <tbody>
-              <tr class="border-edge/60 border-t first:border-t-0">
-                <!-- The spelling, not the instrument — the picker above says
+    } @else if (described()) {
+      <!-- `@19`, `@20` and an instrument past either table are AMK0092's, SST0531's or SST0532's. -->
+      <table class="w-full border-collapse text-xs">
+        <tbody>
+          <tr class="border-edge/60 border-t first:border-t-0">
+            <!-- The spelling, not the instrument — the picker above says
                      which instrument, and one word for the two names neither. -->
-                <td
-                  i18n="@@inspector.instrument.written-as"
-                  class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-                >
-                  inspector.instrument.written-as
-                </td>
-                <td class="py-1 font-mono tabular-nums">
-                  {{ writtenLabel() }}
-                  <span class="text-ink-muted block font-sans text-[11px]">
-                    @switch (band()) {
-                      @case ('percussion') {
-                        <ng-container i18n="@@inspector.instrument.drum-of-9-no"
-                          >inspector.instrument.drum-of-9-no
-                          {{
-                            drumIndex() // i18n(ph='drum')
-                          }}
-                          <code></code
-                        ></ng-container>
-                      }
-                      @case ('custom') {
-                        <ng-container i18n="@@inspector.instrument.custom-instrument-entry-of"
-                          >inspector.instrument.custom-instrument-entry-of
-                          {{
-                            customEntry() // i18n(ph='entry')
-                          }}
-                          {{
-                            customCount() // i18n(ph='total')
-                          }}</ng-container
-                        >
-                      }
-                      @default {
-                        @if (raw()) {
-                          <ng-container i18n="@@inspector.instrument.driver-instrument-table-entry"
-                            >inspector.instrument.driver-instrument-table-entry
-                            {{
-                              emitted() // i18n(ph='entry')
-                            }}</ng-container
-                          >
-                        } @else {
-                          <ng-container i18n="@@inspector.instrument.stock-instrument"
-                            >inspector.instrument.stock-instrument</ng-container
-                          >
-                        }
-                      }
+            <td
+              i18n="@@inspector.instrument.written-as"
+              class="text-ink-muted py-1 pr-3 whitespace-nowrap"
+            >
+              inspector.instrument.written-as
+            </td>
+            <td class="py-1 font-mono tabular-nums">
+              {{ writtenLabel() }}
+              <span class="text-ink-muted block font-sans text-[11px]">
+                @switch (band()) {
+                  @case ('percussion') {
+                    <ng-container i18n="@@inspector.instrument.drum-of-9-no"
+                      >inspector.instrument.drum-of-9-no
+                      {{
+                        drumIndex() // i18n(ph='drum')
+                      }}
+                      <code></code
+                    ></ng-container>
+                  }
+                  @case ('custom') {
+                    <ng-container i18n="@@inspector.instrument.custom-instrument-entry-of"
+                      >inspector.instrument.custom-instrument-entry-of
+                      {{
+                        customEntry() // i18n(ph='entry')
+                      }}
+                      {{
+                        customCount() // i18n(ph='total')
+                      }}</ng-container
+                    >
+                  }
+                  @default {
+                    @if (raw()) {
+                      <ng-container i18n="@@inspector.instrument.driver-instrument-table-entry"
+                        >inspector.instrument.driver-instrument-table-entry
+                        {{
+                          emitted() // i18n(ph='entry')
+                        }}</ng-container
+                      >
+                    } @else {
+                      <ng-container i18n="@@inspector.instrument.stock-instrument"
+                        >inspector.instrument.stock-instrument</ng-container
+                      >
                     }
-                  </span>
-                </td>
-              </tr>
+                  }
+                }
+              </span>
+            </td>
+          </tr>
 
-              @if (byteLabel(); as bytes) {
-                <tr class="border-edge/60 border-t">
-                  <td
-                    i18n="@@inspector.instrument.bytes"
-                    class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-                  >
-                    inspector.instrument.bytes
-                  </td>
-                  <td class="py-1 font-mono tabular-nums">{{ bytes }}</td>
-                </tr>
-              }
-
-              @if (customSample(); as sample) {
-                <tr class="border-edge/60 border-t">
-                  <td
-                    i18n="@@inspector.instrument.defined-as"
-                    class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-                  >
-                    inspector.instrument.defined-as
-                  </td>
-                  <td class="py-1 font-mono tabular-nums">{{ sample }}</td>
-                </tr>
-              }
-
-              @for (row of rows(); track row.label) {
-                <tr class="border-edge/60 border-t">
-                  <td class="text-ink-muted py-1 pr-3 whitespace-nowrap">{{ row.label }}</td>
-                  <td class="py-1 font-mono tabular-nums">
-                    {{ row.value }}
-                    @if (row.note) {
-                      <span class="text-ink-muted block font-sans text-[11px]">{{ row.note }}</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-
-          @if (hasEnvelope()) {
-            <div>
-              <div
-                i18n="@@inspector.instrument.envelope-heading"
-                class="text-ink-muted mb-1 text-[11px] tracking-wide uppercase"
+          @if (byteLabel(); as bytes) {
+            <tr class="border-edge/60 border-t">
+              <td
+                i18n="@@inspector.instrument.bytes"
+                class="text-ink-muted py-1 pr-3 whitespace-nowrap"
               >
-                inspector.instrument.envelope-heading
-              </div>
-              <amk-adsr-graph [adsr1]="adsr1()" [adsr2]="adsr2()" [gain]="gain()" />
-            </div>
+                inspector.instrument.bytes
+              </td>
+              <td class="py-1 font-mono tabular-nums">{{ bytes }}</td>
+            </tr>
           }
 
-          @if (band() === 'percussion') {
-            <p
-              i18n="@@inspector.instrument.the-pitch-you-write"
-              class="text-ink-muted text-xs leading-relaxed"
-            >
-              inspector.instrument.the-pitch-you-write
-              <code class="text-ink">{{
-                written() // i18n(ph='written')
-              }}</code>
-              <code class="text-ink">{{
-                written() // i18n(ph='written')
-              }}</code>
-            </p>
+          @if (customSample(); as sample) {
+            <tr class="border-edge/60 border-t">
+              <td
+                i18n="@@inspector.instrument.defined-as"
+                class="text-ink-muted py-1 pr-3 whitespace-nowrap"
+              >
+                inspector.instrument.defined-as
+              </td>
+              <td class="py-1 font-mono tabular-nums">{{ sample }}</td>
+            </tr>
           }
 
-          @if (direct() && written() <= 18) {
-            <p
-              i18n="@@inspector.instrument.the-direct-form-for"
-              class="text-ink-muted text-xs leading-relaxed"
-            >
-              inspector.instrument.the-direct-form-for <code class="text-ink"></code>
-              <code class="text-ink"></code>
-            </p>
+          @for (row of rows(); track row.label) {
+            <tr class="border-edge/60 border-t">
+              <td class="text-ink-muted py-1 pr-3 whitespace-nowrap">{{ row.label }}</td>
+              <td class="py-1 font-mono tabular-nums">
+                {{ row.value }}
+                @if (row.note) {
+                  <span class="text-ink-muted block font-sans text-[11px]">{{ row.note }}</span>
+                }
+              </td>
+            </tr>
           }
-        }
+        </tbody>
+      </table>
+
+      @if (hasEnvelope()) {
+        <div>
+          <div
+            i18n="@@inspector.instrument.envelope-heading"
+            class="text-ink-muted mb-1 text-[11px] tracking-wide uppercase"
+          >
+            inspector.instrument.envelope-heading
+          </div>
+          <amk-adsr-graph [adsr1]="adsr1()" [adsr2]="adsr2()" [gain]="gain()" />
+        </div>
+      }
+
+      @if (band() === 'percussion') {
+        <p
+          i18n="@@inspector.instrument.the-pitch-you-write"
+          class="text-ink-muted text-xs leading-relaxed"
+        >
+          inspector.instrument.the-pitch-you-write
+          <code class="text-ink">{{
+            written() // i18n(ph='written')
+          }}</code>
+          <code class="text-ink">{{
+            written() // i18n(ph='written')
+          }}</code>
+        </p>
+      }
+
+      @if (direct() && written() <= 18) {
+        <p
+          i18n="@@inspector.instrument.the-direct-form-for"
+          class="text-ink-muted text-xs leading-relaxed"
+        >
+          inspector.instrument.the-direct-form-for <code class="text-ink"></code>
+          <code class="text-ink"></code>
+        </p>
       }
     }
   </div>

@@ -114,4 +114,24 @@ export const SST = {
 		$localize`:@@sst.0527.entry-noise:sst.0527.entry-noise ${instrument}:instrument:`,
 	"0527.entry-tuning": (instrument: number) =>
 		$localize`:@@sst.0527.entry-tuning:sst.0527.entry-tuning ${instrument}:instrument:`,
+	// Commands.asm:510-521: `$F1` loads all eight coefficients from `EchoFilter0`, over a `$F5`'s.
+	"0528.never": (line: number, filter: number) =>
+		$localize`:@@sst.0528.never:sst.0528.never ${line}:line: ${filter}:filter:`,
+	"0528.until": (line: number, filter: number) =>
+		$localize`:@@sst.0528.until:sst.0528.until ${line}:line: ${filter}:filter:`,
+	// SPC_DSP.cpp:668-678: taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
+	"0529.sum": (sum: number) => $localize`:@@sst.0529.sum:sst.0529.sum ${sum}:sum:`,
+	"0529.negative": () => $localize`:@@sst.0529.negative:sst.0529.negative`,
+	"0529.last": () => $localize`:@@sst.0529.last:sst.0529.last`,
+	// Commands.asm:1260-1269 stores any other type in the normal slot, and nothing tests for it.
+	"0530.type": (type: number) => $localize`:@@sst.0530.type:sst.0530.type ${type}:type:`,
+	"0530.empty": (label: number) => $localize`:@@sst.0530.empty:sst.0530.empty ${label}:label:`,
+	// Commands.asm:102-122: `$DA` indexes the driver's table below 30 and the song's from 30, unchecked.
+	"0531.past-table": (byte: string) => $localize`:@@sst.0531.past-table:sst.0531.past-table ${byte}:byte:`,
+	"0531.undefined": (byte: string, instrument: number, highest: number) =>
+		$localize`:@@sst.0531.undefined:sst.0531.undefined ${byte}:byte: ${instrument}:instrument: ${highest}:highest:`,
+	"0531.undefined-none": (byte: string, instrument: number) =>
+		$localize`:@@sst.0531.undefined-none:sst.0531.undefined-none ${byte}:byte: ${instrument}:instrument:`,
+	// parser.ts:1937 emits a `$DA` only for @0-@18, `@@n` and @30 up; :1978 records the instrument anyway.
+	"0532": (instrument: number) => $localize`:@@sst.0532:sst.0532 ${instrument}:instrument:`,
 };

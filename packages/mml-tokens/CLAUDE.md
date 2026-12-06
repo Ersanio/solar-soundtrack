@@ -14,10 +14,11 @@ app.
 | `tokens.ts`                | The scanner: `step`, `tokenize`, `Command`, `InstrumentDefinition`                                               |
 | `edits.ts`                 | Splices that rewrite a command in the source it was scanned from                                                 |
 | `dialect.ts`               | What was in force at a point in the song — dialect, tempo, v-table                                               |
-| `echo-hazards.ts`          | Diagnostics for an echo that compounds instead of decaying                                                       |
+| `echo-hazards.ts`          | Diagnostics for an echo that compounds instead of decaying, and a `$F5` the DSP's own sums can wrap on           |
 | `command-hazards.ts`       | Bytes that compile clean and then break the song: `$F7`, a stranded or cut-off `$DD`, `$E4`, `$FB`'s loop points |
 | `value-hazards.ts`         | One command whose values do nothing or break the song: a rate of 0, a fade over 0, a dead `$F4`/`$FA`, and more  |
-| `fir-override.ts`          | Which `$F5`s a later `$F1` throws away                                                                           |
+| `fir-override.ts`          | Which `$F5`s a later `$F1` loads over, and whether a note plays first                                            |
+| `remote-hazards.ts`        | A remote call or `$FC` of no type, and a call whose body holds nothing                                           |
 | `arpeggio-count.ts`        | An `$FB` sequence whose count disagrees with the notes written after it, and the count that fits them            |
 | `commands/`                | What each argument _means_, in a form a panel can render and edit                                                |
 | `commands/availability.ts` | Which dialects will take a command, for a palette asking before the text exists                                  |
@@ -160,16 +161,17 @@ upstream has an opinion to report. That is why the echo diagnostics are `SST05xx
 anything: the prefix is the claim that AddmusicK would say nothing here.
 
 That is the band less the parser's own `SST0505` and `SST0509` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
-`SST0500`/`SST0501`, `SST0506`-`SST0508` and `SST0517`-`SST0527` here, `SST0502` in `@amk/spc`, `SST0503` and
-`SST0510`-`SST0512` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Thirteen of these twenty-two are `severe` because what
+`SST0500`/`SST0501`, `SST0506`-`SST0508` and `SST0517`-`SST0532` here, `SST0502` in `@amk/spc`, `SST0503` and
+`SST0510`-`SST0512` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Fourteen of these twenty-seven are `severe` because what
 they report compiles cleanly and then misbehaves on playback, but the severity is a property of each
 rather than of the range — `SST0504` is `info`, since nothing about that song misbehaves anywhere,
-and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525` and `SST0526` are plain warnings, since a song a semitone out plays perfectly
+and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530` and `SST0532` are plain warnings, since a song a semitone out plays perfectly
 well, an arpeggio's earlier loop points are bytes the driver steps over, an `$FB` count that
 disagrees with its notes stands beside the error AddmusicK already raises there, saying why, a
 slide cut off by the next note still plays, only short of its target, and a vibrato that never moves,
-a fade that never runs, a `y` surround that compiles to another and an echo delay past `$0F` each
-play something the porter can hear and keep.
+a fade that never runs, a `y` surround that compiles to another, an echo delay past `$0F`, a `$F5`
+a later `$F1` loads over, a filter that may crackle only on a loud echo, a remote call that runs
+nothing and an `@19` that changes no instrument each play something the porter can hear and keep.
 
 There is one blind spot, left alone deliberately: a replacement collapses everything it expands to
 onto its use site, so a `$F5` and a `$F1` written inside the _same_ macro share a `span.start` and

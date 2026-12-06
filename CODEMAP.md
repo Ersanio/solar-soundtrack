@@ -76,10 +76,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `arpeggio-count.ts` — An `$FB` sequence whose count disagrees with the notes written after it, and the count that fits them.
 - `command-hazards.ts` (500+ lines) — The command hazards: commands that compile clean and misbehave — `$F7`'s dead slot, an unreachable `$DD` and one cut off by the next note, `#am4`'s `$E4`, an arpeggio's dead loop points and one looping past its end.
 - `dialect.ts` — What was in force at a point in the song: which dialect the `#amk` / `#am4` / `#amm` markers put it in; tempo; which velocity table `q` reads against, from the hex as well as the directives.
-- `echo-hazards.ts` — The echo hazards: every runaway echo in the document, one diagnostic per command that causes one.
+- `echo-hazards.ts` — The echo hazards: every runaway echo in the document, one diagnostic per command that causes one, and every `$F5` the DSP's own sums can wrap on.
 - `edits.ts` (300+ lines) — Rewriting a command in the source it was scanned from — the inverse of `gather`.
-- `fir-override.ts` — The `$F1`/`$F5` override, looked at from either end.
+- `fir-override.ts` — The `$F1`/`$F5` override: a `$F5` whose coefficients a later `$F1` loads over.
 - `index.ts` — The scanner.
+- `remote-hazards.ts` — The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, and a call whose body holds nothing.
 - `tokens.ts` (2000+ lines) — A resumable scanner over MML source.
   - `TOKEN_TAGS`:67 `VCMD_NAMES`:105 `LETTER_NAMES`:146 `isFade`:189 `LETTER_KINDS`:199 `HEX_ARG_LETTERS`:214
   - `withReplacement`:229 `matchReplacement`:255 `DEFAULT_TARGET`:284 `startState`:458 `copyState`:485 `step`:557
@@ -89,7 +90,7 @@ something in the directory, which load by themselves when such a file is opened.
   - `noteLengthTicks`:1842 `resolveDefaultLength`:1855 `digitSpan`:1892 `gatherNoteLength`:1920
   - `startingChannel`:2017 `gather`:2034 `nameForNote`:2332 `numberValue`:2345 `vcmdName`:2362 `expectedArgs`:2413
   - `commandStartingAt`:2502 `commandAt`:2541
-- `value-hazards.ts` — The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, and a noise clock or pitch multiplier of 0.
+- `value-hazards.ts` — The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table, and an `@19` or `@20`.
 
 ## packages/mml-tokens/src/commands
 
@@ -289,7 +290,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `arpeggio.ts` — `fixtest`: an arpeggio's count written as the notes there are, which clears AddmusicK's own errors with it, and left alone where no one count fits.
 - `diff.ts` — `fixtest`: the diff the fix dialog draws — kinds, line numbers, context and what is folded away.
 - `directives.ts` — `fixtest`: directives deleted, moved, written and switched, `#pad` grown and `#spc` text cut.
-- `hazards.ts` — `fixtest`: a dead `$F7` deleted, a stranded `$DD` moved back to its note, an arpeggio's dead loop points deleted and the ones it ends in, and a runaway echo's feedback lowered as far as it must go and no further.
+- `hazards.ts` — `fixtest`: a dead `$F7` deleted, a stranded `$DD` moved back to its note, a `$F5` moved after the `$F1` that loads over it, an arpeggio's dead loop points deleted and the ones it ends in, and a runaway echo's feedback lowered as far as it must go and no further.
 - `lengths.ts` — `fixtest`: SST0502's Pad, which makes every channel reach the longest, and Trim, which cuts what the song never reaches.
 - `main.ts` — The Problems list's fixes: each one offered where it should be and nowhere else, writing what it says it writes, and leaving a song that no longer raises what it fixed and raises no new error.
 - `names.ts` — `fixtest`: a sample, group or `#spc` field name put right where exactly one name fits.
@@ -297,7 +298,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples.ts` — `fixtest`: a used sample added to `#samples`, `#default` put first, and a list written where there was none.
 - `support.ts` — What every `fixtest` section shares: a song compiled, walked and diagnosed as the editor does, and the checks on a fix.
 - `text.ts` — `fixtest`: a stray character deleted and upper-case note letters lowered, both to the same bytes.
-- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, and an echo delay masked to what the driver plays.
+- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, and a `$F5`'s last coefficient a step off `$80`.
 
 ## scripts/ittest
 
@@ -453,10 +454,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `main.ts` — The MML source scanner.
 - `note-lengths.ts` — `tokentest`: note and rest lengths: ties, `l`, each segment's denominator and digits, dots by dialect, and triplets.
 - `pitch-slide-note.ts` — `tokentest`: `$DD`'s note target and `bendAnchor`, and a remote call's `$` wait read as an argument.
+- `remote-hazards.ts` — `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`).
 - `replacements.ts` — `tokentest`: replacements expanded at the use site: scope, longest match, arguments, transitivity, recursion and the edge cases.
 - `restartability.ts` — `tokentest`: restartability, that `copyState` copies, that the scanner always makes progress, and the empty document.
 - `support.ts` — What the `tokentest` sections share: `at`, `said`, `tokenAt`, `lengthOf` and `inForceAt`.
-- `value-hazards.ts` — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`).
+- `value-hazards.ts` — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`).
 
 ## scripts/walktest
 
@@ -1048,13 +1050,13 @@ something in the directory, which load by themselves when such a file is opened.
 - `fix-diff.ts` (300+ lines) — A fix's edits as the rows of a diff: whole lines removed and added, lines changed inside, a little unchanged text around each change, and the rest folded away.
 - `fix-text.ts` — What every family of fixes shares: building a {@link Fix}, finding tokens near a span, and taking a line out.
 - `fixes.ts` — The fixes the Problems list offers: for a diagnostic with one mechanical answer, the edits that make it.
-- `hazard-fixes.ts` (300+ lines) — Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it was written to ride on and one cut off shortened to fit, and an arpeggio's earlier loop points deleted, and the ones it ends in.
+- `hazard-fixes.ts` (300+ lines) — Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads over it, and an arpeggio's earlier loop points deleted, and the ones it ends in.
 - `length-fixes.ts` — SST0502's two fixes, for a song that ends before some of its channels do: Pad lengthens every channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the song keeps its length.
 - `name-fixes.ts` — Fixes to a name AddmusicK could not find: a sample, a sample group or an `#spc` field whose only fault is letter case, or a sample missing its extension.
 - `repeat-fixes.ts` — Fixes for a setting that carries into the song's repeat (`SST0510`-`SST0512`): the first pass's setting written again where the loop starts, the remote code reset the message names written there, or a toggle switched back at the end of the song.
 - `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first where a stock instrument reaches past the list's end.
 - `text-fixes.ts` — Fixes that change spelling and nothing else: a stray character deleted, upper-case note letters lowered.
-- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, and an echo delay written as the four bits the driver keeps.
+- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, and a `$F5`'s last coefficient a step off `$80`.
 
 ## web/src/app/output/hex-dump
 

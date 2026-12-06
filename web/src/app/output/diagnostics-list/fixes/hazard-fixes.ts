@@ -1,8 +1,8 @@
 /**
  * Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a
  * dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it
- * was written to ride on and one cut off shortened to fit, and an arpeggio's earlier loop points
- * deleted, and the ones it ends in.
+ * was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads
+ * over it, and an arpeggio's earlier loop points deleted, and the ones it ends in.
  */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
@@ -16,6 +16,7 @@ import {
   trailingLoopPoints,
 } from '@amk/tokens/command-hazards';
 import { builtInTaps, echoDelayBefore } from '@amk/tokens/echo-hazards';
+import { firNeverHeard, firOverriddenBy } from '@amk/tokens/fir-override';
 import {
   argEditable,
   argumentText,
@@ -250,6 +251,54 @@ function fadingFeedback(taps: FirTaps, feedback: number): number {
   return 0;
 }
 
+/**
+ * SST0528 (never): the `$F5` moved to directly after the `$F1` that loads over it before a tick has
+ * passed, so its coefficients are the ones heard. Not where another `$F5` stands between the two or
+ * another `$F1` follows, nor where these coefficients and that `$F1`'s feedback would run away.
+ */
+function heardFir(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const fir = commandOf(song, request);
+  if (fir?.vcmd !== VCMD.Fir || fir.args.length < FIR_TAPS || !commandRewritable(fir)) {
+    return [];
+  }
+
+  const { commands } = song.index;
+  const later = firOverriddenBy(fir, commands);
+  if (
+    later === null ||
+    later.args.length < 3 ||
+    !commandRewritable(later) ||
+    !firNeverHeard(fir, later, song.index)
+  ) {
+    return [];
+  }
+
+  const onChannel = (other: Command): boolean =>
+    other.channel === fir.channel && other.span.start > fir.span.start;
+  const crowded = commands.some(
+    (other) =>
+      onChannel(other) &&
+      ((other.vcmd === VCMD.Fir && other.span.start < later.span.start) ||
+        (other.vcmd === VCMD.EchoDelay && other.span.start > later.span.start)),
+  );
+  const taps = fir.args.slice(0, FIR_TAPS).map((arg) => signedByte(arg.value));
+  if (crowded || echoStability(taps, later.args[1].value).runaway) {
+    return [];
+  }
+
+  return [
+    makeFix(
+      song.text,
+      $localize`:@@output.fix.move-fir:output.fix.move-fir ${later.span.line}:line:`,
+      [
+        insertAt(later.span.end, ` ${song.text.slice(fir.span.start, fir.span.end)}`),
+        spliceOut(song.text, fir.span),
+      ],
+    ),
+  ];
+}
+
 /** SST0500, SST0501: the governing `$F1`'s feedback lowered until this filter fades. */
 function runawayEcho(request: FixRequest): Fix[] {
   const song = request.context.live;
@@ -297,6 +346,7 @@ export const hazardFixes = {
     'SST0519',
     'SST0520',
     'SST0523',
+    'SST0528',
   ]),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
@@ -312,6 +362,8 @@ export const hazardFixes = {
         return cutSlide(request);
       case 'SST0523':
         return deadSubcommandFix(request);
+      case 'SST0528':
+        return heardFir(request);
       default:
         return runawayEcho(request);
     }

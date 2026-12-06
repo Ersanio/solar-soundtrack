@@ -56,16 +56,4 @@
     </div>
     <amk-fir-graph [taps]="filterTaps" [feedback]="feedback()" />
   </div>
-
-  @if (overrides(); as earlier) {
-    <p
-      i18n="@@inspector.echo-config.this-replaces-the-coefficients"
-      class="text-warn text-xs leading-relaxed"
-    >
-      inspector.echo-config.this-replaces-the-coefficients <code class="text-ink"></code>
-      {{
-        earlier.line // i18n(ph='line')
-      }}
-    </p>
-  }
 }

@@ -9,7 +9,6 @@ import {
   clampTap,
   describeFir,
   echoStability,
-  firHeadroom,
   fitToTarget,
   matchPreset,
   toHexByte,
@@ -21,7 +20,6 @@ import { Toggle } from '../../../shared/toggle/toggle';
 import { CommitAudition } from '../../../state/commit-audition';
 import { EditorStore } from '../../../state/editor-store';
 import { dragPreview } from '../commands/preview';
-import { builtInFilterName, firOverriddenBy } from '@amk/tokens/fir-override';
 import { FirGraph } from '../fir-graph/fir-graph';
 import { stopWhenRunaway } from '../runaway-guard';
 import { feedbackBefore } from '@amk/tokens/echo-hazards';
@@ -99,7 +97,6 @@ export class FirDesigner {
 
   protected readonly description = computed(() => describeFir(this.shownTaps()));
   protected readonly activePreset = computed(() => matchPreset(this.shownTaps()));
-  protected readonly headroom = computed(() => firHeadroom(this.shownTaps()));
 
   /**
    * The feedback the echo is running at, taken from the nearest preceding `$F1`
@@ -140,23 +137,6 @@ export class FirDesigner {
       $localize`:@@inspector.runaway.fir:inspector.runaway.fir`,
     );
   }
-
-  /**
-   * A later `$F1` in this channel, which silently throws these coefficients
-   * away when it runs. Worth saying while they are being tuned rather than
-   * after.
-   */
-  protected readonly overriddenBy = computed(() => {
-    const later = firOverriddenBy(this.command(), this.store.tokens().commands);
-    if (!later) {
-      return null;
-    }
-
-    return {
-      line: later.span.line,
-      filter: builtInFilterName(later.args[2]?.value ?? 0),
-    };
-  });
 
   /** `tap` positions the field and comes from the document; `hex` follows the typing. */
   protected readonly rows = computed(() => {

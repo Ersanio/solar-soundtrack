@@ -121,8 +121,13 @@ export const REMOTE_EVENTS: readonly RemoteEvent[] = [
 	},
 ];
 
-/** A type the driver never tests for is stored in the normal slot and never run (Commands.asm:1260-1269). */
-export const UNKNOWN_EVENT_NOTE = $localize`:@@inspector.remote.no-such-type-the-code:inspector.remote.no-such-type-the-code`;
+/**
+ * The event a type names, by the byte `cmdFC` compares, so a written 255 is -1; `undefined` for a type
+ * the driver stores in the normal slot and never tests for (Commands.asm:1260-1269).
+ */
+export function remoteEvent(type: number): RemoteEvent | undefined {
+	return REMOTE_EVENTS.find((event) => (event.type & 0xff) === (type & 0xff));
+}
 
 /** The two types that count from a note, and so the two a wait is read for (Music.cpp:1085). */
 export function takesWait(type: number): boolean {

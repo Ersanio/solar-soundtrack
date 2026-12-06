@@ -35,7 +35,7 @@ import {
 } from "@amk/spc/fir";
 
 import { builtInTaps, echoHazards, feedbackBefore } from "@amk/tokens/echo-hazards";
-import { firOverriddenBefore, firOverriddenBy } from "@amk/tokens/fir-override";
+import { firOverriddenBy, firOverrides } from "@amk/tokens/fir-override";
 import { tokenize } from "@amk/tokens";
 
 import { check, section, summarise } from "./harness";
@@ -415,8 +415,15 @@ section("curve sampling");
 /** Taps whose gain exceeds unity; the same ones the loop-gain check above uses. */
 const HOT = "$F5 $7F $30 $20 $00 $00 $00 $00 $00";
 
+/** The runaway findings, `SST0500` and `SST0501`; `SST0529` has a section of its own. */
 function hazards(source: string) {
-	return echoHazards(tokenize(source).commands);
+	return echoHazards(tokenize(source).commands).filter((d) => d.code !== "SST0529");
+}
+
+/** `SST0529` alone, with the text each one covers. */
+function headroom(source: string) {
+	const found = echoHazards(tokenize(source).commands).filter((d) => d.code === "SST0529");
+	return { found, texts: found.map((d) => source.slice(d.span.start, d.span.end)), said: JSON.stringify(found) };
 }
 
 section("runaway echo diagnostics");
@@ -514,10 +521,41 @@ section("channels are read separately");
 	);
 }
 
-section("the two override views see across the first marker");
+section("a $F5 a later $F1 loads over is SST0528");
 {
-	// The same rule from the other end: what a `$F1` above `#0` throws away, and
-	// what a `$F5` written there is later thrown away by.
+	// `$F1` loads all eight coefficients from `EchoFilter0` (`Commands.asm:510-521`).
+	const overrides = (source: string) => {
+		const found = firOverrides(tokenize(source));
+		return { found, texts: found.map((d) => source.slice(d.span.start, d.span.end)), said: JSON.stringify(found) };
+	};
+
+	const never = overrides(`#amk 2\n\n#0 ${HOT} $F1 $08 $20 $01\nc4\n`);
+	check(
+		"before a note plays, it is never heard",
+		never.found.length === 1 &&
+			never.found[0].code === "SST0528" &&
+			never.found[0].severity === "warning" &&
+			never.texts[0] === HOT &&
+			never.found[0].message.startsWith("The $F1 on line 3 loads filter 1 over these coefficients before a note plays"),
+		never.said,
+	);
+	const until = overrides(`#amk 2\n\n#0 ${HOT} c4\n$F1 $08 $20 $00\nc4\n`);
+	check(
+		"after one, it applies until the $F1 runs",
+		until.found.length === 1 &&
+			until.found[0].message.startsWith(
+				"The $F1 on line 4 loads filter 0 over these coefficients, so they apply only until it runs",
+			),
+		until.said,
+	);
+	check(
+		"a rest is a tick passing too",
+		overrides(`#amk 2\n\n#0 ${HOT} r4 $F1 $08 $20 $01\nc4\n`).found[0]?.message.includes("only until") === true,
+	);
+	check("a $F1 before it is not", overrides(`#amk 2\n\n#0 $F1 $08 $20 $01 ${HOT}\nc4\n`).found.length === 0);
+	check("nor one on another channel", overrides(`#amk 2\n\n#0 ${HOT} c4\n#1 $F1 $08 $20 $01 c4\n`).found.length === 0);
+
+	// Above `#0` is the starting channel's own track, and the marker passes no tick.
 	const source = `#amk 2\n${HOT}\n\n#0 $F1 $08 $20 $01\nc4\n`;
 	const commands = tokenize(source).commands;
 	const fir = commands.find((c) => c.vcmd === 0xf5);
@@ -526,7 +564,45 @@ section("the two override views see across the first marker");
 		"a $F5 above #0 is overridden by the $F1 under it",
 		fir !== undefined && firOverriddenBy(fir, commands) === echo,
 	);
-	check("and that $F1 names the $F5 it discards", echo !== undefined && firOverriddenBefore(echo, commands) === fir);
+	check("and never heard", overrides(source).found[0]?.message.includes("before a note plays") === true);
+}
+
+section("a $F5 the DSP's own sums can wrap on is SST0529");
+{
+	// `SPC_DSP.cpp:668-678`: taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
+	const hot = headroom(`#amk 2\n\n#0 ${HOT}\nc4\n`);
+	check(
+		"a sum past SMW's own 135 is a warning on the command",
+		hot.found.length === 1 &&
+			hot.found[0].severity === "warning" &&
+			hot.texts[0] === HOT &&
+			hot.found[0].message.startsWith("This filter's first seven coefficients sum to 207"),
+		hot.said,
+	);
+	const smw = CLASSIC.map((tap) => "$" + toHexByte(tap)).join(" ");
+	check("SMW's own filter, which sums to 135, is not", headroom(`#amk 2\n\n#0 $F5 ${smw}\nc4\n`).found.length === 0);
+	check("nor is a flat one", headroom("#amk 2\n\n#0 $F5 $7F $00 $00 $00 $00 $00 $00 $00\nc4\n").found.length === 0);
+	const negative = headroom("#amk 2\n\n#0 $F5 $C0 $C0 $00 $00 $00 $00 $00 $00\nc4\n");
+	check(
+		"an all-negative -128 is",
+		negative.found.length === 1 && negative.found[0].message.includes("all negative"),
+		negative.said,
+	);
+	const last = headroom("#amk 2\n\n#0 $F5 $7F $00 $00 $00 $00 $00 $00 $80\nc4\n");
+	check(
+		"a last tap of $80 is, on that tap",
+		last.found.length === 1 &&
+			last.texts[0] === "$80" &&
+			last.found[0].message.startsWith("The last coefficient is $80"),
+		last.said,
+	);
+	check("and $81 is not", headroom("#amk 2\n\n#0 $F5 $7F $00 $00 $00 $00 $00 $00 $81\nc4\n").found.length === 0);
+	for (const preset of FIR_PRESETS) {
+		const taps = preset.taps.map((tap) => "$" + toHexByte(tap)).join(" ");
+		check(`the ${preset.id} preset is not`, headroom(`#amk 2\n\n#0 $F5 ${taps}\nc4\n`).found.length === 0);
+	}
+
+	check("a half-written $F5 is not judged", headroom("#amk 2\n\n#0 $F5 $7F $7F $7F\nc4\n").found.length === 0);
 }
 
 section("half-written commands are left alone");

@@ -174,12 +174,8 @@ function noteFor(command: Command): string | null {
 }
 
 /**
- * What the control calls a value the list does not hold.
- *
- * The panel's own bands, in its own words: a number that is not there, one that
- * emits nothing, one naming a custom instrument this song has not defined, and
- * one past the driver's table — which only a raw `$DA` can be, every other
- * spelling remapping 19-29 to a custom instrument or to nothing at all.
+ * What the control calls a value the list does not hold: `@19`, a custom instrument this song has
+ * not defined, or a raw `$DA` past the driver's table. What is wrong with each is a diagnostic's.
  */
 function unknownLabelFor(written: number, selected: number | null): string {
   if (written < 0) {
@@ -187,12 +183,8 @@ function unknownLabelFor(written: number, selected: number | null): string {
   }
 
   if (selected === null) {
-    return $localize`:@@inspector.instrument.which-emits-nothing:inspector.instrument.which-emits-nothing ${written}:written:`;
+    return `@${written}`;
   }
 
-  if (selected >= FIRST_CUSTOM_INSTRUMENT) {
-    return $localize`:@@inspector.instrument.which-this-song-does-not:inspector.instrument.which-this-song-does-not ${selected}:selected:`;
-  }
-
-  return $localize`:@@inspector.instrument.da-which-reads-past-the:inspector.instrument.da-which-reads-past-the ${hex2(written)}:written:`;
+  return selected >= FIRST_CUSTOM_INSTRUMENT ? `@${selected}` : `$DA ${hex2(written)}`;
 }

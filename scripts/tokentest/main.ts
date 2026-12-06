@@ -29,6 +29,7 @@ await runSections([
 	["pitch-slide-note", () => import("./pitch-slide-note")],
 	["hazards", () => import("./hazards")],
 	["value-hazards", () => import("./value-hazards")],
+	["remote-hazards", () => import("./remote-hazards")],
 	["arpeggio-count", () => import("./arpeggio-count")],
 	["restartability", () => import("./restartability")],
 	["driver-lengths", () => import("./driver-lengths")],

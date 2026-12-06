@@ -7,11 +7,10 @@ import {
   REMOTE_EVENTS,
   type RemoteCall,
   type RemoteConstruct,
-  type RemoteEvent,
   type RemoteReset,
-  UNKNOWN_EVENT_NOTE,
   bodyCommands,
   remoteBody,
+  remoteEvent,
   runsCode,
   takesWait,
 } from '@amk/tokens/commands/remote';
@@ -37,8 +36,8 @@ export interface RemoteCallView {
   name: string;
   type: number;
   types: readonly EnumOption[];
-  /** What the chosen type does. */
-  typeNote: string;
+  /** What the chosen type does; `null` for a type no event answers to, which SST0530 reports. */
+  typeNote: string | null;
   /** What a type no option names reads as. */
   unknownType: string;
   /** Types 1 and 2 only; the tempo is for the readout's seconds. */
@@ -81,8 +80,7 @@ export function remoteView(request: RemoteViewRequest): RemoteView {
 
 function callView(request: RemoteViewRequest, call: RemoteCall): RemoteCallView {
   const { index, loops } = request;
-  // By the byte, which is what `cmdFC` compares: a written 255 is a -1.
-  const event = eventFor(call.type);
+  const event = remoteEvent(call.type);
   const body = remoteBody(loops, call);
   const chips = body === null ? [] : bodyChips(index, body);
 
@@ -91,30 +89,22 @@ function callView(request: RemoteViewRequest, call: RemoteCall): RemoteCallView 
     name: `(!${call.label})`,
     type: call.type,
     types: TYPES,
-    typeNote: event?.note ?? UNKNOWN_EVENT_NOTE,
+    typeNote: event?.note ?? null,
     unknownType: event
       ? $localize`:@@inspector.remote-code.the-same-byte-as:inspector.remote-code.the-same-byte-as ${call.type}:type: ${event.type}:type2: ${event.name}:name:`
-      : $localize`:@@inspector.remote-code.no-such-type:inspector.remote-code.no-such-type ${call.type}:type:`,
+      : String(call.type),
     wait: call.wait ? { ticks: call.wait.ticks, tempo: tempoAt(call.from, index.commands) } : null,
     chips,
-    runsNothing: runsNothing(call, body !== null, chips.length),
+    runsNothing: runsNothing(call),
     construct: call,
   };
 }
 
-function runsNothing(call: RemoteCall, found: boolean, chips: number): string | null {
-  if (!runsCode(call.type)) {
-    return $localize`:@@inspector.remote-code.type-runs-no-code-so:inspector.remote-code.type-runs-no-code-so ${call.type}:type: ${call.label}:label:`;
-  }
-
-  // A call with no body to run is SST0509's to say (`parser.ts:2417`).
-  if (!found) {
-    return null;
-  }
-
-  return chips === 0
-    ? $localize`:@@inspector.remote-code.has-no-commands-in-it:inspector.remote-code.has-no-commands-in-it ${call.label}:label:`
-    : null;
+/** A call with no body is SST0509's to say, and one whose body is empty SST0530's. */
+function runsNothing(call: RemoteCall): string | null {
+  return runsCode(call.type)
+    ? null
+    : $localize`:@@inspector.remote-code.type-runs-no-code-so:inspector.remote-code.type-runs-no-code-so ${call.type}:type: ${call.label}:label:`;
 }
 
 function bodyChips(index: TokenIndex, body: LoopSpan): RemoteChip[] {
@@ -143,7 +133,7 @@ function resetView(reset: RemoteReset): RemoteResetView {
   const other = reset.which === 0 || reset.which === -1 ? 1 : reset.which;
   const named = (which: number, type: number): EnumOption => ({
     value: which,
-    label: `${which} — ${eventFor(type)?.name ?? ''}`,
+    label: `${which} — ${remoteEvent(type)?.name ?? ''}`,
   });
 
   return {
@@ -151,17 +141,13 @@ function resetView(reset: RemoteReset): RemoteResetView {
     name: `(!!${reset.which})`,
     which: reset.which,
     options: [named(0, 0), named(-1, 8), named(other, 7)],
-    note: eventFor(resetType(reset.which))?.note ?? '',
+    note: remoteEvent(resetType(reset.which))?.note ?? '',
     construct: reset,
   };
 }
 
 function resetType(which: number): number {
   return which === 0 ? 0 : which === -1 ? 8 : 7;
-}
-
-function eventFor(type: number): RemoteEvent | undefined {
-  return REMOTE_EVENTS.find((event) => (event.type & 0xff) === (type & 0xff));
 }
 
 /**

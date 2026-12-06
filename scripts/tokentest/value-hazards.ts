@@ -1,4 +1,4 @@
-/** `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`). */
+/** `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`). */
 
 import "../localize";
 import { tokenize } from "@amk/tokens";
@@ -212,4 +212,61 @@ section("a noise clock or pitch multiplier of 0 is SST0527");
 	);
 	// Noise has no pitch, so its tuning bytes are never read.
 	check("and not noise tuned $00 $00", codesIn(block("n1F $8F $E0 $00 $00 $00")) === "");
+}
+
+section("a raw $DA past either instrument table is SST0531");
+{
+	// `$DA` reads the driver's table below 30 and the song's from 30, unchecked (`Commands.asm:102-122`).
+	const past = only("$DA $14 o4 c4");
+	check(
+		"$DA $14 is severe, past the driver's table",
+		past.found?.code === "SST0531" &&
+			past.found.severity === "severe" &&
+			past.text === "$DA $14" &&
+			past.found.message.startsWith("$DA $14 reads past the end of the driver's 20-entry instrument table"),
+		past.said,
+	);
+	check("$DA $1D is too", codesIn("#amk 4\n#0 $DA $1D o4 c4\n") === "SST0531");
+	check("$DA $13 is the driver's own last entry", codesIn("#amk 4\n#0 $DA $13 o4 c4\n") === "");
+
+	const none = only("$DA $1E o4 c4");
+	check(
+		"$DA $1E with no #instruments",
+		none.found?.code === "SST0531" &&
+			none.found.message.startsWith("$DA $1E selects custom instrument @30, but this song defines none"),
+		none.said,
+	);
+
+	const block = (music: string): string => `#amk 4\n#instruments\n{\n\t"a.brr" $8F $E0 $00 $03 $00\n}\n#0 ${music}\n`;
+	check("$DA $1E with one defined is not", codesIn(block("$DA $1E o4 c4")) === "");
+	const over = commandHazards(tokenize(block("$DA $1F o4 c4")));
+	check(
+		"$DA $1F with one defined is",
+		over.length === 1 && over[0].message.includes("defines them only up to @30"),
+		JSON.stringify(over),
+	);
+	// From $80 the byte is the percussion table (`Commands.asm:110-113`).
+	check("$DA $80 is a drum, not a custom instrument", codesIn("#amk 4\n#0 $DA $80 o4 c4\n") === "");
+	// `#am4` numbers custom instruments from $13 (`parser.ts:3155`).
+	check("#am4's $DA $13 is @30", only("$DA $13 o4 c4", "#am4").found?.message.includes("@30") === true);
+	check("#am4's $DA $12 is not", codesIn("#am4\n#0 $DA $12 o4 c4\n") === "");
+	check("an @ past the song's instruments is AMK0092's, not this", codesIn("#amk 4\n#0 @35 o4 c4\n") === "");
+}
+
+section("an @19 or @20 is SST0532");
+{
+	const nineteen = only("@19 o4 c4");
+	check(
+		"@19 is a warning on the command",
+		nineteen.found?.code === "SST0532" &&
+			nineteen.found.severity === "warning" &&
+			nineteen.text === "@19" &&
+			nineteen.found.message.startsWith("@19 writes nothing"),
+		nineteen.said,
+	);
+	check("@20 is too", codesIn("#amk 4\n#0 @20 o4 c4\n") === "SST0532");
+	check("@18 is an instrument", codesIn("#amk 4\n#0 @18 o4 c4\n") === "");
+	check("@21 is a drum", codesIn("#amk 4\n#0 @21 o4 c4\n") === "");
+	// The direct form is remapped to a custom instrument (`parser.ts:1937-1942`).
+	check("@@19 is not", codesIn("#amk 4\n#instruments\n{\n\t@0 $8F $E0 $00 $03 $00\n}\n#0 @@19 o4 c4\n") === "");
 }

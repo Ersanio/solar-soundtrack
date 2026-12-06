@@ -1,4 +1,4 @@
-/** `fixtest`: a dead `$F7` deleted, a stranded `$DD` moved back to its note, an arpeggio's dead loop points deleted and the ones it ends in, and a runaway echo's feedback lowered as far as it must go and no further. */
+/** `fixtest`: a dead `$F7` deleted, a stranded `$DD` moved back to its note, a `$F5` moved after the `$F1` that loads over it, an arpeggio's dead loop points deleted and the ones it ends in, and a runaway echo's feedback lowered as far as it must go and no further. */
 
 import { echoStability, signedByte } from "@amk/spc/fir";
 import { builtInTaps } from "@amk/tokens/echo-hazards";
@@ -184,4 +184,37 @@ expectFading(
 	"#amk 2\n#0 @0 $F1 $04 $60 $01 $F5 $7F $7F $00 $00 $00 $00 $00 $00 o4 c4",
 	"SST0500",
 	[127, 127, 0, 0, 0, 0, 0, 0],
+);
+
+section("a $F5 an $F1 loads over before a note plays is moved after it");
+expectFix(
+	"straight after",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $00 $F1 $04 $40 $00 o4 c4",
+	"SST0528",
+	"#amk 2\n#0 @0 $F1 $04 $40 $00 $F5 $7F $00 $00 $00 $00 $00 $00 $00 o4 c4",
+);
+expectFix(
+	"across a volume",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $00 v200 $F1 $04 $40 $00 o4 c4",
+	"SST0528",
+	"#amk 2\n#0 @0 v200 $F1 $04 $40 $00 $F5 $7F $00 $00 $00 $00 $00 $00 $00 o4 c4",
+);
+
+section("but not once a note has played, nor where another $F5 or $F1 would undo it, nor into a runaway");
+expectNoFix("a note between", "#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $00 o4 c4 $F1 $04 $40 $00 d4", "SST0528");
+expectNoFix(
+	"another $F1 after",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $00 $F1 $04 $40 $00 o4 c4 $F1 $04 $40 $01 d4",
+	"SST0528",
+);
+expectNoFix(
+	"another $F5 between",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $00 $F5 $7F $00 $00 $00 $00 $00 $00 $00 $F1 $04 $40 $00 o4 c4",
+	"SST0528",
+);
+expectNoFix("a runaway", "#amk 2\n#0 @0 $F5 $7F $7F $00 $00 $00 $00 $00 $00 $F1 $04 $7F $01 o4 c4", "SST0528");
+expectNoFix(
+	"through a replacement",
+	'#amk 2\n"flt=$F5 $7F $00 $00 $00 $00 $00 $00 $00"\n#0 @0 flt $F1 $04 $40 $00 o4 c4',
+	"SST0528",
 );

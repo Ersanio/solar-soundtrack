@@ -1,9 +1,9 @@
-/** The echo hazards: every runaway echo in the document, one diagnostic per command that causes one. */
+/** The echo hazards: every runaway echo in the document, one diagnostic per command that causes one, and every `$F5` the DSP's own sums can wrap on. */
 
 import { VCMD } from "@amk/core/hardcoded-tables";
 import type { Command } from "./tokens";
 import type { Diagnostic } from "@amk/core/types";
-import { FIR_PRESETS, FIR_TAPS, type FirTaps, echoStability, signedByte } from "@amk/spc/fir";
+import { FIR_PRESETS, FIR_TAPS, type FirTaps, echoStability, firHeadroom, signedByte } from "@amk/spc/fir";
 import { hex2 } from "@amk/core/hex";
 import { SST } from "@amk/core/messages/sst";
 
@@ -19,6 +19,12 @@ const CODE_FIR = "SST0500";
 
 /** Runaway echo through one of `$F1`'s two built-in tables. */
 const CODE_BUILT_IN = "SST0501";
+
+/** A `$F5` whose coefficients can wrap the DSP's own arithmetic. */
+const CODE_HEADROOM = "SST0529";
+
+/** The index of the tap `CALC_FIR` adds after the wrap (`SPC_DSP.cpp:671`). */
+const LAST_TAP = FIR_TAPS - 1;
 
 /**
  * The coefficients `$F1`'s third argument loads, or `null` for anything else.
@@ -63,6 +69,43 @@ export function echoDelayBefore(command: Command, commands: readonly Command[]):
 	return found;
 }
 
+/** What taps 0-6 may sum to without wrapping, unless every one of them is negative (`firHeadroom`). */
+const TAP_LIMIT = 128;
+
+/**
+ * Super Mario World's own filter sums to 135 and wraps only on a loud echo in phase, so a sum up to
+ * there is not worth a warning; past it, it is.
+ */
+const SMW_SUM = firHeadroom(builtInTaps(0) ?? []).sum;
+
+/** `SST0529` for one complete `$F5`: the first seven taps' sum, and the last tap at `$80`. */
+function headroomHazards(command: Command, taps: FirTaps): Diagnostic[] {
+	const headroom = firHeadroom(taps);
+	const found: Diagnostic[] = [];
+	if (headroom.mayWrap && headroom.sum > SMW_SUM) {
+		found.push({
+			severity: "warning",
+			code: CODE_HEADROOM,
+			message: SST["0529.sum"](headroom.sum),
+			span: { ...command.span },
+		});
+	} else if (headroom.mayWrap && headroom.sum <= TAP_LIMIT) {
+		found.push({
+			severity: "warning",
+			code: CODE_HEADROOM,
+			message: SST["0529.negative"](),
+			span: { ...command.span },
+		});
+	}
+
+	if (headroom.lastTapWraps) {
+		const last = command.args[LAST_TAP].span;
+		found.push({ severity: "warning", code: CODE_HEADROOM, message: SST["0529.last"](), span: { ...last } });
+	}
+
+	return found;
+}
+
 /** What the echo is running on at some point in a channel. */
 interface EchoState {
 	taps: FirTaps | null;
@@ -94,6 +137,7 @@ export function echoHazards(commands: readonly Command[]): Diagnostic[] {
 			state.taps = builtInTaps(command.args[2].value);
 		} else {
 			state.taps = Array.from({ length: FIR_TAPS }, (_, i) => signedByte(command.args[i].value));
+			diagnostics.push(...headroomHazards(command, state.taps));
 		}
 
 		if (!state.taps || !echoStability(state.taps, state.feedback).runaway) {

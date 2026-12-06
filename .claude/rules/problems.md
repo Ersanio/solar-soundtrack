@@ -24,7 +24,8 @@ clear. Each family is Angular-free so `fixtest` can hold it to the song it leave
   taking the diagnostic's span as a hint, because most spans are wherever the parser was standing
   (`warnOnce` reports at `pos`).
 - **The text a diagnostic indexes is the text its fix is built on.** The scan's own findings
-  (`SST0500`, `SST0501`, `SST0506`, `SST0507`, `SST0517`-`SST0523`, `SST0525`, `SST0526`) use
+  (`SST0500`, `SST0501`, `SST0506`, `SST0507`, `SST0517`-`SST0523`, `SST0525`, `SST0526`,
+  `SST0528`, `SST0529`) use
   `FixContext.live`; everything the compiler or
   the walk raises uses `FixContext.compiled`, the compiled text and `EditorStore.compiledTokens`,
   which may be one edit behind the document. `Fix.against` names that text. `openFix` forces the

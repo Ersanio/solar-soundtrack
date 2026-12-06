@@ -1,4 +1,4 @@
-/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, and an echo delay masked to what the driver plays. */
+/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, and a `$F5`'s last coefficient a step off `$80`. */
 
 import { check, section } from "../harness";
 import { expectFix, expectNoFix, sameBytes, song } from "./support";
@@ -37,3 +37,17 @@ expectNoFix("an argument a replacement wrote", '#amk 4\n"two=2"\n#0 @0 y10,0,two
 
 section("an echo delay past $0F is written as the four bits the driver plays");
 expectFix("$F1 $12", "#amk 4\n#0 @0 $F1 $12 $40 $01 o4 c4", "SST0526", "#amk 4\n#0 @0 $F1 $02 $40 $01 o4 c4");
+
+section("a $F5's last coefficient of $80 is written $81, and only for that finding");
+expectFix(
+	"$80",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $80 o4 c4",
+	"SST0529",
+	"#amk 2\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 $81 o4 c4",
+);
+expectNoFix("a sum past SMW's", "#amk 2\n#0 @0 $F5 $7F $7F $00 $00 $00 $00 $00 $00 o4 c4", "SST0529");
+expectNoFix(
+	"a last tap a replacement wrote",
+	'#amk 2\n"lt=$80"\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 lt o4 c4',
+	"SST0529",
+);

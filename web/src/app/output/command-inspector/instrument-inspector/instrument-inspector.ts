@@ -16,7 +16,6 @@ import { EnumSelect } from '../../../shared/enum-select/enum-select';
 import { dollarHex, hex2 } from '../../../util/format';
 import { AdsrGraph } from '../adsr-graph/adsr-graph';
 import { InstrumentEntryEditor } from '../instrument-entry/instrument-entry';
-import { HexPipe } from '../../../util/hex.pipe';
 import { instrumentEdit, instrumentPicker } from './instrument-choices';
 import { type DetailRow, detailRows, sampleByte } from './instrument-rows';
 
@@ -33,7 +32,7 @@ type Band = 'melodic' | 'unsupported' | 'percussion' | 'custom' | 'undefined' | 
  */
 @Component({
   selector: 'amk-instrument-inspector',
-  imports: [AdsrGraph, EnumSelect, HexPipe, InstrumentEntryEditor],
+  imports: [AdsrGraph, EnumSelect, InstrumentEntryEditor],
   templateUrl: './instrument-inspector.html',
   host: { class: 'block' },
 })
@@ -55,9 +54,6 @@ export class InstrumentInspector {
 
   /** Written as `$DA $xx` rather than `@n`, which skips every rule below. */
   protected readonly raw = computed(() => this.command().vcmd === VCMD.Instrument);
-
-  /** A raw `$DA` whose byte meant something else — #am4's `$13`-up numbering. */
-  protected readonly rawRemapped = computed(() => this.raw() && this.emitted() !== this.written());
 
   /**
    * The number that reaches `$DA`, or `null` when nothing is emitted.
@@ -101,6 +97,12 @@ export class InstrumentInspector {
     }
 
     return this.custom() ? 'custom' : 'undefined';
+  });
+
+  /** Whether there is an instrument to read out, which `@19`, `@20` and one past either table lack. */
+  protected readonly described = computed(() => {
+    const band = this.band();
+    return band === 'melodic' || band === 'percussion' || band === 'custom';
   });
 
   private readonly custom = computed(() => {
@@ -270,9 +272,6 @@ export class InstrumentInspector {
       ? `$DA ${dollarHex(this.written())}`
       : `${this.direct() ? '@@' : '@'}${this.written()}`,
   );
-
-  /** `@0`-`@18`, `@21`-`@29`, `@30`+ — stated once so the prose cannot drift. */
-  protected readonly validRanges = $localize`:@@inspector.instrument.0-18-21-29-and:inspector.instrument.0-18-21-29-and`;
 
   protected readonly drumIndex = computed(() => this.written() - FIRST_PERCUSSION_INSTRUMENT);
 }

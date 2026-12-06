@@ -63,3 +63,6 @@ A new entry goes there, with its line here, in the same change.
 - **A panel warning of a value that does nothing or breaks the song** — `RATE`, `NO_FADE`,
   `overflowed`, `SST0520`, `SST0521`-`SST0527`, `value-hazards.ts`, `value-fixes.ts`,
   `VIBRATO_FADE_DURATION`
+- **A panel warning of a filter, a remote call or an instrument that does not play as written** —
+  `firOverriddenBefore`, `builtInFilterName`, `headroom`, `UNKNOWN_EVENT_NOTE`, `SST0528`-`SST0532`,
+  `remote-hazards.ts`

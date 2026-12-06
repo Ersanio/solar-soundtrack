@@ -3,7 +3,6 @@ import { Component, computed, inject, input } from '@angular/core';
 import { type FirTaps, echoStability } from '@amk/spc/fir';
 import type { Command } from '@amk/tokens';
 import { builtInTaps } from '@amk/tokens/echo-hazards';
-import { firOverriddenBefore } from '@amk/tokens/fir-override';
 import { Slider } from '../../../shared/slider/slider';
 import { Toggle } from '../../../shared/toggle/toggle';
 import { EditorStore } from '../../../state/editor-store';
@@ -111,13 +110,4 @@ export class EchoConfig {
       $localize`:@@inspector.runaway.echo:inspector.runaway.echo`,
     );
   }
-
-  /**
-   * A `$F5` earlier in this channel whose coefficients this command discards.
-   * The same fact the FIR designer reports, seen from the other end.
-   */
-  protected readonly overrides = computed(() => {
-    const earlier = firOverriddenBefore(this.command(), this.store.tokens().commands);
-    return earlier ? { line: earlier.span.line } : null;
-  });
 }

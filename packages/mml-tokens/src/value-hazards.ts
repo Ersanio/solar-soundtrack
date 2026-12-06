@@ -1,9 +1,10 @@
-/** The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, and a noise clock or pitch multiplier of 0. */
+/** The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table, and an `@19` or `@20`. */
 
 import type { Diagnostic, Severity, Span } from "@amk/core/types";
-import { VCMD } from "@amk/core/hardcoded-tables";
+import { FIRST_CUSTOM_INSTRUMENT, FIRST_PERCUSSION_INSTRUMENT, VCMD } from "@amk/core/hardcoded-tables";
 import { dollarHex } from "@amk/core/hex";
 import { SST } from "@amk/core/messages/sst";
+import { LAST_DRIVER_INSTRUMENT, emittedInstrument } from "./commands/instruments";
 import { type Command, type TokenIndex, isFade } from "./tokens";
 
 /** The highest pan `PanValues` holds an entry for (`main.asm:3486`). */
@@ -106,6 +107,9 @@ export function surroundAsCompiled(left: number, right: number): { left: number;
 	return { left: (bits >> 7) & 1, right: (bits >> 6) & 1 };
 }
 
+/** `$DA` from here up is the percussion table, not a custom instrument (`Commands.asm:110-113`). */
+const FIRST_PERCUSSION_BYTE = 0x80;
+
 /** The noise clock `ModifyNoise` keeps (`main.asm:2554-2555`). */
 function noiseClock(value: number): number {
 	return value & 0x1f;
@@ -199,6 +203,30 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			(command.vcmd === VCMD.Tremolo && command.target.program === 1 && args[0].value >= 0x80);
 		if (sampleLoad && args[1]?.value === 0) {
 			raise("severe", "SST0527", SST["0527.multiplier"](dollarHex(command.vcmd ?? 0)), span);
+		}
+
+		// An `@` or `@@` past the song's instruments is AMK0092; a raw `$DA` is checked by nobody.
+		const emitted = emittedInstrument(command);
+		if (command.vcmd === VCMD.Instrument && emitted !== null) {
+			const byte = dollarHex(args[0].value);
+			const defined = index.instruments.length;
+			if (emitted > LAST_DRIVER_INSTRUMENT && emitted < FIRST_CUSTOM_INSTRUMENT) {
+				raise("severe", "SST0531", SST["0531.past-table"](byte), span);
+			} else if (emitted >= FIRST_CUSTOM_INSTRUMENT + defined && emitted < FIRST_PERCUSSION_BYTE) {
+				raise(
+					"severe",
+					"SST0531",
+					defined === 0
+						? SST["0531.undefined-none"](byte, emitted)
+						: SST["0531.undefined"](byte, emitted, FIRST_CUSTOM_INSTRUMENT + defined - 1),
+					span,
+				);
+			}
+		}
+
+		const written = args[0]?.value ?? -1;
+		if (command.kind === "@" && emitted === null && written >= 0 && written < FIRST_PERCUSSION_INSTRUMENT) {
+			raise("warning", "SST0532", SST["0532"](written), span);
 		}
 	}
 

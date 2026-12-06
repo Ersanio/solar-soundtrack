@@ -1,11 +1,13 @@
 /**
  * Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or
  * tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles
- * to, and an echo delay written as the four bits the driver keeps.
+ * to, an echo delay written as the four bits the driver keeps, and a `$F5`'s last coefficient a
+ * step off `$80`.
  */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
 import { dollarHex } from '@amk/core/hex';
+import { FIR_TAPS } from '@amk/spc/fir';
 import { argEditable, argumentText, spliceArg, spliceArgs } from '@amk/tokens/edits';
 import { fadeDurationAt, surroundAsCompiled, wobbleOf } from '@amk/tokens/value-hazards';
 import type { Fix, FixRequest } from './fixes';
@@ -13,6 +15,11 @@ import { commandOf, makeFix, nextOnChannel } from './fix-text';
 
 /** The four bits `ModifyEchoDelay` keeps (`main.asm:2606`). */
 const ECHO_DELAY_MASK = 0x0f;
+
+/** The last tap, whose product wraps at `$80` (`SPC_DSP.cpp:671`), and the step that does not. */
+const LAST_TAP = FIR_TAPS - 1;
+const WRAPPING_TAP = 0x80;
+const SAFE_TAP = 0x81;
 
 /**
  * SST0521: the depth zeroed, which plays the same where the next thing the channel plays is a note
@@ -117,8 +124,29 @@ function maskedEchoDelay(request: FixRequest): Fix[] {
   ];
 }
 
+/**
+ * SST0529 (last): `$80` written as `$81`, a hair smaller, which the DSP multiplies without wrapping.
+ * Only for the diagnostic on the last coefficient, not the one on the first seven's sum.
+ */
+function safeLastTap(request: FixRequest): Fix[] {
+  const song = request.context.live;
+  const { span } = request.diagnostic;
+  const command = song.index.commands.find(
+    (each) => each.vcmd === VCMD.Fir && each.args[LAST_TAP]?.span.start === span.start,
+  );
+  if (command?.args[LAST_TAP].value !== WRAPPING_TAP || !argEditable(command, LAST_TAP)) {
+    return [];
+  }
+
+  return [
+    makeFix(song.text, $localize`:@@output.fix.safe-last-tap:output.fix.safe-last-tap`, [
+      spliceArg(song.text, command, LAST_TAP, argumentText(command, SAFE_TAP)),
+    ]),
+  ];
+}
+
 export const valueFixes = {
-  codes: new Set(['SST0521', 'SST0522', 'SST0525', 'SST0526']),
+  codes: new Set(['SST0521', 'SST0522', 'SST0525', 'SST0526', 'SST0529']),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
       case 'SST0521':
@@ -127,6 +155,8 @@ export const valueFixes = {
         return instantFade(request);
       case 'SST0525':
         return surroundAsWritten(request);
+      case 'SST0529':
+        return safeLastTap(request);
       default:
         return maskedEchoDelay(request);
     }

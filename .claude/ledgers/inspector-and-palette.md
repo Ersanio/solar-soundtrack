@@ -173,3 +173,18 @@ considered there and moved away from, with the reason. The rule carries one inde
   `hazard-fixes.ts`); the rows read out plain values. `$EA`'s 0 has a row of its own,
   `VIBRATO_FADE_DURATION`, since it means no fade-in, and the echo delay's ARAM readout counts the
   byte as written, which is what AddmusicK reserves.
+- **A panel warning of a filter, a remote call or an instrument that does not play as written** —
+  the echo panel and the FIR designer each said a `$F5` was replaced by a later `$F1`, from either
+  end (`firOverriddenBefore`, `firOverriddenBy`, with `builtInFilterName`'s filter names written
+  in English in the code); the FIR designer said three things about its headroom (`headroom`,
+  `firHeadroom`), the first from a sum of 128 up, which Super Mario World's own filter passes; the
+  remote panel said a type had no event and a body had no commands, and the `$FC` row its own
+  no-such-event note (`UNKNOWN_EVENT_NOTE`); and the instrument panel gave `@19` and `@20`, a raw
+  `$DA` past the driver's table and a custom instrument the song does not define a band of
+  sentences each, with picker labels to match. Each was read only with the command selected, with
+  no fix and no suppression. They are `SST0528` (`firOverrides`), `SST0529` (`echoHazards`, from
+  past SMW's 135 only), `SST0530` (`remote-hazards.ts`), `SST0531` and `SST0532`
+  (`value-hazards.ts`), with a fix where one edit restores what was written: the `$F5` moved after
+  the `$F1` where no tick passes between, and a last tap of `$80` written `$81`. An `@n` or `@@n`
+  past the song's instruments was `AMK0092` already. The panels show what is there and nothing
+  for a value with nothing behind it.
