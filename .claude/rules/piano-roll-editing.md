@@ -117,7 +117,7 @@ entry goes there, with its line here, in the same change.
 - **Writing a channel the roll opens into its place in `#0`-`#7` order** — `octave`,
   `defaultNoteLength`, `parseHash`
 - **Letting a note drawn past the end of the song extend only its own channel** — `main.asm:L_0C01`,
-  `Music.cpp:3209`, `SST0502`, `padChannels`, `Strip`, `channelStrip`, `pianorolltest`, `playsFor`
+  `Music.cpp:3209`, `SST0500`, `padChannels`, `Strip`, `channelStrip`, `pianorolltest`, `playsFor`
 - **Padding a channel with a rest of its own every time** — `ChannelTail.rest`
 - **Each gesture answering an overlap for itself** — `resolved`, `touched`
 - **Counting a carve's pieces in `reach`** — `plan.erased`, `pushed`

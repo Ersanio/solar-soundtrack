@@ -47,7 +47,7 @@ export function firNeverHeard(fir: Command, later: Command, index: TokenIndex): 
 }
 
 /**
- * `SST0528`: every `$F5` a later `$F1` on its channel loads over, `never` where nothing sounds
+ * `SST0633`: every `$F5` a later `$F1` on its channel loads over, `never` where nothing sounds
  * between the two and `until` otherwise. Same channel only, as the echo hazards are.
  */
 export function firOverrides(index: TokenIndex): Diagnostic[] {
@@ -66,8 +66,8 @@ export function firOverrides(index: TokenIndex): Diagnostic[] {
 		const filter = later.args[2].value;
 		diagnostics.push({
 			severity: "warning",
-			code: "SST0528",
-			message: firNeverHeard(fir, later, index) ? SST["0528.never"](line, filter) : SST["0528.until"](line, filter),
+			code: "SST0633",
+			message: firNeverHeard(fir, later, index) ? SST["0633.never"](line, filter) : SST["0633.until"](line, filter),
 			span: { ...fir.span },
 		});
 	}

@@ -33,7 +33,7 @@ export function vibratoLine(note: WalkNote, written: number | undefined): string
     return null;
   }
 
-  // A rate of 0 never moves the phase off the 0 a key-on gives it, which is SST0521's to say.
+  // A rate of 0 never moves the phase off the 0 a key-on gives it, which is SST0610's to say.
   if (vibrato.rate === 0) {
     return null;
   }

@@ -136,7 +136,7 @@ Once a reply has been seen the settle window is 400 ms; until then it is 1500 ms
 measurement that is going to be asked for to have been. A compile that failed measures nothing and
 takes the short window. A typical cold load is ready in about 1.6 s.
 
-The measurement matters for more than the clock: it can add `SST0503`, and the first pointer
+The measurement matters for more than the clock: it can add `SST0501`, and the first pointer
 interaction after load can race it — a bar click that opens no inspector. Retry the first click
 once before believing a handler is broken.
 

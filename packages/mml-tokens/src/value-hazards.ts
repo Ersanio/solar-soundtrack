@@ -154,12 +154,12 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 		// 0, where both offsets are nothing (`main.asm:3450-3460` for the tremolo).
 		const wobble = wobbleOf(command);
 		if (wobble !== null && wobble.rate === 0 && wobble.depth !== 0) {
-			raise("warning", "SST0521", wobble.kind === "vibrato" ? SST["0521.vibrato"]() : SST["0521.tremolo"](), span);
+			raise("warning", "SST0610", wobble.kind === "vibrato" ? SST["0610.vibrato"]() : SST["0610.tremolo"](), span);
 		}
 
 		const fade = fadeDurationAt(command);
 		if (fade !== null && args[fade]?.value === 0) {
-			raise("warning", "SST0522", SST["0522"](), span);
+			raise("warning", "SST0611", SST["0611"](), span);
 		}
 
 		const dead = deadSubcommand(command);
@@ -168,10 +168,10 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			const sub = dollarHex(args[0].value);
 			raise(
 				"severe",
-				"SST0523",
+				"SST0601",
 				dead === "empty"
-					? SST["0523.empty"](name, sub)
-					: SST["0523.past"](name, sub, dollarHex(command.vcmd === VCMD.Toggles ? F4_TABLE - 1 : FA_LAST)),
+					? SST["0601.empty"](name, sub)
+					: SST["0601.past"](name, sub, dollarHex(command.vcmd === VCMD.Toggles ? F4_TABLE - 1 : FA_LAST)),
 				span,
 			);
 		}
@@ -187,27 +187,27 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			const preset = args[1].value;
 			const slot = preset & 0x7f;
 			if (slot >= PRESETS) {
-				raise("severe", "SST0523", SST["0523.preset-past"](dollarHex(preset)), span);
+				raise("severe", "SST0601", SST["0601.preset-past"](dollarHex(preset)), span);
 			} else if (preset !== slot) {
-				raise("severe", "SST0523", SST["0523.preset-user"](dollarHex(preset), dollarHex(slot)), span);
+				raise("severe", "SST0601", SST["0601.preset-user"](dollarHex(preset), dollarHex(slot)), span);
 			}
 		}
 
 		if (command.vcmd === VCMD.Pan && (args[0].value & 0x1f) > LAST_PAN) {
-			raise("severe", "SST0524", SST["0524.pan"](dollarHex(args[0].value & 0x1f)), span);
+			raise("severe", "SST0613", SST["0613.pan"](dollarHex(args[0].value & 0x1f)), span);
 		}
 
 		if (command.vcmd === VCMD.PanFade && args[1].value > LAST_PAN) {
-			raise("severe", "SST0524", SST["0524.fade"](dollarHex(args[1].value)), span);
+			raise("severe", "SST0613", SST["0613.fade"](dollarHex(args[1].value)), span);
 		}
 
 		if (command.vcmd === undefined && command.kind.toLowerCase() === "y" && args.length === 3) {
 			if (args[1].value === 2) {
-				raise("warning", "SST0525", SST["0525.left"](), span);
+				raise("warning", "SST0701", SST["0701.left"](), span);
 			}
 
 			if (args[2].value === 2) {
-				raise("warning", "SST0525", SST["0525.right"](), span);
+				raise("warning", "SST0701", SST["0701.right"](), span);
 			}
 		}
 
@@ -215,15 +215,15 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			const written = args[0].value;
 			raise(
 				"warning",
-				"SST0526",
-				SST["0526"](dollarHex(written), dollarHex(written & ECHO_DELAY_MASK), written * 2),
+				"SST0634",
+				SST["0634"](dollarHex(written), dollarHex(written & ECHO_DELAY_MASK), written * 2),
 				span,
 			);
 		}
 
 		const noise = command.vcmd === VCMD.Noise || (command.vcmd === undefined && command.kind.toLowerCase() === "n");
 		if (noise && noiseClock(args[0].value) === 0) {
-			raise("severe", "SST0527", SST["0527.noise"](), span);
+			raise("severe", "SST0612", SST["0612.noise"](), span);
 		}
 
 		// `#am4`'s `$E5` with the high bit is a `$F3` in disguise (`Music.cpp:1820`).
@@ -231,7 +231,7 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			command.vcmd === VCMD.SampleLoad ||
 			(command.vcmd === VCMD.Tremolo && command.target.program === 1 && args[0].value >= 0x80);
 		if (sampleLoad && args[1]?.value === 0) {
-			raise("severe", "SST0527", SST["0527.multiplier"](dollarHex(command.vcmd ?? 0)), span);
+			raise("severe", "SST0612", SST["0612.multiplier"](dollarHex(command.vcmd ?? 0)), span);
 		}
 
 		// An `@` or `@@` past the song's instruments is AMK0092; a raw `$DA` is checked by nobody.
@@ -240,27 +240,27 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 			const byte = dollarHex(args[0].value);
 			const defined = index.instruments.length;
 			if (emitted > LAST_DRIVER_INSTRUMENT && emitted < FIRST_CUSTOM_INSTRUMENT) {
-				raise("severe", "SST0531", SST["0531.past-table"](byte), span);
+				raise("severe", "SST0614", SST["0614.past-table"](byte), span);
 			} else if (emitted >= FIRST_CUSTOM_INSTRUMENT + defined && emitted < FIRST_PERCUSSION_BYTE) {
 				raise(
 					"severe",
-					"SST0531",
+					"SST0614",
 					defined === 0
-						? SST["0531.undefined-none"](byte, emitted)
-						: SST["0531.undefined"](byte, emitted, FIRST_CUSTOM_INSTRUMENT + defined - 1),
+						? SST["0614.undefined-none"](byte, emitted)
+						: SST["0614.undefined"](byte, emitted, FIRST_CUSTOM_INSTRUMENT + defined - 1),
 					span,
 				);
 			} else if (
 				emitted >= FIRST_PERCUSSION_BYTE &&
 				(emitted < FIRST_DRUM_BYTE || emitted >= FIRST_DRUM_BYTE + DRUMS)
 			) {
-				raise("severe", "SST0531", SST["0531.past-drums"](byte), span);
+				raise("severe", "SST0614", SST["0614.past-drums"](byte), span);
 			}
 		}
 
 		const written = args[0]?.value ?? -1;
 		if (command.kind === "@" && emitted === null && written >= 0 && written < FIRST_PERCUSSION_INSTRUMENT) {
-			raise("warning", "SST0532", SST["0532"](written), span);
+			raise("warning", "SST0704", SST["0704"](written), span);
 		}
 	}
 
@@ -271,7 +271,7 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 
 		if (entry.sample.form === "noise") {
 			if (noiseClock(entry.sample.clock) === 0) {
-				raise("severe", "SST0527", SST["0527.entry-noise"](entry.number), entry.sampleSpan);
+				raise("severe", "SST0612", SST["0612.entry-noise"](entry.number), entry.sampleSpan);
 			}
 
 			continue;
@@ -279,7 +279,7 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 
 		const [tuning, fraction] = [entry.bytes[3], entry.bytes[4]];
 		if (tuning.value === 0 && fraction.value === 0) {
-			raise("severe", "SST0527", SST["0527.entry-tuning"](entry.number), {
+			raise("severe", "SST0612", SST["0612.entry-tuning"](entry.number), {
 				start: tuning.span.start,
 				end: fraction.span.end,
 				line: tuning.span.line,

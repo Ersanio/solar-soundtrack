@@ -213,16 +213,16 @@ tick that fetches nothing, so each frame's first tick does neither, and a key-on
 The read-ahead itself steps by `READ_AHEAD_LENGTHS`, the driver's own `CommandLengthTable`, and
 not by `vcmdLength`: the driver's table gives `$E5` three bytes of its four and `$FF` a length of 0. So after an `$E5` the read-ahead reads the depth as the next event, and where that lands it on
 a `$FF` it adds 0 to its pointer forever and the song stops. The walk records each such frame in
-`SongTimeline.readAheadHangs` and plays on, and the app names the `$E5` (`SST0536`,
+`SongTimeline.readAheadHangs` and plays on, and the app names the `$E5` (`SST0603`,
 `web/src/app/state/read-ahead-hang.ts`). Where it does not hang, the walk reads the frame again with
 `$E5` at its full four bytes, and a frame whose tie answer differs goes in
-`SongTimeline.readAheadMisreads` (`SST0539`): the depth was read as a note before a tie, or as a tie
+`SongTimeline.readAheadMisreads` (`SST0604`): the depth was read as a note before a tie, or as a tie
 before a rest. `walktest` holds the table to the image and the hang to the running driver.
 
 ## Where a pitch stops being the note
 
-`pitch.ts` is `SetPitch` (`main.asm:484-554`) transcribed, and it is what `SST0513`-`SST0515` and
-`SST0533` are raised on (`web/src/app/state/pitch-range.ts`). Two limits come out of it, and neither is a
+`pitch.ts` is `SetPitch` (`main.asm:484-554`) transcribed, and it is what `SST0800`-`SST0802` and
+`SST0803` are raised on (`web/src/app/state/pitch-range.ts`). Two limits come out of it, and neither is a
 written note's octave. The DSP reads fourteen bits of the pitch register (`SPC_DSP.cpp:436`), so
 once the instrument's multiplier carries a pitch to `$4000` it wraps round low: `@0`'s ×6 from
 o6 f, `@8`'s ×30 from o4 c+. And `SetPitch`'s octave counter counts up to 6, so a note number of
@@ -241,7 +241,7 @@ keys off. That answer lives in one opcode every voice's read-ahead rewrites, so 
 each channel's frames and the commands that bear on it, and once it has walked them all it runs the
 eight voices together, tick by tick in the driver's own order — a tie ahead, legato, remote code
 that runs at the key-off and three hot-patch bits each change what a read-ahead answers. A note the
-timer is held on for every tick is never keyed on (`SST0516`, `web/src/app/state/silent-arpeggio.ts`),
+timer is held on for every tick is never keyed on (`SST0810`, `web/src/app/state/silent-arpeggio.ts`),
 and is reported empty only where the voice was keyed off going in. `walktest` holds the steps to the
 running driver on one channel and on several. `audiotest` holds the arithmetic to the chip on
 rendered audio: the pitch ratio of each wrapped note to an in-range one on the same sample, and
@@ -258,9 +258,9 @@ emulator as its oracle.
 reach that one. That is the arrangement `BANK_SLOT_COUNT` and `MELODIC_SRCN` live under too, and it
 is safe only because a harness asserts the two agree.
 
-`unreachableChannels` is the one diagnostic the walk produces — `SST0502`, in the same `SST05xx`
-range as `@amk/tokens`' echo hazards, for the same reason: nothing in `Music.cpp` reports it, because
-it is about what the song _does_ rather than about whether it builds. A phrase ends when any voice
+`unreachableChannels` is the one diagnostic the walk produces — `SST0500`, in `SST05xx`, the band for
+the song as a whole. It is `SST` for the same reason as `@amk/tokens`' echo hazards: nothing in
+`Music.cpp` reports it, because it is about what the song _does_ rather than about whether it builds. A phrase ends when any voice
 runs out of data, so a channel longer than the
 shortest is truncated in silence. `unreachable` lists only notes with **no** surviving occurrence —
 cutting `[c e g e]8` in half loses four iterations of four notes that still sound in the other four,

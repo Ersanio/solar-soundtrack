@@ -1,5 +1,5 @@
 /**
- * SST0502's two fixes, for a song that ends before some of its channels do: Pad lengthens every
+ * SST0500's two fixes, for a song that ends before some of its channels do: Pad lengthens every
  * channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the
  * song keeps its length.
  *
@@ -195,7 +195,7 @@ function trim(song: CompiledSong): Fix[] {
 }
 
 export const lengthFixes = {
-  codes: new Set(['SST0502']),
+  codes: new Set(['SST0500']),
   fixes({ context }: FixRequest): readonly Fix[] {
     const song = context.compiled;
     return song === null ? [] : [...pad(song), ...trim(song)];

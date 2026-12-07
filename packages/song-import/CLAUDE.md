@@ -119,7 +119,7 @@ point is struck again there.
   the note, `y` from CC10 and `$DC` likewise, the `y` whose balance through `PanValues`'s curve is nearest
   GM's constant-power one (`yForBalance`), `$DE` vibrato from CC1 at about 5.5 Hz (left
   off a note at the edge of its range, which the swing would leave), and `q7X` from the velocity. A `v` and `q` the driver would square
-  to nothing are raised to the quietest it plays (`audibleVolume`, `SST0535`), the volume first and
+  to nothing are raised to the quietest it plays (`audibleVolume`, `SST0812`), the volume first and
   the velocity where no volume is enough, and a note under a volume of 0 is a rest.
 - **Song-wide.** `w255` and the first `t` open the first channel; later tempos are `t` on that
   channel at their tick, tying a held note across one. CC91 on any kept part is one `$EF`/`$F1` on
@@ -232,17 +232,17 @@ kept channels play (a library file only where the stock group does not already n
   loop point never adds one, since a note struck again there into silence is no note.
 - **Volume** is `v` = 255 × √(vol / 64), since the driver squares it (`L_124D`), and a slide is
   simplified to `vD,N` fades, a volume above 0 that `q7F`, the song's `w` and the tick's `y` would square to nothing raised to
-  the quietest the driver plays (`SST0535`). **Pan** is `y`, the module's pan narrowed by the separation and matched through
+  the quietest the driver plays (`SST0812`). **Pan** is `y`, the module's pan narrowed by the separation and matched through
   `PanValues`'s curve (`main.asm:3486`): the `y` whose share of the level on the left is nearest
   the module's. The curve gives a centred note `$51` a side and a hard one `$7F` on one, so each
   tick's volume is scaled by `$7F` over the two sides' sum (`heardAt`, as it2amk does): the sides
   sum alike at every pan, and nothing passes full volume.
   **Pitch** within a note is simplified to ramps written as `$DD` after the piece each starts in,
   under the same frame rules as the MIDI writer's, a target held at what the instrument plays true
-  under the channel's `$EE` (`SST0533`). **Vibrato** is `$DE` at the player's phase step over
+  under the channel's `$EE` (`SST0803`). **Vibrato** is `$DE` at the player's phase step over
   two and the swing it recorded, and `$DF` where it stops. The swing is room the tuning leaves either
   side of the note, and a note still at the edge, which the swing would carry below o1 c or past what
-  the instrument plays true, has its vibrato left off (`vibratoIn`, `SST0514`).
+  the instrument plays true, has its vibrato left off (`vibratoIn`, `SST0801`).
 - **Tremolo** is `$E5`, written only in front of a key-on, since its read-ahead counts its
   arguments one short (COMMANDS.html, `$E5`) and anywhere else it can key a held note off. A note
   takes the first tremolo its rows run, from its key-on; it is raised to the top of the swing,

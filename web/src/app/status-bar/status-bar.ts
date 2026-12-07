@@ -112,7 +112,7 @@ export class StatusBar {
    * by enough to matter, since `t254 · 231 ticks/s` on its own reads like a bug.
    *
    * The shortfall is the measurement's over the whole pass, the same figure
-   * `SST0503` is raised on, applied at the playhead's tempo. Not the measured
+   * `SST0501` is raised on, applied at the playhead's tempo. Not the measured
    * clock's slope at the tick: the measurement polls once a tick in 5 ms
    * blocks, so a single segment reads 100 or 125 ticks/s on a song that plays
    * at 107, and a readout built on one would flicker between the two forms.

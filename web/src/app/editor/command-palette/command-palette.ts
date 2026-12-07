@@ -50,7 +50,7 @@ function readFilter(): Filter {
  *
  * Nothing here is tinted for a hazard. What a command does to a song is the
  * editor's to report once the text exists — a `caution` is a warning AddmusicK
- * itself prints, and the three `caveat` bytes are `SST0506`-`SST0508`
+ * itself prints, and the three `caveat` bytes are `SST0600`, `SST0602` and `SST0700`
  * (`@amk/tokens/command-hazards`) — so a colour here would be a second, dimmer
  * copy of a finding already in Problems.
  *

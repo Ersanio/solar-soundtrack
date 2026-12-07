@@ -257,7 +257,7 @@ section("a fade over 0 ticks reads as the 0 it is, and $EA's 0 as no fade-in");
 
 	const durationNote = (body: string, needle: string) => durationRow(body, needle)?.note;
 
-	// A fade over 0 ticks is never run, which SST0522 says on the command (`hazards.ts`), so the row
+	// A fade over 0 ticks is never run, which SST0611 says on the command (`hazards.ts`), so the row
 	// reads its ticks as it reads any other duration's.
 	for (const [body, needle] of [
 		["t0,200", "t0"],

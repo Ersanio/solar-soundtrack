@@ -41,7 +41,7 @@ section("optimizeSampleUsage");
 	);
 
 	// Every path AddmusicK marks a sample on has to mark it, or the pass silences it. A raw $DA is
-	// not one, and `playback-hazards.ts` pins the drop and SST0541.
+	// not one, and `playback-hazards.ts` pins the drop and SST0720.
 	for (const [source, expected, label] of [
 		["#amk 4\n#0 o4 @0 c4\n", 1, "@n"],
 		["#amk 4\n#0 o4 $F3 $07 $02 c4\n", 1, "$F3"],

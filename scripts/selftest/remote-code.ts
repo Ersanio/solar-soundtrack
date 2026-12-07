@@ -101,11 +101,11 @@ section("remote code");
 	);
 
 	// Every other type reads the pointer, so the event runs that $00 and does
-	// nothing. AddmusicK compiles it in silence; SST0509 is the port's finding.
+	// nothing. AddmusicK compiles it in silence; SST0712 is the port's finding.
 	{
 		const source = "#amk 4\n#0 o4 (!9, 1, 8) c4\n";
 		const result = compile(source);
-		const found = result.diagnostics.filter((d) => d.code === "SST0509");
+		const found = result.diagnostics.filter((d) => d.code === "SST0712");
 		const call = source.indexOf("(!9, 1, 8)");
 		check(
 			"a call to an undefined label compiles",
@@ -113,7 +113,7 @@ section("remote code");
 			result.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "),
 		);
 		check(
-			"and raises SST0509 as a warning, spanning the call",
+			"and raises SST0712 as a warning, spanning the call",
 			found.length === 1 &&
 				found[0].severity === "warning" &&
 				found[0].span.start === call &&
@@ -125,14 +125,14 @@ section("remote code");
 	// Body 0 is never recorded (Music.cpp:1242), so defining it does not help.
 	const bodyZero = compile("#amk 4\n(!0)[$F4 $02]\n#0 o4 (!0, -1) c4\n");
 	check(
-		"calling a defined (!0) raises SST0509 all the same",
-		bodyZero.ok && bodyZero.diagnostics.some((d) => d.code === "SST0509" && d.message.includes("(!0)")),
+		"calling a defined (!0) raises SST0712 all the same",
+		bodyZero.ok && bodyZero.diagnostics.some((d) => d.code === "SST0712" && d.message.includes("(!0)")),
 		bodyZero.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "),
 	);
 	const bodyOne = compile("#amk 4\n(!1)[$F4 $02]\n#0 o4 (!1, -1) c4\n");
 	check(
 		"and a defined (!1) raises none",
-		bodyOne.ok && !bodyOne.diagnostics.some((d) => d.code === "SST0509"),
+		bodyOne.ok && !bodyOne.diagnostics.some((d) => d.code === "SST0712"),
 		bodyOne.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "),
 	);
 

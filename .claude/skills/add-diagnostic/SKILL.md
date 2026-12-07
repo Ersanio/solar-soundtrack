@@ -11,19 +11,21 @@ open the compiler or the message catalogs anyway.
 1. **Pick the prefix by whose finding it is**, not by which file raises it.
    - `AMK####`: a condition AddmusicK itself reports. Port it from `AddmusicKsrc/` and cite the
      `Music.cpp` line in a comment at the call site.
-   - `SST####`: a finding AddmusicK does not produce at all. Compiles-clean-then-misbehaves
-     findings are `SST05xx`. Check the highest code in use in `packages/core/src/messages/sst.ts`.
+   - `SST####`: a finding AddmusicK does not produce at all. Pick its band and decade from the
+     table in `.claude/rules/compiler.md` (Diagnostics) — the song as a whole, a command the driver
+     plays wrong, AddmusicK writing other bytes than the MML says, a note that does not sound — and
+     take the next free code in that decade of `packages/core/src/messages/sst.ts`.
    - If AddmusicK accepts what you would flag, the finding is a warning or `severe`, never an error:
      the compiler is not permissive in either direction (root `CLAUDE.md`).
 2. **Add the entry** to `packages/core/src/messages/amk.ts` or `sst.ts`, keyed by code, then by
    variant where one code says several things (`"0509.zero"`). Each entry is a function returning a
    `$localize` whose ID is `amk.NNNN[.variant]` / `sst.NNNN[.variant]` and whose source text is the ID
-   and its placeholders, named: `` (label: number) => $localize`:@@sst.0509:sst.0509 ${label}:label:` ``.
+   and its placeholders, named: `` (label: number) => $localize`:@@sst.0712:sst.0712 ${label}:label:` ``.
    A text that varies by form (`a dot` / `N dots`) is one entry per form.
 3. **Write the English** under the same ID in `web/src/locale/messages.en.json`, placeholders as
    `{$label}`. `npm run i18n` adds a stub for a new ID if you would rather fill one in.
 4. **Raise it** with the entry, not a string. In `parser.ts`:
-   `this.warn(start, end, "SST0509", SST["0509"](label))` and `this.info(...)` take a span;
+   `this.warn(start, end, "SST0712", SST["0712"](label))` and `this.info(...)` take a span;
    `this.error(code, message)` reports at the current position; `this.report(severity, start, end,
 code, message)` covers `severe`. A span must map back to the text the author wrote — go through
    `spanAt`, never compute offsets into preprocessed text yourself. Raise it on failure paths too,
@@ -42,5 +44,5 @@ code, message)` covers `severe`. A span must map back to the text the author wro
 8. **Verify**: `npm run selftest`, then `npm run i18n:check`, then the
    `verify-change` skill for the rest.
 
-If the new code is an `SST05xx`, add it to the list of what that band covers in
-`.claude/rules/compiler.md`.
+If the new code starts a decade, or does not fit what its band's row in `.claude/rules/compiler.md`
+says, change the row.

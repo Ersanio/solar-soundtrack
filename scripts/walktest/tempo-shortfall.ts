@@ -144,7 +144,7 @@ section("the driver does not always run the song as fast as it is written");
 	// The restatement guard, as `vcmdLength` has: `measure-clock.ts` prices a
 	// tick at the driver tempo itself rather than importing `@amk/tokens`, whose
 	// `driverTickSeconds` says the same thing. If these drift, every shortfall
-	// figure and the SST0503 that rides on it drift with them.
+	// figure and the SST0501 that rides on it drift with them.
 	let apart = 0;
 	for (let register = 1; register <= 255; register++) {
 		if (256 / (500 * register) !== driverTickSeconds(register)) {

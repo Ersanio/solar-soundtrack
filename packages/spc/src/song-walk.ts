@@ -1649,15 +1649,15 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 }
 
 /**
- * `SST0502` — a channel with more music in it than the song is long.
+ * `SST0500` — a channel with more music in it than the song is long.
  *
- * Sits beside `@amk/tokens`' echo hazards in the `SST05xx` range, which is the
- * band for diagnostics `Music.cpp` does not produce at all — this one is about
- * what the song *does* rather than about whether it builds. `severe` on its own
- * account rather than the range's: it compiles cleanly and then misbehaves on
+ * `SST05xx` is the band for the song as a whole, and `SST` the prefix for what
+ * `Music.cpp` does not produce at all — this one is about what the song *does*
+ * rather than about whether it builds. `severe` on its own account rather than
+ * the band's: it compiles cleanly and then misbehaves on
  * playback, the extra music dropped in silence.
  */
-const CODE_UNREACHABLE = "SST0502";
+const CODE_UNREACHABLE = "SST0500";
 
 /** Spoken lists read better than comma-joined ones in a sentence. */
 function listOf(names: string[]): string {
@@ -1718,8 +1718,8 @@ export function unreachableChannels(timeline: SongTimeline, noteMap: readonly No
 			code: CODE_UNREACHABLE,
 			message:
 				over.length === 1
-					? SST["0502.one"](names, shortest.channel, shortest.ticks)
-					: SST["0502.other"](names, shortest.channel, shortest.ticks),
+					? SST["0500.one"](names, shortest.channel, shortest.ticks)
+					: SST["0500.other"](names, shortest.channel, shortest.ticks),
 			span: first?.span ?? last?.span ?? { start: 0, end: 0, line: 1 },
 		},
 	];

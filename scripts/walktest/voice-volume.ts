@@ -1,4 +1,4 @@
-/** `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`, and a note whose volume works out to 0 (`SST0535`). */
+/** `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`, and a note whose volume works out to 0 (`SST0812`). */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -106,7 +106,7 @@ section("the note inspector's volume is the driver's VxVOL");
 }
 
 // ---------------------------------------------------------------------------
-section("a note whose volume works out to 0 is SST0535");
+section("a note whose volume works out to 0 is SST0812");
 // ---------------------------------------------------------------------------
 {
 	const silent = (body: string): string => {
@@ -117,16 +117,16 @@ section("a note whose volume works out to 0 is SST0535");
 			.join(" ");
 	};
 
-	check("v0, on the note", silent("#0 @0 v0 o4 c4") === "SST0535@c4");
+	check("v0, on the note", silent("#0 @0 v0 o4 c4") === "SST0812@c4");
 	check(
 		"a volume that squares to nothing, as v43 does above",
-		silent("#0 @0 v43 o4 c4") === "SST0535@c4" && silent("#0 @0 v44 o4 c4") === "",
+		silent("#0 @0 v43 o4 c4") === "SST0812@c4" && silent("#0 @0 v44 o4 c4") === "",
 	);
-	check("a master volume of 0", silent("#0 @0 w0 o4 c4") === "SST0535@c4");
-	check("a quiet velocity under a quiet volume", silent("#0 @0 v40 q70 o4 c4") === "SST0535@c4");
-	check("a drum", silent("#0 v0 @21 c4") === "SST0535@c4");
-	check("surround does not make 0 any louder", silent("#0 @0 v0 y10,1,1 o4 c4") === "SST0535@c4");
-	check("a note in a [ ]2 is one finding", silent("#0 @0 v0 o4 [c4]2") === "SST0535@c4");
+	check("a master volume of 0", silent("#0 @0 w0 o4 c4") === "SST0812@c4");
+	check("a quiet velocity under a quiet volume", silent("#0 @0 v40 q70 o4 c4") === "SST0812@c4");
+	check("a drum", silent("#0 v0 @21 c4") === "SST0812@c4");
+	check("surround does not make 0 any louder", silent("#0 @0 v0 y10,1,1 o4 c4") === "SST0812@c4");
+	check("a note in a [ ]2 is one finding", silent("#0 @0 v0 o4 [c4]2") === "SST0812@c4");
 	check("one pass heard is enough to raise nothing", silent("#0 @0 o4 [c4 v0]2") === "");
 	check("a volume raised inside the note's tie raises nothing", silent("#0 @0 v0 o4 c4 v200 ^4") === "");
 	check("a fade sets the volume, and the walk holds only where it heads", silent("#0 @0 $E8 $30 $00 o4 c4 c4") === "");
@@ -134,7 +134,7 @@ section("a note whose volume works out to 0 is SST0535");
 		"the master volume raised by another channel while the note sounds, or on its key-on tick",
 		silent("#0 @0 w0 o4 c1 #1 r8 w200 r2") === "" && silent("#0 @0 w0 o4 c1 #1 w200 r2") === "",
 	);
-	check("a pan past the table is SST0524's", silent("#0 @0 v0 $DB $15 o4 c4") === "");
+	check("a pan past the table is SST0613's", silent("#0 @0 v0 $DB $15 o4 c4") === "");
 	check(
 		"under remote code, which the walk does not follow",
 		silent("(!1)[$ED $7F $E0]\n#0 @0 (!1, -1) v0 o4 c4") === "",

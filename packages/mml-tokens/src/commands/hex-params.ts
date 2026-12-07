@@ -39,7 +39,7 @@ const MAX_TEMPO = 254;
 // Shared descriptors
 // ---------------------------------------------------------------------------
 
-/** The vibrato and tremolo rate — `$DE`'s and `$E5`'s second byte. A rate of 0 is `SST0521`'s to say. */
+/** The vibrato and tremolo rate — `$DE`'s and `$E5`'s second byte. A rate of 0 is `SST0610`'s to say. */
 const RATE = u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate", {
 	min: 1,
 	describe: (value) =>
@@ -49,7 +49,7 @@ const RATE = u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate",
 const PAN = u8($localize`:@@inspector.param.pan:inspector.param.pan`, "pan", {
 	max: 20,
 	// main.asm:3486 — `PanValues` has 21 entries, and the readme's own $13 ceiling is one short of
-	// the table it describes. Past it is `SST0524`'s to say.
+	// the table it describes. Past it is `SST0613`'s to say.
 	describe: (value) => (value > 0x14 ? null : panLabel(value)),
 });
 
@@ -339,7 +339,7 @@ const misc: Resolver = (command) => {
 	const selector = choice($localize`:@@inspector.param.sub-command:inspector.param.sub-command`, FA_SUBCOMMANDS, {
 		structural: true,
 		// Commands.asm:667-679 — a 16-bit index into a seven-entry table with no bounds check, whose
-		// $05 slot is $0000. A sub-command with no handler is `SST0523`'s to say.
+		// $05 slot is $0000. A sub-command with no handler is `SST0601`'s to say.
 	});
 
 	switch (sub) {
@@ -450,7 +450,7 @@ const remote: Resolver = (command) => {
 		params: [
 			u8($localize`:@@inspector.param.address-low:inspector.param.address-low`, "address", { control: "readonly" }),
 			u8($localize`:@@inspector.param.address-high:inspector.param.address-high`, "address", { control: "readonly" }),
-			// A type no event answers to is SST0530's.
+			// A type no event answers to is SST0640's.
 			choice($localize`:@@inspector.param.event-type:inspector.param.event-type`, REMOTE_TYPES),
 			ticks($localize`:@@inspector.param.wait:inspector.param.wait`, {
 				describe: (value) =>
@@ -579,7 +579,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		u8($localize`:@@inspector.param.delay:inspector.param.delay`, "index", {
 			max: 0x0f,
 			// main.asm:2606 plays the low four bits, and AddmusicK reserves ARAM by the whole byte
-			// (`parser.ts:3267-3270`); a delay past $0F is `SST0526`'s to say.
+			// (`parser.ts:3267-3270`); a delay past $0F is `SST0634`'s to say.
 			describe: (value) =>
 				$localize`:@@inspector.param.ms-kib-of-aram-reserved:inspector.param.ms-kib-of-aram-reserved ${(value & 0x0f) * 16}:ms: ${value * 2}:kib:`,
 		}),
@@ -617,7 +617,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		choice($localize`:@@inspector.param.sub-command:inspector.param.sub-command`, F4_SUBCOMMANDS, {
 			structural: true,
 			// Commands.asm:556-565 — ten entries, no bounds check, and $04's is `dw $0000`. Neither is
-			// offered above; both are reachable by hand, and `SST0523` says so.
+			// offered above; both are reachable by hand, and `SST0601` says so.
 		}),
 	]),
 	[VCMD.Fir]: fixed(

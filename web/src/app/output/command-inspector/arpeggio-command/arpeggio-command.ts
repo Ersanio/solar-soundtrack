@@ -119,7 +119,7 @@ export class ArpeggioCommand {
    * again ($125F-$1261 in the assembled driver). So after one full pass the
    * **last** marker is the one in force, and every earlier one is unreachable —
    * which is why the panel offers exactly one, and leaves a source that has
-   * several to SST0517 and its fix.
+   * several to SST0621 and its fix.
    */
   private readonly markers = computed(() =>
     this.args()
@@ -137,7 +137,7 @@ export class ArpeggioCommand {
   protected readonly notes = computed(() => {
     const shown = this.shown();
     const all = this.args().slice(2);
-    // A marker in the last slot sends the loop index past the end (SST0519), so that slot has no button.
+    // A marker in the last slot sends the loop index past the end (SST0622), so that slot has no button.
     const markable = this.canResize();
     return all.slice(0, MAX_ROWS).map((value, index) => {
       const showing = shown[index + 2] ?? value;

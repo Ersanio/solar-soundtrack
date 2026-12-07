@@ -16,3 +16,9 @@ and moved away from, with the reason. The rule carries one index line per entry.
   holds. But `preprocess` reads every `"` as a delimiter (`preprocess.ts:145`, globals.cpp:735), so
   a value compiles only with its `\"`s paired, and a cut keeping an odd number of them leaves a
   string AddmusicK never closes (AMK0400). A value holding one is not cut at all.
+- **Carrying stored suppressions across a renumbering of the codes** — when the `SST` codes were
+  regrouped into bands, an old-to-new table applied to what storage held would have kept every
+  porter's suppressions. It would also have to live in the source for as long as anyone might open
+  the editor with the old list, for a handful of codes a porter suppresses again in two clicks; and
+  reading the old list as it stands would hide whatever the old numbers now mean. The list moved to
+  a new key and the old one is removed unread (`RETIRED_KEY`).

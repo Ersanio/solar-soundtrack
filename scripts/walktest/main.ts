@@ -29,7 +29,7 @@
  *    reason `audiotest` gives: a pointer read from outside the emulator can be
  *    caught half-written.
  *
- * A fourth, for `SST0502`: a loop that repeats too many times must kill no
+ * A fourth, for `SST0500`: a loop that repeats too many times must kill no
  * *written* note. The same four notes sound in the iterations that survive, and
  * a diagnostic that underlined them would be telling an author a note is dead
  * while they can hear it playing.

@@ -52,7 +52,7 @@ unimplemented, report it — never guess, and never silently mis-compile.
 
 There is exactly one deliberate divergence in what this compiles, and it is `#path`: the directive is
 read and validated and then applied to nothing, because the host's sample library is one flat list of
-filenames and a directory prefix resolves to nothing in it. `SST0504` says so on every occurrence.
+filenames and a directory prefix resolves to nothing in it. `SST0590` says so on every occurrence.
 `AUDIT.md` carries the reasoning and is the record; every other divergence found is a bug, and gets a
 test before it gets a fix.
 
@@ -71,8 +71,8 @@ the offending character, not merely near it.
 Diagnostics carry stable codes and are produced on failure paths too, so partial UI stays populated.
 The prefix says whose finding it is, not which file raises it: `AMK####` is a condition AddmusicK
 itself reports, which is nearly everything `preprocess.ts`, `parser.ts` and `link.ts` produce;
-`SST####` is one `Music.cpp` does not produce at all — `SST0504` for the `#path` this port
-deliberately ignores, `SST0505` for a replacement that expands into itself, and `SST0301` on
+`SST####` is one `Music.cpp` does not produce at all — `SST0590` for the `#path` this port
+deliberately ignores, `SST0731` for a replacement that expands into itself, and `SST0301` on
 `compile()`'s ARAM argument rather than on anything in the MML.
 Constructs this compiler does not implement are reported as errors, never silently mis-compiled.
 
@@ -82,7 +82,7 @@ the AddmusicK line it ports, and its words are under the entry's ID (`amk.0058`)
 `web/src/locale/messages.en.json`. Comparing a message's wording with `Music.cpp` means reading
 that; comparing when it is raised means reading the call site, which carries its own citation.
 
-`SST0505` is one of two places a code covers a song AddmusicK cannot finish rather than one it rejects.
+`SST0731` is one of two places a code covers a song AddmusicK cannot finish rather than one it rejects.
 `Music.cpp:135` counts nested expansion at a single position — that is `AMK0023` here — and so sees
 `"1=1 1"` and not `"1=[q7F @0 a1]"`, whose value starts with `[`: the recursion there runs between
 calls, `getInt` expanding the `a1` that the last expansion delivered, and the buffer outgrows `pos`
@@ -91,7 +91,7 @@ at least one character per dispatch, so a bounded buffer terminates. Scanning th
 own keys instead would refuse `"F=$E7 $0F"`, which contains `F` and terminates, since `getHex` offers
 only the first character of its argument for replacement.
 
-`SST0546` is the other. In an `#am4` song with sample optimisation on, `Music.cpp:1982` reads
+`SST0732` is the other. In an `#am4` song with sample optimisation on, `Music.cpp:1982` reads
 `instrumentData` for every raw `$DA`, and while no custom instrument is defined that vector has never
 allocated, so the read goes through a null pointer and AddmusicK crashes. The port has nothing to
 read and would compile on, so it reports an error, as AddmusicK stops; `optimizeSampleUsage: false`

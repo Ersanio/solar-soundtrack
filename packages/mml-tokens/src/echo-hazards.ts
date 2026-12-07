@@ -15,13 +15,13 @@ import { SST } from "@amk/core/messages/sst";
  */
 
 /** Runaway echo through custom `$F5` coefficients. */
-const CODE_FIR = "SST0500";
+const CODE_FIR = "SST0630";
 
 /** Runaway echo through one of `$F1`'s two built-in tables. */
-const CODE_BUILT_IN = "SST0501";
+const CODE_BUILT_IN = "SST0631";
 
 /** A `$F5` whose coefficients can wrap the DSP's own arithmetic. */
-const CODE_HEADROOM = "SST0529";
+const CODE_HEADROOM = "SST0632";
 
 /** The index of the tap `CALC_FIR` adds after the wrap (`SPC_DSP.cpp:671`). */
 const LAST_TAP = FIR_TAPS - 1;
@@ -78,7 +78,7 @@ const TAP_LIMIT = 128;
  */
 const SMW_SUM = firHeadroom(builtInTaps(0) ?? []).sum;
 
-/** `SST0529` for one complete `$F5`: the first seven taps' sum, and the last tap at `$80`. */
+/** `SST0632` for one complete `$F5`: the first seven taps' sum, and the last tap at `$80`. */
 function headroomHazards(command: Command, taps: FirTaps): Diagnostic[] {
 	const headroom = firHeadroom(taps);
 	const found: Diagnostic[] = [];
@@ -86,21 +86,21 @@ function headroomHazards(command: Command, taps: FirTaps): Diagnostic[] {
 		found.push({
 			severity: "warning",
 			code: CODE_HEADROOM,
-			message: SST["0529.sum"](headroom.sum),
+			message: SST["0632.sum"](headroom.sum),
 			span: { ...command.span },
 		});
 	} else if (headroom.mayWrap && headroom.sum <= TAP_LIMIT) {
 		found.push({
 			severity: "warning",
 			code: CODE_HEADROOM,
-			message: SST["0529.negative"](),
+			message: SST["0632.negative"](),
 			span: { ...command.span },
 		});
 	}
 
 	if (headroom.lastTapWraps) {
 		const last = command.args[LAST_TAP].span;
-		found.push({ severity: "warning", code: CODE_HEADROOM, message: SST["0529.last"](), span: { ...last } });
+		found.push({ severity: "warning", code: CODE_HEADROOM, message: SST["0632.last"](), span: { ...last } });
 	}
 
 	return found;
@@ -161,8 +161,8 @@ function describe(command: Command, feedback: number): string {
 		const which = command.args[2].value;
 		// Filter 1 is flat and peaks below unity, so it cannot be the one at fault; only filter 0 ever
 		// reaches here, and swapping to the other one is a fix on its own.
-		return which === 0 ? SST["0501.filter-zero"](hex2(feedback)) : SST["0501"](hex2(feedback), which);
+		return which === 0 ? SST["0631.filter-zero"](hex2(feedback)) : SST["0631"](hex2(feedback), which);
 	}
 
-	return SST["0500"](hex2(feedback));
+	return SST["0630"](hex2(feedback));
 }

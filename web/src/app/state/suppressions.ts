@@ -7,11 +7,14 @@
 
 import { Service, effect, signal } from '@angular/core';
 
-import { readStored, writeStored } from '../util/storage';
+import { readStored, removeStored, writeStored } from '../util/storage';
 
-const STORAGE_KEY = 'solar-soundtrack.suppressed';
+const STORAGE_KEY = 'solar-soundtrack.suppressed-codes';
 
-/** `AMK0216`, `SST0502`: what a stored entry has to look like to be read back. */
+/** Holds `SST` codes in an earlier numbering, where the same code says something else: dropped unread. */
+const RETIRED_KEY = 'solar-soundtrack.suppressed';
+
+/** `AMK0216`, `SST0500`: what a stored entry has to look like to be read back. */
 const CODE = /^(?:AMK|SST)\d{4}$/;
 
 /** The stored list, or nothing where storage holds something else. */
@@ -33,6 +36,7 @@ export class Suppressions {
   readonly codes = signal<ReadonlySet<string>>(readCodes());
 
   constructor() {
+    removeStored(RETIRED_KEY);
     // Sanctioned effect: mirroring the list into localStorage.
     effect(() => writeStored(STORAGE_KEY, JSON.stringify([...this.codes()].sort())));
   }

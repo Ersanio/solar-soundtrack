@@ -51,7 +51,7 @@ const MOVABLE_ACROSS = new Set([
   'noise',
 ]);
 
-/** SST0506: the `$F7` and its arguments, which run nothing but a jump to `$0000`. */
+/** SST0600: the `$F7` and its arguments, which run nothing but a jump to `$0000`. */
 function deadCommand(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -66,7 +66,7 @@ function deadCommand(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0543: the `*` and its count, a call that returns at once and plays nothing. */
+/** SST0711: the `*` and its count, a call that returns at once and plays nothing. */
 function emptyRepeat(request: FixRequest): Fix[] {
   const song = request.context.compiled;
   const command = song === null ? null : commandOf(song, request);
@@ -81,7 +81,7 @@ function emptyRepeat(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0523: the `$F4` or `$FA` and its arguments, which run nothing but a jump out of the driver. */
+/** SST0601: the `$F4` or `$FA` and its arguments, which run nothing but a jump out of the driver. */
 function deadSubcommandFix(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -99,7 +99,7 @@ function deadSubcommandFix(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0520 (cut): the duration shortened to the ticks the delay leaves the window, so the slide
+ * SST0620 (cut): the duration shortened to the ticks the delay leaves the window, so the slide
  * reaches its target, faster, before the note that ends it. Only where that note keys on and is the
  * same one every pass: a rest leaves the slide running, inaudibly, and a bracket or a call between
  * makes the window a reading of the source order alone.
@@ -143,7 +143,7 @@ function cutSlide(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0507 (blocked): the `$DD`, its note target with it, moved to directly after the note — behind
+ * SST0602 (blocked): the `$DD`, its note target with it, moved to directly after the note — behind
  * any `$DD` already standing there, so a chain keeps its order.
  */
 function strandedBend(request: FixRequest): Fix[] {
@@ -183,7 +183,7 @@ function strandedBend(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0517: every loop point before the last deleted and the count lowered to match. The driver
+ * SST0621: every loop point before the last deleted and the count lowered to match. The driver
  * passes over those without taking a step, so the arpeggio plays the same steps.
  */
 function deadLoopPointsFix(request: FixRequest): Fix[] {
@@ -213,7 +213,7 @@ function deadLoopPointsFix(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0519: the loop points the list ends in deleted and the count lowered to match, so the list
+ * SST0622: the loop points the list ends in deleted and the count lowered to match, so the list
  * wraps to the loop point before them, or to its start. A list of nothing else is left with a count
  * of `$00` and its duration, which is Off as the inspector writes it.
  */
@@ -268,7 +268,7 @@ function fadingFeedback(taps: FirTaps, feedback: number): number {
 }
 
 /**
- * SST0528 (never): the `$F5` moved to directly after the `$F1` that loads over it before a tick has
+ * SST0633 (never): the `$F5` moved to directly after the `$F1` that loads over it before a tick has
  * passed, so its coefficients are the ones heard. Not where another `$F5` stands between the two or
  * another `$F1` follows, nor where these coefficients and that `$F1`'s feedback would run away.
  */
@@ -315,7 +315,7 @@ function heardFir(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0500, SST0501: the governing `$F1`'s feedback lowered until this filter fades. */
+/** SST0630, SST0631: the governing `$F1`'s feedback lowered until this filter fades. */
 function runawayEcho(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -354,34 +354,34 @@ function runawayEcho(request: FixRequest): Fix[] {
 
 export const hazardFixes = {
   codes: new Set([
-    'SST0500',
-    'SST0501',
-    'SST0506',
-    'SST0507',
-    'SST0517',
-    'SST0519',
-    'SST0520',
-    'SST0523',
-    'SST0528',
-    'SST0543',
+    'SST0630',
+    'SST0631',
+    'SST0600',
+    'SST0602',
+    'SST0621',
+    'SST0622',
+    'SST0620',
+    'SST0601',
+    'SST0633',
+    'SST0711',
   ]),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
-      case 'SST0506':
+      case 'SST0600':
         return deadCommand(request);
-      case 'SST0507':
+      case 'SST0602':
         return strandedBend(request);
-      case 'SST0517':
+      case 'SST0621':
         return deadLoopPointsFix(request);
-      case 'SST0519':
+      case 'SST0622':
         return loopPastEndFix(request);
-      case 'SST0520':
+      case 'SST0620':
         return cutSlide(request);
-      case 'SST0523':
+      case 'SST0601':
         return deadSubcommandFix(request);
-      case 'SST0528':
+      case 'SST0633':
         return heardFir(request);
-      case 'SST0543':
+      case 'SST0711':
         return emptyRepeat(request);
       default:
         return runawayEcho(request);

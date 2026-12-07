@@ -172,8 +172,8 @@ section("reading a remote call, and writing it back");
 		const off = callAt(orphan, "(!0");
 		check("a call with no body finds none", lonely !== null && remoteBody(loops2, lonely) === null);
 		check(
-			"and that is SST0509",
-			compiled(orphan).diagnostics.filter((diagnostic) => diagnostic.code === "SST0509").length === 1,
+			"and that is SST0712",
+			compiled(orphan).diagnostics.filter((diagnostic) => diagnostic.code === "SST0712").length === 1,
 		);
 		const offView = off === null ? null : remoteView({ index: index2, loops: loops2, construct: off });
 		check(

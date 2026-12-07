@@ -19,7 +19,7 @@ Three things here are load-bearing in ways the name does not suggest:
 - **`stress` is the net for every interaction.** Five seeded twelve-channel songs using every
   command, the volume column, order markers and a jump back, imported at three factors, both loop
   modes and two separations, each required to raise nothing and to assemble. Its notes span five
-  octaves, so it is also what holds the writer's vibrato to the range (`SST0514`): a MOD's three
+  octaves, so it is also what holds the writer's vibrato to the range (`SST0801`): a MOD's three
   octaves never reach the edges. A new player or writer feature belongs in its generator.
 - **`pitch`'s tolerance stops at a base rate of about 2.5 kHz**, as `modtest`'s does: a C2SPD
   times the factor below that leaves a small multiplier coarser than eleven cents.

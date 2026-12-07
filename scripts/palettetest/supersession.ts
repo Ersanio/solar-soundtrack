@@ -77,7 +77,7 @@ for (const entry of ENTRIES) {
 	// And that it says nothing about having done so. The button is named for the
 	// command, both spellings are that command, and which one a dialect takes is
 	// not the porter’s business — a `caveat` here would be a hazard warning about
-	// a byte the porter did not choose to write, and an `SST05xx` beside it.
+	// a byte the porter did not choose to write, and an `SST` diagnostic beside it.
 	check(`${spelled.key}: swaps silently`, swapped.caveat === undefined, swapped.caveat);
 }
 

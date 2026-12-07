@@ -1,4 +1,4 @@
-/** `walktest`: the steps an `$FB` plays a note at, the driver taking them on the ticks the walk says, and a note it never keys on (`SST0516`). */
+/** `walktest`: the steps an `$FB` plays a note at, the driver taking them on the ticks the walk says, and a note it never keys on (`SST0810`). */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -263,7 +263,7 @@ section("the driver steps an arpeggio on the ticks the walk says");
 }
 
 // ---------------------------------------------------------------------------
-section("a note an arpeggio never keys on is SST0516");
+section("a note an arpeggio never keys on is SST0810");
 // ---------------------------------------------------------------------------
 {
 	const findings = (body: string) => {
@@ -279,7 +279,7 @@ section("a note an arpeggio never keys on is SST0516");
 	const silent = findings("#0 @0 $FB $02 $06 $00 $0C o4 c8 c=2 c8");
 	check(
 		"on the note, and named by !WaitTime",
-		silent.map((f) => `${f.code}@${f.text}`).join(" ") === "SST0516@c=2" &&
+		silent.map((f) => `${f.code}@${f.text}`).join(" ") === "SST0810@c=2" &&
 			silent[0]?.message ===
 				"This note is too short for the arpeggio on it to take a step: the driver holds an arpeggio whose steps are longer than 2 ticks for the last 2 ticks before a key-off, so the note is never keyed on and plays nothing. Make it longer than 2 ticks, or the arpeggio's steps 2 ticks or shorter.",
 		silent[0]?.message,

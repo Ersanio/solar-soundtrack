@@ -117,7 +117,7 @@ export function ticks(name: string, extra: Partial<ParamDescriptor> = {}): Param
  * than restated, so the two spellings of one command cannot drift apart.
  *
  * Not folded into {@link ticks}, which leaves out the seconds. A fade over 0 ticks is never run, and
- * `SST0522` says so.
+ * `SST0611` says so.
  */
 export const DURATION = ticks($localize`:@@inspector.param.over:inspector.param.over`, {
 	describe: (value, _command, context) => fadeTicksLabel(value, context.tempo),

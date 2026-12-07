@@ -360,7 +360,7 @@ The transport's clock runs on the same display clock when it is showing ticks (c
 between m:ss and ticks), so the number and the line cannot disagree. The status bar says the rate at
 the playhead — `t254 · 231.9 of 498.0 ticks/s` when the two part company by more than a twentieth,
 the plain figure when they agree — from the measurement's shortfall over the whole pass, which is the
-figure `SST0503` is raised on, applied at the playhead's tempo. Not the clock's slope at the tick:
+figure `SST0501` is raised on, applied at the playhead's tempo. Not the clock's slope at the tick:
 the measurement polls once a tick in 5 ms blocks, so one segment reads 100 or 125 ticks/s on a song
 that plays at 107.
 
@@ -463,7 +463,7 @@ worker keeps exactly the set it was last asked for.
 ## What is not the roll's business
 
 A channel longer than the song is **not** the roll's business, even though the walk is what notices
-it — that goes to the diagnostics list as `SST0502` and to the editor as a wavy underline on the
+it — that goes to the diagnostics list as `SST0500` and to the editor as a wavy underline on the
 notes that never sound (`codemirror/unreachable.ts`, the sibling of `playhead.ts`). The roll's own
 warning strip is only for a walk that could not make sense of the bytes. `EditorStore.diagnostics`
 is where the three sources meet, and it is the reason `timeline` is read on every compile rather

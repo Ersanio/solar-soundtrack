@@ -96,8 +96,8 @@ section("a replacement that expands into itself is refused, not run forever");
 	// it, and the buffer outgrows `pos` forever. AddmusicK hangs here too.
 	const forwardSource = '#amk 4\n"1=[q7F @0 a1]"\n#0 o4 1\n';
 	const forward = compile(forwardSource);
-	const runaway = forward.diagnostics.filter((d) => d.code === "SST0505");
-	check("a value that reaches its own key is SST0505", runaway.length === 1, `${runaway.length} of them`);
+	const runaway = forward.diagnostics.filter((d) => d.code === "SST0731");
+	check("a value that reaches its own key is SST0731", runaway.length === 1, `${runaway.length} of them`);
 	check("and it fails the compile", !forward.ok);
 	// Every round of the runaway raises the same nesting error, and `spanAt`
 	// collapses all of them onto the one character the author typed. Filing that

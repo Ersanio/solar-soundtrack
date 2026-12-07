@@ -205,7 +205,7 @@ section("command hazards — bytes that compile clean and then break the song");
 
 	// Only the failures are reported, and each of them once.
 	check("a reachable slide raises nothing", codesIn("#amk 4\n#0 o4 c4 $DD $00 $18 $A4\n") === "");
-	check("a stranded one is SST0507", codesIn("#amk 4\n#0 $DD $00 $18 $A4\n") === "SST0507");
+	check("a stranded one is SST0602", codesIn("#amk 4\n#0 $DD $00 $18 $A4\n") === "SST0602");
 	check(
 		"and says which command the driver read instead",
 		commandHazards(tokenize("#amk 4\n#0 o4 c4 v200 $DD $00 $18 $A4\n"))[0].message.includes("The volume written"),
@@ -216,7 +216,7 @@ section("command hazards — bytes that compile clean and then break the song");
 	);
 	check("a chain that fits raises nothing", codesIn("#amk 4\n#0 o4 c4 $DD $00 $17 e $DD $00 $17 g\n") === "");
 	const crowded = commandHazards(tokenize("#amk 4\n#0 o4 c8 $DD $00 $18 e $DD $00 $18 g\n")).filter(
-		(d) => d.code === "SST0507",
+		(d) => d.code === "SST0602",
 	);
 	check(
 		"and one that does not says the slide before it is still running, on the second $DD",
@@ -226,14 +226,14 @@ section("command hazards — bytes that compile clean and then break the song");
 		JSON.stringify(crowded),
 	);
 
-	// A slide that arms is cut off at the next key-on (`main.asm:465-466`): SST0520, a warning, with
+	// A slide that arms is cut off at the next key-on (`main.asm:465-466`): SST0620, a warning, with
 	// the window `bendAnchor` gives it and what delay and duration ask for.
 	const cutSong = "#amk 4\n#0 o4 c4 $DD $00 $40 $A4 d4\n";
 	const cut = commandHazards(tokenize(cutSong));
 	check(
-		"a slide past its window is SST0520, a warning on the whole run",
+		"a slide past its window is SST0620, a warning on the whole run",
 		cut.length === 1 &&
-			cut[0].code === "SST0520" &&
+			cut[0].code === "SST0620" &&
 			cut[0].severity === "warning" &&
 			cutSong.slice(cut[0].span.start, cut[0].span.end) === "$DD $00 $40 $A4" &&
 			cut[0].message.startsWith("This $DD has 47 ticks before the next note and asks for 64"),
@@ -251,26 +251,26 @@ section("command hazards — bytes that compile clean and then break the song");
 	check(
 		"a slide behind another has what is left of the frame",
 		chain.length === 1 &&
-			chain[0].code === "SST0520" &&
+			chain[0].code === "SST0620" &&
 			chain[0].message.startsWith("This $DD has 23 ticks before the next note and asks for 24"),
 		JSON.stringify(chain),
 	);
 
 	// A rest keys nothing on (`main.asm:361-380`), so a slide riding one moves the pitch of a voice
-	// already keyed off: SST0520 again, judged before what the slide asks for.
+	// already keyed off: SST0620 again, judged before what the slide asks for.
 	const restSong = "#amk 4\n#0 o4 c4 r4 $DD $00 $40 $A4 d4\n";
 	const rest = commandHazards(tokenize(restSong));
 	check(
-		"a slide on a rest is SST0520, a warning",
+		"a slide on a rest is SST0620, a warning",
 		rest.length === 1 &&
-			rest[0].code === "SST0520" &&
+			rest[0].code === "SST0620" &&
 			rest[0].severity === "warning" &&
 			rest[0].message.startsWith("This $DD rides on a rest"),
 		JSON.stringify(rest),
 	);
 	check(
 		"and so is one chained behind it",
-		codesIn("#amk 4\n#0 o4 r4 $DD $00 $08 $A4 $DD $00 $08 $A7 d4\n") === "SST0520,SST0520",
+		codesIn("#amk 4\n#0 o4 r4 $DD $00 $08 $A4 $DD $00 $08 $A7 d4\n") === "SST0620,SST0620",
 	);
 	check("a note keyed on after the rest is not", codesIn("#amk 4\n#0 o4 r4 c4 $DD $00 $08 $A4 d4\n") === "");
 
@@ -278,18 +278,18 @@ section("command hazards — bytes that compile clean and then break the song");
 	// cmdF9 and the slot is `$0000` (main.bin @ $13A6). No argument redeems it, and
 	// no dialect does either.
 	for (const target of ["#amk 1", "#amk 2", "#amk 4", "#am4", "#amm"] as const) {
-		check(`$F7 is SST0506 under ${target}`, codesIn(`${target}\n#0 $F7 $00 $00 $00 c4\n`) === "SST0506");
+		check(`$F7 is SST0600 under ${target}`, codesIn(`${target}\n#0 $F7 $00 $00 $00 c4\n`) === "SST0600");
 	}
 
 	// Music.cpp:1863 — Addmusic 4.05 stored one more than was written, and only
 	// there, so the finding is the dialect's rather than the byte's.
-	check("$E4 under #am4 is SST0508", codesIn("#am4\n#0 $E4 $02 c4\n") === "SST0508");
+	check("$E4 under #am4 is SST0700", codesIn("#am4\n#0 $E4 $02 c4\n") === "SST0700");
 	for (const target of ["#amk 1", "#amk 2", "#amk 4", "#amm"] as const) {
 		check(`and nothing under ${target}`, codesIn(`${target}\n#0 $E4 $02 c4\n`) === "");
 	}
 
 	check(
-		"SST0508 is a warning where the other two are severe",
+		"SST0700 is a warning where the other two are severe",
 		commandHazards(tokenize("#am4\n#0 $E4 $02 c4\n"))[0].severity === "warning" &&
 			commandHazards(tokenize("#amk 4\n#0 $F7 $00 $00 $00 c4\n"))[0].severity === "severe",
 	);
@@ -307,7 +307,7 @@ section("command hazards — bytes that compile clean and then break the song");
 	// Nothing here waits for `complete`, where the echo hazards do: no argument
 	// redeems a `$F7` or moves a `$DD` off the byte in front of it, so there is no
 	// half-written state either finding would be wrong about.
-	check("a half-written $DD is still reported", codesIn("#amk 4\n#0 $DD $00\n") === "SST0507");
+	check("a half-written $DD is still reported", codesIn("#amk 4\n#0 $DD $00\n") === "SST0602");
 
 	// A `(!n)[ … ]` body compiles to the loop block, so nothing in it is adjacent to
 	// the channel’s own stream — in either direction. It has to be written above the
@@ -323,17 +323,17 @@ section("command hazards — bytes that compile clean and then break the song");
 	// marker before the last is passed over and the last is the one in force.
 	const arpeggio = (list: string): string => codesIn(`#amk 4\n#0 @0 o4 $FB ${list} c4\n`);
 	for (const [name, list, want] of [
-		["two loop points", "$06 $06 $00 $80 $04 $80 $07 $0C", "SST0517"],
-		["three, two of them adjacent", "$06 $06 $80 $00 $80 $80 $07 $0C", "SST0517"],
+		["two loop points", "$06 $06 $00 $80 $04 $80 $07 $0C", "SST0621"],
+		["three, two of them adjacent", "$06 $06 $80 $00 $80 $80 $07 $0C", "SST0621"],
 		["one loop point", "$04 $06 $00 $80 $04 $07", ""],
 		["none", "$03 $06 $00 $04 $07", ""],
 		// The last loop point sends the index past the list (`Commands.asm:1216-1220`), which is the
 		// hazard, whatever came before it.
-		["one in the last slot", "$03 $06 $00 $04 $80", "SST0519"],
-		["two in the last slots", "$04 $06 $00 $04 $80 $80", "SST0519"],
-		["two, the last in the last slot", "$04 $06 $00 $80 $04 $80", "SST0519"],
-		["nothing but loop points", "$02 $06 $80 $80", "SST0519"],
-		["a single loop point", "$01 $06 $80", "SST0519"],
+		["one in the last slot", "$03 $06 $00 $04 $80", "SST0622"],
+		["two in the last slots", "$04 $06 $00 $04 $80 $80", "SST0622"],
+		["two, the last in the last slot", "$04 $06 $00 $80 $04 $80", "SST0622"],
+		["nothing but loop points", "$02 $06 $80 $80", "SST0622"],
+		["a single loop point", "$01 $06 $80", "SST0622"],
 		["a loop point before the last note", "$02 $06 $80 $04", ""],
 		// A trill's or glissando's one argument is an interval, whatever it equals.
 		["a trill of $80", "$80 $06 $80", ""],
@@ -348,7 +348,7 @@ section("command hazards — bytes that compile clean and then break the song");
 	const written = `#amk 4\n#0 @0 o4 ${run} c4\n`;
 	const loopPoints = commandHazards(tokenize(written));
 	check(
-		"SST0517 is a warning on the whole $FB run, and counts the loop points",
+		"SST0621 is a warning on the whole $FB run, and counts the loop points",
 		loopPoints.length === 1 &&
 			loopPoints[0].severity === "warning" &&
 			written.slice(loopPoints[0].span.start, loopPoints[0].span.end) === run &&
@@ -360,7 +360,7 @@ section("command hazards — bytes that compile clean and then break the song");
 	const endingSong = `#amk 4\n#0 @0 o4 ${ending} c4\n`;
 	const pastEnd = commandHazards(tokenize(endingSong));
 	check(
-		"SST0519 is severe on the whole $FB run",
+		"SST0622 is severe on the whole $FB run",
 		pastEnd.length === 1 &&
 			pastEnd[0].severity === "severe" &&
 			endingSong.slice(pastEnd[0].span.start, pastEnd[0].span.end) === ending &&

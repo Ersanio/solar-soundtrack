@@ -116,7 +116,7 @@ export class BendCommand {
   });
 
   /**
-   * Where the slide starts, or `null` for a `$DD` the driver never arms: that one is `SST0507`'s,
+   * Where the slide starts, or `null` for a `$DD` the driver never arms: that one is `SST0602`'s,
    * and a sentence naming the note it would ride on would say the opposite.
    */
   protected readonly note = computed(() => {
@@ -144,7 +144,7 @@ export class BendCommand {
           : $localize`:@@inspector.bend.picks-up-where-the-slide:inspector.bend.picks-up-where-the-slide ${noteName(start.byte)}:byte: ${this.startsOn()}:startsOn:`;
       case 'unknown':
         return $localize`:@@inspector.bend.the-slide-rides-on-the-3:inspector.bend.the-slide-rides-on-the-3 ${this.startsOn()}:startsOn:`;
-      // A slide on a keyed-off voice is SST0520's to say.
+      // A slide on a keyed-off voice is SST0620's to say.
       case 'rest':
         return null;
       case 'drum':

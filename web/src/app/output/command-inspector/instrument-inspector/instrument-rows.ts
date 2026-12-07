@@ -172,7 +172,7 @@ export function sampleByte(sample: { form: string; srcn?: number; byte?: number 
   return -1;
 }
 
-/** The two tuning bytes, and the semitones they move the sample; a multiplier of 0 is SST0527's to say. */
+/** The two tuning bytes, and the semitones they move the sample; a multiplier of 0 is SST0612's to say. */
 function tuningNote(whole: number, fraction: number, value: number): string {
   const bytes = `${dollarHex(whole)}.${dollarHex(fraction)}`;
   if (!Number.isFinite(value)) {

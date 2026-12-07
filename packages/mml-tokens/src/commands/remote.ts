@@ -192,7 +192,7 @@ export function remoteAt(constructs: readonly RemoteConstruct[], offset: number)
 /**
  * The body a call runs: what `loopPointers[n]` holds when the call is parsed
  * (`parser.ts:2455`). Slot 0 is never recorded, and a body declared below the
- * call is not recorded yet, so both answer `null` — the SST0509 case.
+ * call is not recorded yet, so both answer `null` — the SST0712 case.
  */
 export function remoteBody(loops: LoopReading, call: RemoteCall): LoopSpan | null {
 	if (call.label <= 0) {

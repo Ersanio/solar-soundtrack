@@ -415,14 +415,14 @@ section("curve sampling");
 /** Taps whose gain exceeds unity; the same ones the loop-gain check above uses. */
 const HOT = "$F5 $7F $30 $20 $00 $00 $00 $00 $00";
 
-/** The runaway findings, `SST0500` and `SST0501`; `SST0529` has a section of its own. */
+/** The runaway findings, `SST0630` and `SST0631`; `SST0632` has a section of its own. */
 function hazards(source: string) {
-	return echoHazards(tokenize(source).commands).filter((d) => d.code !== "SST0529");
+	return echoHazards(tokenize(source).commands).filter((d) => d.code !== "SST0632");
 }
 
-/** `SST0529` alone, with the text each one covers. */
+/** `SST0632` alone, with the text each one covers. */
 function headroom(source: string) {
-	const found = echoHazards(tokenize(source).commands).filter((d) => d.code === "SST0529");
+	const found = echoHazards(tokenize(source).commands).filter((d) => d.code === "SST0632");
 	return { found, texts: found.map((d) => source.slice(d.span.start, d.span.end)), said: JSON.stringify(found) };
 }
 
@@ -431,7 +431,7 @@ section("runaway echo diagnostics");
 	const custom = hazards(`#amk 2\n\n#0 $F1 $08 $7F $00 ${HOT}\nc4\n`);
 	check(
 		"a hot $F5 under high feedback is reported",
-		custom.some((d) => d.code === "SST0500"),
+		custom.some((d) => d.code === "SST0630"),
 	);
 	check(
 		"and it is severe rather than an error",
@@ -442,7 +442,7 @@ section("runaway echo diagnostics");
 	// nothing to put a caret on. Filter 0 peaks at 132/128, which $7F feedback
 	// pushes past unity on its own.
 	const builtIn = hazards("#amk 2\n\n#0 $F1 $08 $7F $00\nc4\n");
-	check("$F1's own filter 0 at full feedback is reported", builtIn.length === 1 && builtIn[0].code === "SST0501");
+	check("$F1's own filter 0 at full feedback is reported", builtIn.length === 1 && builtIn[0].code === "SST0631");
 	check("filter 1 is flat and cannot run away", hazards("#amk 2\n\n#0 $F1 $08 $7F $01\nc4\n").length === 0);
 
 	check("no feedback means no runaway", hazards(`#amk 2\n\n#0 $F1 $08 $00 $00 ${HOT}\nc4\n`).length === 0);
@@ -454,7 +454,7 @@ section("runaway echo diagnostics");
 section("the diagnostic points at the command that causes it");
 {
 	const source = `#amk 2\n\n#0 $F1 $08 $7F $00 ${HOT}\nc4\n`;
-	const fir = hazards(source).find((d) => d.code === "SST0500");
+	const fir = hazards(source).find((d) => d.code === "SST0630");
 	check(
 		"the span covers the whole $F5 run",
 		fir !== undefined && source.slice(fir.span.start, fir.span.end) === HOT,
@@ -475,7 +475,7 @@ section("multiple filters are judged one at a time");
 	const both = hazards(`#amk 2\n\n#0 $F1 $08 $7F $00 ${HOT} $F1 $08 $20 $01 ${HOT}\nc4\n`);
 	check(
 		"only the one whose feedback makes it diverge is reported",
-		both.filter((d) => d.code === "SST0500").length === 1,
+		both.filter((d) => d.code === "SST0630").length === 1,
 		`${both.length} diagnostics: ${both.map((d) => d.code).join(", ")}`,
 	);
 
@@ -484,11 +484,11 @@ section("multiple filters are judged one at a time");
 	const overridden = hazards(`#amk 2\n\n#0 $F1 $08 $7F $00 ${HOT} $F1 $08 $00 $01\nc4\n`);
 	check(
 		"a $F5 a later $F1 discards is still reported",
-		overridden.some((d) => d.code === "SST0500"),
+		overridden.some((d) => d.code === "SST0630"),
 	);
 
 	const twice = hazards(`#amk 2\n\n#0 $F1 $08 $7F $00 ${HOT} ${HOT}\nc4\n`);
-	check("two runaway filters give two diagnostics, not one", twice.filter((d) => d.code === "SST0500").length === 2);
+	check("two runaway filters give two diagnostics, not one", twice.filter((d) => d.code === "SST0630").length === 2);
 }
 
 section("channels are read separately");
@@ -521,7 +521,7 @@ section("channels are read separately");
 	);
 }
 
-section("a $F5 a later $F1 loads over is SST0528");
+section("a $F5 a later $F1 loads over is SST0633");
 {
 	// `$F1` loads all eight coefficients from `EchoFilter0` (`Commands.asm:510-521`).
 	const overrides = (source: string) => {
@@ -533,7 +533,7 @@ section("a $F5 a later $F1 loads over is SST0528");
 	check(
 		"before a note plays, it is never heard",
 		never.found.length === 1 &&
-			never.found[0].code === "SST0528" &&
+			never.found[0].code === "SST0633" &&
 			never.found[0].severity === "warning" &&
 			never.texts[0] === HOT &&
 			never.found[0].message.startsWith("The $F1 on line 3 loads filter 1 over these coefficients before a note plays"),
@@ -567,7 +567,7 @@ section("a $F5 a later $F1 loads over is SST0528");
 	check("and never heard", overrides(source).found[0]?.message.includes("before a note plays") === true);
 }
 
-section("a $F5 the DSP's own sums can wrap on is SST0529");
+section("a $F5 the DSP's own sums can wrap on is SST0632");
 {
 	// `SPC_DSP.cpp:668-678`: taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
 	const hot = headroom(`#amk 2\n\n#0 ${HOT}\nc4\n`);

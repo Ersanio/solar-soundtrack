@@ -198,7 +198,7 @@ export class InstrumentEntryEditor {
     const { multiplier, tuning, subTuning } = this.shownTuning();
     const semitones = tuningSemitones(multiplier);
     const bytes = `${dollarHex(tuning)}.${dollarHex(subTuning)}`;
-    // A multiplier of 0 plays nothing, which is SST0527's to say.
+    // A multiplier of 0 plays nothing, which is SST0612's to say.
     if (!Number.isFinite(semitones)) {
       return bytes;
     }

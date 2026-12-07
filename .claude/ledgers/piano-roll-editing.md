@@ -53,7 +53,7 @@ there and moved away from, with the reason. The rule carries one index line per 
   document**, where nothing follows it to be disturbed.
 - **Letting a note drawn past the end of the song extend only its own channel** — the driver reloads
   all eight track pointers the moment one voice reads its `$00` (`main.asm:L_0C01`,
-  `Music.cpp:3209`), so the note was written, compiled, reported by `SST0502` and never heard, and
+  `Music.cpp:3209`), so the note was written, compiled, reported by `SST0500` and never heard, and
   the roll had no way to make a song longer. A gesture reaching past `stats.introTicks +
 stats.loopTicks` pads **every other channel that would cut the song short** out to meet it
   (`padChannels`), in the same commit and so the same undo step. It counts the notes the gesture

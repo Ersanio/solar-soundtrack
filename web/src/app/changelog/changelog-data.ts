@@ -11,19 +11,21 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '7 December 2026',
     items: [
-      'Add warning for a tremolo depth that freezes the song, with a fix (SST0536, can be suppressed)',
-      'Add warnings for songs AddmusicK compiles but plays wrong: endless subloops, stalled tempos, dropped samples, lost drums and more, some with a fix (SST0537–SST0545, can be suppressed)',
-      'Add error for a raw $DA that crashes AddmusicK in #am4 songs (SST0546)',
+      'Add warning for a tremolo depth that freezes the song, with a fix (SST0603, can be suppressed)',
+      'Add warnings for songs AddmusicK compiles but plays wrong: endless subloops, stalled tempos, dropped samples, lost drums and more, some with a fix (SST0604, SST0605, SST0702, SST0703, SST0710, SST0711, SST0713, SST0714, SST0720, can be suppressed)',
+      'Add error for a raw $DA that crashes AddmusicK in #am4 songs (SST0732)',
+      "Group warnings and errors by type: SST05xx the song as a whole, SST06xx commands the driver plays wrong, SST07xx AddmusicK's quirks, SST08xx notes that do not sound as written.",
+      'Suppressed warnings are reset as a result of this update',
     ],
   },
   {
     date: '6 December 2026',
     items: [
       'Piano roll playhead remembers its position. Press stop twice to reset it to the song start',
-      'Add warning for pitch bends cut off by the next note or played on a rest, with a fix (SST0520, can be suppressed)',
-      'Add warnings for commands whose values do nothing or break the song, most with a fix (SST0521–SST0527, can be suppressed)',
-      'Add warnings for echo filters, remote code and instruments that do not play as written (SST0528–SST0532, can be suppressed)',
-      "Add warnings for slides past an instrument's range, cut-off pitch envelopes and silent notes (SST0533–SST0535, can be suppressed)",
+      'Add warning for pitch bends cut off by the next note or played on a rest, with a fix (SST0620, can be suppressed)',
+      'Add warnings for commands whose values do nothing or break the song, most with a fix (SST0601, SST0610–SST0613, SST0634, SST0701, can be suppressed)',
+      'Add warnings for echo filters, remote code and instruments that do not play as written (SST0614, SST0632, SST0633, SST0640, SST0704, can be suppressed)',
+      "Add warnings for slides past an instrument's range, cut-off pitch envelopes and silent notes (SST0803, SST0811, SST0812, can be suppressed)",
       'Note inspector shows the pitch a pitch bend slides to',
       'Note inspector shows the pitches an arpeggio plays',
       "Note inspector shows a note's transposed pitch, pitch envelope, tremolo, volume and panning",
@@ -68,7 +70,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '18 November 2026',
     items: [
-      'Fix chained or tied pitch bends falsely reporting an SST0507 error',
+      'Fix chained or tied pitch bends falsely reporting an SST0602 error',
       'Fix audio lag for note previews late in the song in the piano roll, when the song is rather long',
       'Fix muted channels leaking through to the audio output every now and then',
       'Add option to suppress certain warnings',

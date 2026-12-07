@@ -157,15 +157,21 @@ next to it would be worse than the gap.
 
 `$F5` is invisible to this compiler and to AddmusicK — `Music.cpp` has no `$F5` code at all, only
 the length table entry at `Music.cpp:63` — so every instance is copied through verbatim and nothing
-upstream has an opinion to report. That is why the echo diagnostics are `SST05xx` and not `AMK`
+upstream has an opinion to report. That is why the echo diagnostics are `SST063x` and not `AMK`
 anything: the prefix is the claim that AddmusicK would say nothing here.
 
-That is the band less the parser's own `SST0505`, `SST0509`, `SST0537`, `SST0538` and `SST0541`-`SST0546` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
-`SST0500`/`SST0501`, `SST0506`-`SST0508`, `SST0517`-`SST0532` and `SST0540` here, `SST0502` in `@amk/spc`, `SST0503`,
-`SST0510`-`SST0516`, `SST0533`-`SST0536` and `SST0539` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Twenty-one of these thirty-seven are `severe` because what
-they report compiles cleanly and then misbehaves on playback, but the severity is a property of each
-rather than of the range — `SST0504` is `info`, since nothing about that song misbehaves anywhere,
-and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530`, `SST0532`, `SST0534`, `SST0535` and `SST0539` are plain warnings, since a song a semitone out plays perfectly
+What puts every `SST` finding under that prefix is that **`Music.cpp` produces none of them**; the
+band it takes says what kind of finding it is (`.claude/rules/compiler.md`). Raised here:
+`SST0630`/`SST0631`, `SST0600`, `SST0602`, `SST0700`, `SST0601`, `SST0610`-`SST0614`,
+`SST0620`-`SST0622`, `SST0632`-`SST0634`, `SST0640`, `SST0701`, `SST0704`, `SST0730` and `SST0713`;
+in the parser, `SST0731`, `SST0712`, `SST0702`, `SST0605`, `SST0703`, `SST0710`, `SST0711`,
+`SST0714`, `SST0720`, `SST0732` and `SST0590`, for a `#path` this editor deliberately ignores;
+`SST0500` in `@amk/spc`; and `SST0501`, `SST0510`-`SST0512`, `SST0800`-`SST0803`, `SST0810`-`SST0812`,
+`SST0603` and `SST0604` in the app. Most are `severe` because what they report compiles cleanly and
+then misbehaves on playback, but the severity is a property of each rather than of its band —
+`SST0590` is `info`, since nothing about that song misbehaves anywhere, and `SST0700`, `SST0621`,
+`SST0730`, `SST0610`, `SST0611`, `SST0620`, `SST0701`, `SST0634`, `SST0632`, `SST0633`, `SST0640`,
+`SST0704`, `SST0811`, `SST0812` and `SST0604` are plain warnings, since a song a semitone out plays perfectly
 well, an arpeggio's earlier loop points are bytes the driver steps over, an `$FB` count that
 disagrees with its notes stands beside the error AddmusicK already raises there, saying why, a
 slide cut off by the next note still plays, only short of its target, and a vibrato that never moves,

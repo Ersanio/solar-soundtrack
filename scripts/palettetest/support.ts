@@ -32,7 +32,7 @@ export const ARAM = 0x0800;
  */
 const PARTNERS: Readonly<Record<string, { above?: string; before?: string }>> = {
 	// A remote call is inert without a body to call, which AddmusicK compiles in
-	// silence and SST0509 reports. Its definition has to sit above the first
+	// silence and SST0712 reports. Its definition has to sit above the first
 	// channel, which is the other half of the rule the palette's own `context`
 	// encodes.
 	"text:(!n,": { above: "(!1)[$F4 $09]" },

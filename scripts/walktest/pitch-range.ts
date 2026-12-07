@@ -1,4 +1,4 @@
-/** `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`). */
+/** `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0800`-`SST0802`, `SST0803`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0811`). */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -87,12 +87,12 @@ section("the walk reports what a note's pitch depends on");
 }
 
 // ---------------------------------------------------------------------------
-section("a note past its instrument's range is SST0513");
+section("a note past its instrument's range is SST0800");
 // ---------------------------------------------------------------------------
 {
 	// `@0` multiplies by 6, so o6 f passes the DSP's fourteen bits and wraps round to o1 b.
 	const wraps = findings("#0 @0 o6 e4 f4");
-	check("o6 e plays true and o6 f does not, on its own span", spell(wraps) === "SST0513@f4", spell(wraps));
+	check("o6 e plays true and o6 f does not, on its own span", spell(wraps) === "SST0800@f4", spell(wraps));
 	check(
 		"named by the highest true note and what is heard",
 		wraps[0]?.message ===
@@ -103,7 +103,7 @@ section("a note past its instrument's range is SST0513");
 	const yours = findings("#0 @0 o6 p44,255 a4 a4 a4 $DF");
 	check(
 		"each note of a run is its own, and a vibrato on a note already out of range adds nothing",
-		spell(yours) === "SST0513@a4 SST0513@a4 SST0513@a4" && yours.every((f) => f.message.includes("about o4 g+")),
+		spell(yours) === "SST0800@a4 SST0800@a4 SST0800@a4" && yours.every((f) => f.message.includes("about o4 g+")),
 		spell(yours),
 	);
 
@@ -140,7 +140,7 @@ section("a note past its instrument's range is SST0513");
 	const custom = findings("#instruments { @1 $FF $E0 $B8 $02 $00 @0 $FF $E0 $B8 $06 $00 }\n#0 @30 o6 f4 @31 o6 f4");
 	check(
 		"a custom instrument is judged by its own multiplier, @31 by the second entry",
-		spell(custom) === "SST0513@f4" &&
+		spell(custom) === "SST0800@f4" &&
 			custom[0]?.message.startsWith("This note is above o6 e, the highest pitch @31 can play"),
 		custom[0]?.message,
 	);
@@ -151,11 +151,11 @@ section("a note past its instrument's range is SST0513");
 }
 
 // ---------------------------------------------------------------------------
-section("a vibrato that swings a note past its range is SST0514");
+section("a vibrato that swings a note past its range is SST0801");
 // ---------------------------------------------------------------------------
 {
 	const wraps = findings("#0 @1 p44,255 o6 a1");
-	check("on the note it swings", spell(wraps) === "SST0514@a1", spell(wraps));
+	check("on the note it swings", spell(wraps) === "SST0801@a1", spell(wraps));
 	check(
 		"named by the highest true note",
 		wraps[0]?.message ===
@@ -164,7 +164,7 @@ section("a vibrato that swings a note past its range is SST0514");
 	);
 	check(
 		"each note under the one vibrato is its own, and a note played twice is one",
-		spell(findings("#0 @1 p44,255 o6 a1 a1 o4 c1")) === "SST0514@a1 SST0514@a1" &&
+		spell(findings("#0 @1 p44,255 o6 a1 a1 o4 c1")) === "SST0801@a1 SST0801@a1" &&
 			findings("#0 @1 p44,255 [o6 a1]2").length === 1,
 		spell(findings("#0 @1 p44,255 o6 a1 a1 o4 c1")),
 	);
@@ -193,7 +193,7 @@ section("a vibrato that swings a note past its range is SST0514");
 }
 
 // ---------------------------------------------------------------------------
-section("an arpeggio that takes a note past its range is SST0515");
+section("an arpeggio that takes a note past its range is SST0802");
 // ---------------------------------------------------------------------------
 {
 	const high =
@@ -201,12 +201,12 @@ section("an arpeggio that takes a note past its range is SST0515");
 	const sequence = findings("#0 @0 $FB $02 $06 $00 $0C o5 g4");
 	check(
 		"a sequence's step, on the note, named by the step and what is heard",
-		spell(sequence) === "SST0515@g4" && sequence[0]?.message === high,
+		spell(sequence) === "SST0802@g4" && sequence[0]?.message === high,
 		sequence[0]?.message,
 	);
 	check(
 		"a trill's the same",
-		spell(findings("#0 @0 $FB $80 $06 $0C o5 g4")) === "SST0515@g4",
+		spell(findings("#0 @0 $FB $80 $06 $0C o5 g4")) === "SST0802@g4",
 		spell(findings("#0 @0 $FB $80 $06 $0C o5 g4")),
 	);
 
@@ -214,7 +214,7 @@ section("an arpeggio that takes a note past its range is SST0515");
 	const glissando = findings("#0 @0 $FB $81 $06 $01 o6 c2 d4");
 	check(
 		"a glissando's highest step, and nothing on the note after it ends",
-		spell(glissando) === "SST0515@c2" &&
+		spell(glissando) === "SST0802@c2" &&
 			glissando[0]?.message.startsWith("The arpeggio on this note plays it at o7 e,"),
 		glissando[0]?.message,
 	);
@@ -251,12 +251,12 @@ section("an arpeggio that takes a note past its range is SST0515");
 	// The written pitch is heard only where a step plays it.
 	check(
 		"o6 f is not judged where no step plays it, and the step that is, is",
-		spell(findings("#0 @0 $FB $01 $06 $0C o6 f4")) === "SST0515@f4",
+		spell(findings("#0 @0 $FB $01 $06 $0C o6 f4")) === "SST0802@f4",
 		spell(findings("#0 @0 $FB $01 $06 $0C o6 f4")),
 	);
 	check(
-		"where a step does, SST0513 says it, and a step that also wraps adds nothing",
-		spell(findings("#0 @0 $FB $02 $06 $00 $04 o6 f4")) === "SST0513@f4",
+		"where a step does, SST0800 says it, and a step that also wraps adds nothing",
+		spell(findings("#0 @0 $FB $02 $06 $00 $04 o6 f4")) === "SST0800@f4",
 		spell(findings("#0 @0 $FB $02 $06 $00 $04 o6 f4")),
 	);
 	check(
@@ -267,7 +267,7 @@ section("an arpeggio that takes a note past its range is SST0515");
 	check("a note played three times is one finding", findings("#0 @0 $FB $02 $06 $00 $0C [o5 g4]3").length === 1);
 	check(
 		"and a vibrato under one is not judged, each step restarting it",
-		spell(findings("#0 @0 p44,255 $FB $01 $06 $00 o6 a1")) === "SST0513@a1",
+		spell(findings("#0 @0 p44,255 $FB $01 $06 $00 o6 a1")) === "SST0800@a1",
 		spell(findings("#0 @0 p44,255 $FB $01 $06 $00 o6 a1")),
 	);
 }
@@ -276,7 +276,7 @@ section("an arpeggio that takes a note past its range is SST0515");
 section("a note whose tuning the walk cannot vouch for is left alone");
 // ---------------------------------------------------------------------------
 {
-	check("under a $F3, until a $DA", spell(findings("#0 @0 $F3 $00 $03 o6 f4 @0 o6 f4")) === "SST0513@f4");
+	check("under a $F3, until a $DA", spell(findings("#0 @0 $F3 $00 $03 o6 f4 @0 o6 f4")) === "SST0800@f4");
 	check("a drum under an arpeggio", findings("#0 @0 $FB $02 $06 $00 $0C @21 c4").length === 0);
 	check(
 		"a glissando under a hot-patch preset past the table",
@@ -396,12 +396,12 @@ section("the note inspector names where a pitch envelope or a $DD slides a note"
 }
 
 // ---------------------------------------------------------------------------
-section("a slide past its instrument's range is SST0533");
+section("a slide past its instrument's range is SST0803");
 // ---------------------------------------------------------------------------
 {
 	// The targets are the ones the section above holds to the running driver.
 	const enveloped = findings("#0 @1 o6 $EB $00 $10 $0C a1");
-	check("an $EB past @1's highest true pitch, on the note", spell(enveloped) === "SST0533@a1", spell(enveloped));
+	check("an $EB past @1's highest true pitch, on the note", spell(enveloped) === "SST0803@a1", spell(enveloped));
 	check(
 		"named by the command, the target and what is heard",
 		enveloped[0]?.message ===
@@ -412,33 +412,33 @@ section("a slide past its instrument's range is SST0533");
 	const bent = findings("#0 @1 o6 a1 $DD $00 $10 $D1");
 	check(
 		"a $DD to the same pitch",
-		spell(bent) === "SST0533@a1" && bent[0].message.startsWith("The $DD on this note slides it to o7 a,"),
+		spell(bent) === "SST0803@a1" && bent[0].message.startsWith("The $DD on this note slides it to o7 a,"),
 		bent[0]?.message,
 	);
 
 	const wrapped = findings("#0 @0 o1 $EB $00 $10 $F4 c1");
 	check(
 		"an $EB that wraps up past o7 b ends in silence",
-		spell(wrapped) === "SST0533@c1" &&
+		spell(wrapped) === "SST0803@c1" &&
 			wrapped[0].message ===
 				"The $EB on this note slides it to o10 g+, past the highest note the driver can play, so the slide ends in silence. Slide it less far, or play the note lower.",
 		wrapped[0]?.message,
 	);
 
-	check("a note in a [ ]2 is one finding", spell(findings("#0 [@1 o6 $EB $00 $10 $0C a1]2")) === "SST0533@a1");
+	check("a note in a [ ]2 is one finding", spell(findings("#0 [@1 o6 $EB $00 $10 $0C a1]2")) === "SST0803@a1");
 	check("a slide that stays in range raises nothing", findings("#0 @0 o4 c1 $DD $00 $10 $AD").length === 0);
 	check(
-		"a slide off a note already past the range adds nothing to SST0513",
-		spell(findings("#0 @0 o6 g1 $EB $00 $10 $02")) === "SST0513@g1",
+		"a slide off a note already past the range adds nothing to SST0800",
+		spell(findings("#0 @0 o6 g1 $EB $00 $10 $02")) === "SST0800@g1",
 	);
 	check(
 		"under an arpeggio the steps set the pitch, and the slide is not judged",
-		findings("#0 @1 o6 $FB $01 $00 $0C $EB $00 $10 $0C a1").every((f) => f.code !== "SST0533"),
+		findings("#0 @1 o6 $FB $01 $00 $0C $EB $00 $10 $0C a1").every((f) => f.code !== "SST0803"),
 	);
 }
 
 // ---------------------------------------------------------------------------
-section("an $EC the key-off cuts short is SST0534");
+section("an $EC the key-off cuts short is SST0811");
 // ---------------------------------------------------------------------------
 {
 	const cuts = (body: string): { text: string; message: string }[] => {

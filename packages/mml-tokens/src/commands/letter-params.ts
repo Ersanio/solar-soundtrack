@@ -37,7 +37,7 @@ function fadeable(name: string, describe: (value: number) => string | null): Res
 /** Said where a comma was written and the dialect does not read one. */
 const NOT_A_FADE = $localize`:@@inspector.param.the-comma-form-needs-amk:inspector.param.the-comma-form-needs-amk`;
 
-/** The vibrato rate. A rate of 0 is `SST0521`'s to say. */
+/** The vibrato rate. A rate of 0 is `SST0610`'s to say. */
 const RATE = u8($localize`:@@inspector.param.rate:inspector.param.rate`, "rate", {
 	min: 1,
 	describe: (value) =>

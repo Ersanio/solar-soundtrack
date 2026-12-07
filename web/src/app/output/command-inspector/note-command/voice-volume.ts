@@ -10,7 +10,7 @@ function decibels({ left, right }: SideVolumes): string {
   return db < -0.05 ? `−${rounded}` : rounded;
 }
 
-/** What the note's volume works out to, said once for both sides where they agree; nothing at 0, which is `SST0535`'s. */
+/** What the note's volume works out to, said once for both sides where they agree; nothing at 0, which is `SST0812`'s. */
 export function volumeLine(volumes: SideVolumes | null): string | null {
   if (volumes === null) {
     return null;

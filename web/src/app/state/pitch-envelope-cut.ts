@@ -1,5 +1,5 @@
 /**
- * `SST0534` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
+ * `SST0811` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
  *
  * The key-on arms the envelope, which starts an attack `semitones` from the note and slides it in
  * (`main.asm:465-481`), so a note whose key-off (`WalkNote.gateTicks`) comes first is never heard
@@ -55,11 +55,11 @@ export function pitchEnvelopeCuts(
     seen.add(at);
     found.push({
       severity: 'warning',
-      code: 'SST0534',
+      code: 'SST0811',
       message:
         cut === 'start'
-          ? SST['0534.start'](gate, keyName(start + mapped.written - KEY_ZERO - key))
-          : SST['0534.short'](gate, delay + length),
+          ? SST['0811.start'](gate, keyName(start + mapped.written - KEY_ZERO - key))
+          : SST['0811.short'](gate, delay + length),
       span: mapped.span,
     });
   }

@@ -116,7 +116,7 @@ section("effects: volume");
 }
 
 {
-	// Centred, C01 is v28, which the driver squares to nothing at q7F and w255 (`SST0535`).
+	// Centred, C01 is v28, which the driver squares to nothing at q7F and w255 (`SST0812`).
 	const imp = one(
 		[
 			[0, 0, note({ effect: 0xc, param: 0x01 })],

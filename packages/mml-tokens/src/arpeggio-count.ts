@@ -19,7 +19,7 @@ import { type Command, type CommandTarget, type Token, type TokenIndex, expected
  * the warning and its fix are there while the song does not compile — which here is always.
  */
 
-const CODE = "SST0518";
+const CODE = "SST0730";
 
 /** The byte that marks a sequence's loop point (`Commands.asm:1212-1213`). */
 const LOOP_POINT = 0x80;
@@ -143,7 +143,7 @@ function swallowedCommand(notes: readonly number[], refused: readonly number[], 
 
 /**
  * A sequence the driver cannot play: a loop point in the last slot, a list of nothing but loop
- * points among them, sends it past the end and into the song after it (`SST0519`).
+ * points among them, sends it past the end and into the song after it (`SST0622`).
  */
 function loopsPastEnd(notes: readonly number[]): boolean {
 	return notes.length > 0 && notes[notes.length - 1] === LOOP_POINT;
@@ -220,17 +220,17 @@ export function arpeggioCountMismatches(index: TokenIndex, text: string): Arpegg
 function describe(mismatch: ArpeggioCountMismatch): string {
 	const count = `$${hex2(mismatch.count)}`;
 	if (mismatch.kind === "short") {
-		return mismatch.written === 0 ? SST["0518.none"](count) : SST["0518.short"](count, mismatch.written);
+		return mismatch.written === 0 ? SST["0730.none"](count) : SST["0730.short"](count, mismatch.written);
 	}
 
 	if (mismatch.swallowed !== null) {
-		return SST["0518.ambiguous"](count, mismatch.written, `$${hex2(mismatch.swallowed)}`);
+		return SST["0730.ambiguous"](count, mismatch.written, `$${hex2(mismatch.swallowed)}`);
 	}
 
-	return SST["0518.long"](count, mismatch.written);
+	return SST["0730.long"](count, mismatch.written);
 }
 
-/** SST0518 on every `$FB` sequence whose count disagrees with its notes. */
+/** SST0730 on every `$FB` sequence whose count disagrees with its notes. */
 export function arpeggioCounts(index: TokenIndex, text: string): Diagnostic[] {
 	return arpeggioCountMismatches(index, text).map((mismatch) => ({
 		severity: "warning",

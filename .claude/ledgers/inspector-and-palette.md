@@ -51,7 +51,7 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **A `Write byte` button, and then deleting the row to take it away** — two shapes, both wrong,
   and the second is the one worth naming. `$F7`'s body is commented out (`Commands.asm:633`) and
   its dispatch slot is `$0000`, so the button offered a command with no working form: every use of
-  it was a dead SPC, and `SST0506` reporting that afterwards does not make offering it reasonable.
+  it was a dead SPC, and `SST0600` reporting that afterwards does not make offering it reasonable.
   But the catalogue is two tables in one — `glyphOf` reads the same rows _backwards_ to name and
   draw a command already in a song, and `palettetest` counts them to prove every VCMD `$DA`-`$FE`
   is covered — so deleting the row would have blanked a hand-written `$F7` in the command lane and
@@ -68,7 +68,7 @@ considered there and moved away from, with the reason. The rule carries one inde
   `packages/mml-tokens/CLAUDE.md` itself called a rule that drifts. The colour was also the _only_
   channel either way, so a `$F7` typed by hand, pasted, or clicked once and forgotten was never
   mentioned at all. Only `blocked` keeps a treatment, which is grey and is the disabled button; the
-  three facts are `SST0506`-`SST0508` (`command-hazards.ts`), raised on the byte as written. The
+  three facts are `SST0600`, `SST0602` and `SST0700` (`command-hazards.ts`), raised on the byte as written. The
   `caveat` field stays as the readout's prose, since it can speak before there is any text to raise
   a diagnostic against and it is the only home for `$E4`'s dialect-conditional note, and
   `palettetest` holds the two to each other in both directions. The readout line keeps the amber for
@@ -86,7 +86,7 @@ considered there and moved away from, with the reason. The rule carries one inde
   note that is not there: that is what the head of a `(!n)[ … ]` body answers.
 - **A `$DD` behind another read as having nothing in front of it** — the reasoning was that the
   first one's four bytes stand between the note and the second, and that a written target keys
-  nothing on, so the second was `SST0507`'s "nothing" and a working chain of slides was called a
+  nothing on, so the second was `SST0602`'s "nothing" and a working chain of slides was called a
   dead SPC. The peek does not look once per note: it runs on every tick that fetches nothing while
   `$90+x` is zero (`main.asm:3247-3249`), so when one slide has used up its delay and its steps the
   next byte at the track pointer is the next `$DD`, and it arms inside the same frame — the running
@@ -134,29 +134,29 @@ considered there and moved away from, with the reason. The rule carries one inde
   the `$FB` selected, nothing in the source or the Problems list said so, and the sentence had no
   answer to press. The driver passes over every marker before the last without taking a step
   (`Commands.asm:1211-1220`), so deleting them is a fix that leaves the music alone: it is
-  `SST0517` (`command-hazards.ts`) on the whole run, with that fix in `hazard-fixes.ts`. A list that
-  ends in a marker or is nothing else is `SST0519`'s, and `SST0517` leaves both to it.
+  `SST0621` (`command-hazards.ts`) on the whole run, with that fix in `hazard-fixes.ts`. A list that
+  ends in a marker or is nothing else is `SST0622`'s, and `SST0621` leaves both to it.
 - **The arpeggio inspector warning of a loop point in the last slot, and of a list of nothing
   else** — the panel's `hazard` said these as two sentences, the second claiming the driver hangs.
   It does not: the last marker sets the loop point to the count (`Commands.asm:1216-1220`), so at
   the wrap the driver reads the song after the list as offsets (`:1196-1213`), and a list of
   nothing but markers is that same shape on its first step. Said only with the `$FB` selected, with
   nothing in the source or the Problems list and no answer to press, as the several-loop-points
-  sentence was. It is `SST0519` (`trailingLoopPoints`, `command-hazards.ts`), severe on the whole
+  sentence was. It is `SST0622` (`trailingLoopPoints`, `command-hazards.ts`), severe on the whole
   run, whose fix deletes the markers the list ends in and lowers the count; a list left empty keeps
   its duration and is Off. `hazard` is gone, and `canMark` still keeps the last slot from offering
   a marker.
 - **A panel repeating what the Problems list says** — the `$DD` panel's `reachability` printed
-  each of `SST0507`'s seven sentences and both of `SST0520`'s (`bendShortfall`), the note
-  inspector `SST0516`'s silent arpeggio, the `$FB` rows a "loop point is overwritten" label for
-  `SST0517`, the echo and FIR panels `SST0500`/`SST0501`'s runaway, the remote panel `SST0509`'s
+  each of `SST0602`'s seven sentences and both of `SST0620`'s (`bendShortfall`), the note
+  inspector `SST0810`'s silent arpeggio, the `$FB` rows a "loop point is overwritten" label for
+  `SST0621`, the echo and FIR panels `SST0630`/`SST0631`'s runaway, the remote panel `SST0712`'s
   missing body, and five panels an AddmusicK error (`AMK0071`, `AMK0074`, `AMK0087`/`AMK0088`,
   `AMK0089`, `AMK0163`). Two copies drift — the `l` row said an out-of-range length "is kept"
   where AddmusicK refuses the song — and the panel's copy could not be suppressed and had no fix
   beside it. The finding is said once, in Problems, against the text as written; a panel shows
   what a command does and says nothing about one the driver never arms (`note()` and the graph are
   `null` for a `$DD` that does not ride), since naming the note it would ride on says the
-  opposite of `SST0507`. What the panels lose is the warning during a drag, before the commit:
+  opposite of `SST0602`. What the panels lose is the warning during a drag, before the commit:
   the scan findings arrive on the commit's own keystroke. The runaway interlock
   (`runaway-guard.ts`) stays, being an action rather than a sentence.
 - **A panel warning of a value that does nothing or breaks the song** — the parameter rows and
@@ -168,7 +168,7 @@ considered there and moved away from, with the reason. The rule carries one inde
   left's bit), an echo delay past `$0F`, a noise clock or pitch multiplier of 0 (the `$F3` row
   calling it silence, where the fraction the last instrument set carries over), and a `$DD` riding a
   rest. Each was read only with the command selected, with no fix and no suppression. They are
-  `SST0520`'s rest variant and `SST0521`-`SST0527` (`value-hazards.ts`, raised through
+  `SST0620`'s rest variant and `SST0601`, `SST0610`-`SST0613`, `SST0634` and `SST0701` (`value-hazards.ts`, raised through
   `commandHazards`), with a fix where one edit keeps or restores what was written (`value-fixes.ts`,
   `hazard-fixes.ts`); the rows read out plain values. `$EA`'s 0 has a row of its own,
   `VIBRATO_FADE_DURATION`, since it means no fade-in, and the echo delay's ARAM readout counts the
@@ -182,8 +182,8 @@ considered there and moved away from, with the reason. The rule carries one inde
   no-such-event note (`UNKNOWN_EVENT_NOTE`); and the instrument panel gave `@19` and `@20`, a raw
   `$DA` past the driver's table and a custom instrument the song does not define a band of
   sentences each, with picker labels to match. Each was read only with the command selected, with
-  no fix and no suppression. They are `SST0528` (`firOverrides`), `SST0529` (`echoHazards`, from
-  past SMW's 135 only), `SST0530` (`remote-hazards.ts`), `SST0531` and `SST0532`
+  no fix and no suppression. They are `SST0633` (`firOverrides`), `SST0632` (`echoHazards`, from
+  past SMW's 135 only), `SST0640` (`remote-hazards.ts`), `SST0614` and `SST0704`
   (`value-hazards.ts`), with a fix where one edit restores what was written: the `$F5` moved after
   the `$F1` where no tick passes between, and a last tap of `$80` written `$81`. An `@n` or `@@n`
   past the song's instruments was `AMK0092` already. The panels show what is there and nothing
@@ -194,8 +194,8 @@ considered there and moved away from, with the reason. The rule carries one inde
   instrument tables passed in to judge it); the pitch envelope lines said an attack was keyed off at
   its start (`keys-off-at-start`) or before it arrived; and the volume line said a note worked out
   to 0 and played nothing (`inspector.note-volume.silent`). Each was read only with that pass of
-  the note selected. They are `SST0533` in `pitchRange`, `SST0534` (`pitch-envelope-cut.ts`) and
-  `SST0535` (`silent-notes.ts`, with `sideVolumes` moved to `@amk/spc/volume` so state
+  the note selected. They are `SST0803` in `pitchRange`, `SST0811` (`pitch-envelope-cut.ts`) and
+  `SST0812` (`silent-notes.ts`, with `sideVolumes` moved to `@amk/spc/volume` so state
   does not import from the inspector and the importers share it), with no fix, since none has one answer. The lines name the
   target, the attack and the volume and nothing more; a release cut short keeps its lines, having
   played the note true first. A slide's `misplaced` reading had no case to reach: seven bits of

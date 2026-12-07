@@ -14,7 +14,7 @@ const MOST_NAMED = 8;
  *
  * Named from the pitch the note is written at, the row the roll draws it on, as the vibrato line
  * is. `null` with no arpeggio, where its steps cannot be known, on a drum and under noise, and
- * where it takes no step at all, which is `SST0516`'s.
+ * where it takes no step at all, which is `SST0810`'s.
  */
 export function arpeggioLine(note: WalkNote, written: number | undefined): string | null {
   const steps = note.arpeggioSteps;

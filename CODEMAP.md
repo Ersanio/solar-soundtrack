@@ -293,7 +293,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `diff.ts` — `fixtest`: the diff the fix dialog draws — kinds, line numbers, context and what is folded away.
 - `directives.ts` — `fixtest`: directives deleted, moved, written and switched, `#pad` grown and `#spc` text cut.
 - `hazards.ts` — `fixtest`: a dead `$F7` deleted, a stranded `$DD` moved back to its note, a `$F5` moved after the `$F1` that loads over it, an arpeggio's dead loop points deleted and the ones it ends in, and a runaway echo's feedback lowered as far as it must go and no further.
-- `lengths.ts` — `fixtest`: SST0502's Pad, which makes every channel reach the longest, and Trim, which cuts what the song never reaches.
+- `lengths.ts` — `fixtest`: SST0500's Pad, which makes every channel reach the longest, and Trim, which cuts what the song never reaches.
 - `main.ts` — The Problems list's fixes: each one offered where it should be and nowhere else, writing what it says it writes, and leaving a song that no longer raises what it fixed and raises no new error.
 - `names.ts` — `fixtest`: a sample, group or `#spc` field name put right where exactly one name fits.
 - `repeat.ts` — `fixtest`: a setting that carries into the repeat, written again where the loop starts, reset, or switched back.
@@ -433,7 +433,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `notes-and-header.ts` — `selftest`: the minimal looping song byte for byte, how a note is encoded, and a long note split into ties.
 - `pad-and-warnings.ts` — `selftest`: `#pad` and the remaining warnings.
 - `parity.ts` — `selftest`: parity against AddmusicKsrc, a case per behaviour.
-- `playback-hazards.ts` — `selftest`: songs AddmusicK compiles without a word that the driver then plays wrong or not at all (`SST0537`, `SST0538`, `SST0541`-`SST0545`), and the `#am4` `$DA` it crashes on (`SST0546`).
+- `playback-hazards.ts` — `selftest`: songs AddmusicK compiles without a word that the driver then plays wrong or not at all (`SST0702`, `SST0605`, `SST0703`, `SST0710`, `SST0711`, `SST0714`, `SST0720`), and the `#am4` `$DA` it crashes on (`SST0732`).
 - `preprocessor-and-replacements.ts` — `selftest`: the preprocessor, near-miss directives, hex command validation, and replacements, one that expands into itself included.
 - `remote-code.ts` — `selftest`: remote code.
 - `sample-load.ts` — `selftest`: the sample load command.
@@ -445,7 +445,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `harnesses/*.md`
 
-- `arpeggio-count.ts` — `tokentest`: an `$FB` sequence whose count disagrees with the notes written after it (`SST0518`), and the count that fits.
+- `arpeggio-count.ts` — `tokentest`: an `$FB` sequence whose count disagrees with the notes written after it (`SST0730`), and the count that fits.
 - `channels-and-tags.ts` — `tokentest`: comments and strings, directives and channel markers, the channel a command is written under, remote definitions, lookup by offset, and the highlight tags.
 - `command-reach.ts` — `tokentest`: what a command reaches (`commandScope`), and the parse-time half of what is in force on a note.
 - `dialect.ts` — `tokentest`: the dialect a command is read under: the velocity table, the target markers, `#am4`'s `$ED` and `$E5`, and a command stopping at its argument count.
@@ -457,17 +457,17 @@ something in the directory, which load by themselves when such a file is opened.
 - `main.ts` — The MML source scanner.
 - `note-lengths.ts` — `tokentest`: note and rest lengths: ties, `l`, each segment's denominator and digits, dots by dialect, and triplets.
 - `pitch-slide-note.ts` — `tokentest`: `$DD`'s note target and `bendAnchor`, and a remote call's `$` wait read as an argument.
-- `remote-hazards.ts` — `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`), and one that runs a label loop's body (`SST0540`).
+- `remote-hazards.ts` — `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0640`), and one that runs a label loop's body (`SST0713`).
 - `replacements.ts` — `tokentest`: replacements expanded at the use site: scope, longest match, arguments, transitivity, recursion and the edge cases.
 - `restartability.ts` — `tokentest`: restartability, that `copyState` copies, that the scanner always makes progress, and the empty document.
 - `support.ts` — What the `tokentest` sections share: `at`, `said`, `tokenAt`, `lengthOf` and `inForceAt`.
-- `value-hazards.ts` (300+ lines) — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`), `$FA $7F`'s presets among them.
+- `value-hazards.ts` (300+ lines) — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0601`, `SST0610`-`SST0614`, `SST0634`, `SST0701`, `SST0704`), `$FA $7F`'s presets among them.
 
 ## scripts/walktest
 
 **Rules:** `harnesses/*.md`
 
-- `arpeggio.ts` (300+ lines) — `walktest`: the steps an `$FB` plays a note at, the driver taking them on the ticks the walk says, and a note it never keys on (`SST0516`).
+- `arpeggio.ts` (300+ lines) — `walktest`: the steps an `$FB` plays a note at, the driver taking them on the ticks the walk says, and a note it never keys on (`SST0810`).
 - `clock-agrees.ts` — `walktest`: the clock and the compiler agree about the songs the compiler can time.
 - `command-lane.ts` — `walktest`: what the roll's command lane holds.
 - `command-lengths.ts` — `walktest`: both packages agree on how long a command is.
@@ -483,8 +483,8 @@ something in the directory, which load by themselves when such a file is opened.
 - `not-notes.ts` — `walktest`: the commands that must not be walked as notes.
 - `notes-mapped.ts` — `walktest`: every note the walk finds is a note the compiler mapped.
 - `percussion.ts` — `walktest`: percussion follows the channel it is written on.
-- `pitch-range.ts` (500+ lines) — `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`).
-- `read-ahead-hang.ts` — `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`; and one it reads as the next event, `SST0539`.
+- `pitch-range.ts` (500+ lines) — `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0800`-`SST0802`, `SST0803`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0811`).
+- `read-ahead-hang.ts` — `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0603`; and one it reads as the next event, `SST0604`.
 - `repeat-settings.ts` (300+ lines) — `walktest`: a setting that carries over into the repeat is reported.
 - `repeat-tempo.ts` — `walktest`: a tempo that carries over into the repeat is reported.
 - `slide-read-ahead.ts` — `walktest`: the pitch slide a note reads ahead into.
@@ -496,7 +496,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `ties-gates-range.ts` — `walktest`: ties, gates and the pitched range.
 - `tremolo.ts` — `walktest`: the tremolo and volume multiplier a note sounds under, and how long the tremolo moves before the key-off.
 - `vibrato.ts` — `walktest`: the vibrato a note sounds under, how long it moves before the key-off, and the note inspector's reading of it.
-- `voice-volume.ts` — `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`, and a note whose volume works out to 0 (`SST0535`).
+- `voice-volume.ts` — `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`, and a note whose volume works out to 0 (`SST0812`).
 - `written-pitch.ts` — `walktest`: the note map keeps the pitch that was written.
 
 ## scripts/xmtest
@@ -541,7 +541,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `mml-theme.ts` — The editor's look, entirely in terms of the theme variables in `styles.css` so it cannot drift from the rest of the app: 13px mono at `leading-relaxed`, `p-3` padding, `bg-surface`/`text-ink`, no wrapping, and no focus outline of its own — the caret carries focus.
 - `playhead.ts` — The source view's playhead: the spans of the notes that are sounding, marked.
 - `span-marks.ts` — The decoration field `playhead.ts` and `unreachable.ts` share: one effect carries the whole set of spans.
-- `unreachable.ts` — The wavy underline on notes past the end of the song, which never sound (`SST0502`).
+- `unreachable.ts` — The wavy underline on notes past the end of the song, which never sound (`SST0500`).
 
 ## web/src/app/editor/command-palette
 
@@ -1055,7 +1055,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `fix-text.ts` — What every family of fixes shares: building a {@link Fix}, finding tokens near a span, and taking a line out.
 - `fixes.ts` — The fixes the Problems list offers: for a diagnostic with one mechanical answer, the edits that make it.
 - `hazard-fixes.ts` (300+ lines) — Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads over it, an arpeggio's earlier loop points deleted, and the ones it ends in, and a `*` with no loop to repeat deleted.
-- `length-fixes.ts` — SST0502's two fixes, for a song that ends before some of its channels do: Pad lengthens every channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the song keeps its length.
+- `length-fixes.ts` — SST0500's two fixes, for a song that ends before some of its channels do: Pad lengthens every channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the song keeps its length.
 - `name-fixes.ts` — Fixes to a name AddmusicK could not find: a sample, a sample group or an `#spc` field whose only fault is letter case, or a sample missing its extension.
 - `repeat-fixes.ts` — Fixes for a setting that carries into the song's repeat (`SST0510`-`SST0512`): the first pass's setting written again where the loop starts, the remote code reset the message names written there, or a toggle switched back at the end of the song.
 - `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first where a stock instrument reaches past the list's end.
@@ -1191,7 +1191,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `analysis.worker.ts` — Runs {@link analyseSong} off the page.
 - `audition.ts` (500+ lines) — Playing one sample, one note of the song, or one stretch of it, on its own AudioContext.
-- `clock-measurer.ts` — Measures how fast the song really runs on the emulator, and raises `SST0503` when the driver falls behind.
+- `clock-measurer.ts` — Measures how fast the song really runs on the emulator, and raises `SST0501` when the driver falls behind.
 - `clock.worker.ts` — Runs {@link measureClock} off the page.
 - `command-timeline.ts` — Every command that takes effect, and the tick it runs at.
 - `commands-in-force.ts` — The commands acting on a walked note, exactly — a lookup rather than a map.
@@ -1206,16 +1206,16 @@ something in the directory, which load by themselves when such a file is opened.
 - `mixer.ts` — Which channels are heard, how loudly, and which the porter has taken out.
 - `note-transpose.ts` — Which byte to play for a pitch the porter has not written yet.
 - `note.worker.ts` — Runs {@link auditionNote} and {@link auditionRegion} off the page.
-- `pitch-envelope-cut.ts` — `SST0534` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
-- `pitch-range.ts` — `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
+- `pitch-envelope-cut.ts` — `SST0811` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
+- `pitch-range.ts` — `SST0800`-`SST0802` and `SST0803` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
-- `read-ahead-hang.ts` — `SST0536` and `SST0539` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
+- `read-ahead-hang.ts` — `SST0603` and `SST0604` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
 - `sample-song.ts` — The song a fresh editor opens on.
 - `sample-store.ts` (500+ lines) — The sample library: the bundled `.brr` files plus whatever the user has uploaded over or alongside them.
-- `silent-arpeggio.ts` — `SST0516` — a note under an arpeggio that never takes a step, and so is never keyed on.
-- `silent-notes.ts` — `SST0535` — a note whose volume works out to 0 on both sides, so it plays nothing.
+- `silent-arpeggio.ts` — `SST0810` — a note under an arpeggio that never takes a step, and so is never keyed on.
+- `silent-notes.ts` — `SST0812` — a note whose volume works out to 0 on both sides, so it plays nothing.
 - `song-analyzer.ts` — Plays the song on a worker for the Song Inspector, and holds what it heard.
 - `song-clock.ts` — Ticks to seconds, for a song the compiler could not put a clock on.
 - `spc-core.ts` — One emulator per worker, brought up on demand.

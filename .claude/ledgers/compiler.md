@@ -17,7 +17,7 @@ and moved away from, with the reason. The rule carries one index line per entry.
   and out of the approximation `awaitingAmkVersion` has to make.
 - **Filing every parser diagnostic, a repeat of the same finding at the same span included** — sound
   while `pos` is advancing, since text the author wrote cannot raise one span twice, and it made the
-  problems list the second freeze once `SST0505` stopped the first. A song growing until the
+  problems list the second freeze once `SST0731` stopped the first. A song growing until the
   expansion ceiling stops it reports whatever its expansion is made of once per round, and `spanAt`
   collapses every copy onto the one character that was typed: `"1=[q7F @0 a1]"` filed the same
   "cannot nest" error 6,553 times, which CodeMirror underlines and `amk-diagnostics-list` renders a
@@ -33,15 +33,16 @@ and moved away from, with the reason. The rule carries one index line per entry.
   oracle. What was left was four refusals it could clear — `&`, `"name=value"`, `{ }` and music
   above the first `#N` — for some 2,800 lines, a trace the parser gathered on request, and a button
   standing beside a dozen refusals it could not clear. The roll edits the song as written and says
-  what it refuses; the parser records the command map and nothing else. `SST06xx` is retired with
-  it — a new editor-side diagnostic takes the next band, not this one.
+  what it refuses; the parser records the command map and nothing else. Its `SST06xx` codes went
+  with it; the band now holds the command findings, which is safe because no stored suppression
+  is older than the retirement and the renumbering reset them all.
 - **Refusing a `(!n, type)` whose body was never recorded, as AMK0115** — it turned away `(!0, 0)`,
   which is how a song switches its remote code off, and AddmusicK has no such check:
   `Music.cpp:1116-1122` writes `loopPointers[i]` unchecked, and that is `$FFFF` for a label with no
   body (`Music.cpp:290`), which relocation lands on the last channel's terminating `$00`. Types 0, 7
   and 8 never read the address (`Commands.asm:1247-1258`), and the readme says "any code can be
   used". AMK0115 is a label-loop finding (`Music.cpp:1178`) and has no remote form. The call writes
-  the same bytes AddmusicK writes, and `SST0509` warns for any other type, where the event runs
+  the same bytes AddmusicK writes, and `SST0712` warns for any other type, where the event runs
   that `$00` and does nothing. `(!0)` is always unrecorded, since `parseLoopStart` keeps only
   `loopLabel > 0` (`Music.cpp:1242-1251`), so even a song that defines it is told.
 - **One code per setting that carries into the repeat, worded for that setting** — `SST0511` was the
@@ -78,5 +79,5 @@ and moved away from, with the reason. The rule carries one index line per entry.
   optimisation swaps a sample only a raw `$DA` plays for `EMPTY.brr`. Counting it here kept the
   sample: the editor played the song right while the song AddmusicK built played the next sample's
   data, so the one place a porter can hear the fault was the one place it did not happen. The drop
-  is reproduced, `SST0541` names it, and `optimizeSamples` keeps only the raw-only sample AddmusicK
+  is reproduced, `SST0720` names it, and `optimizeSamples` keeps only the raw-only sample AddmusicK
   keeps too, one no group lists.

@@ -454,7 +454,7 @@ class ChannelWriter {
 
 	/**
 	 * `v` for a note on tick `t`: raised by the tremolo's swing, which `$E5` takes back down, and a
-	 * volume above 0 to the quietest the driver plays at the tick's `y` (`SST0535`).
+	 * volume above 0 to the quietest the driver plays at the tick's `y` (`SST0812`).
 	 */
 	private volumeIn(note: Note, t: number): number {
 		const volume = volumeOf(Math.min(64, this.ctx.ticks.volume[t] + (this.tremolos.get(note)?.swing ?? 0)));
@@ -464,7 +464,7 @@ class ChannelWriter {
 
 	/**
 	 * `$DE` for a note on tick `t`, or none where its swing would carry the note below o1 c or past
-	 * what the instrument plays true (`SST0514`): a vibrato at the edge of the range is left off.
+	 * what the instrument plays true (`SST0801`): a vibrato at the edge of the range is left off.
 	 */
 	private vibratoIn(note: Note, t: number): number {
 		const vibrato = vibratoOf(this.ctx.ticks.vibratoRate[t], this.ctx.ticks.vibratoDepth[t]);
@@ -666,7 +666,7 @@ class ChannelWriter {
 		const slides = new Map<number, { duration: number; target: number }>();
 		const ramps = simplify(pitch, PITCH_TOLERANCE);
 		let was = Math.round(ramps[0].value);
-		// A slide stops at what the instrument plays true under the channel's fine tune (`SST0533`).
+		// A slide stops at what the instrument plays true under the channel's fine tune (`SST0803`).
 		const tuning = this.ctx.samples.get(note.sample)?.tuning;
 		const top = tuning ? Math.min(HIGHEST_KEY, highestTrue(tuning.multiplier, tuning.sub, this.fineTune)) : HIGHEST_KEY;
 		for (let i = 0; i + 1 < ramps.length; i++) {

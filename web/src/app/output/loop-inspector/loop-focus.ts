@@ -260,7 +260,7 @@ function countWarning(
       : null;
   }
 
-  // Only a count of 1 is refused; 0 and anything past the byte compile and break (SST0537).
+  // Only a count of 1 is refused; 0 and anything past the byte compile and break (SST0702).
   if (plays === 1) {
     return $localize`:@@loops.a-subloop-cannot-repeat-only:loops.a-subloop-cannot-repeat-only`;
   }

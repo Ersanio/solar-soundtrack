@@ -6,7 +6,7 @@ import { argEditable, argumentText, spliceArg } from '@amk/tokens/edits';
 import type { Fix, FixRequest } from './fixes';
 import { makeFix } from './fix-text';
 
-/** SST0518: the count byte, and nothing else, rewritten where one count fits what is written. */
+/** SST0730: the count byte, and nothing else, rewritten where one count fits what is written. */
 function arpeggioCount(request: FixRequest): Fix[] {
   const song = request.context.live;
   const { span } = request.diagnostic;
@@ -30,6 +30,6 @@ function arpeggioCount(request: FixRequest): Fix[] {
 }
 
 export const arpeggioFixes = {
-  codes: new Set(['SST0518']),
+  codes: new Set(['SST0730']),
   fixes: arpeggioCount,
 };

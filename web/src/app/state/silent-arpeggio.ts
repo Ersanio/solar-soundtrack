@@ -1,5 +1,5 @@
 /**
- * `SST0516` — a note under an arpeggio that never takes a step, and so is never keyed on.
+ * `SST0810` — a note under an arpeggio that never takes a step, and so is never keyed on.
  *
  * Under an arpeggio a note sounds only at its steps (`@amk/spc/arpeggio`), and the driver holds the
  * steps on a frame's last `!WaitTime` ticks before a key-off, so a note no longer than that plays
@@ -33,8 +33,8 @@ export function silentArpeggioNotes(
     seen.add(mapped.span.start);
     found.push({
       severity: 'severe',
-      code: 'SST0516',
-      message: SST['0516'](note.state.waitTime),
+      code: 'SST0810',
+      message: SST['0810'](note.state.waitTime),
       span: mapped.span,
     });
   }

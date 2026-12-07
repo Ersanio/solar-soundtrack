@@ -116,7 +116,7 @@ const velocityOf = (q: number): number => VELOCITY_VALUES[NSPC_VELOCITY_OFFSET +
 
 /**
  * A note's `q` and `v`, raised to the quietest the driver plays at `y` where they would square to
- * nothing (`SST0535`): the volume first, then the velocity where no volume is enough.
+ * nothing (`SST0812`): the volume first, then the velocity where no volume is enough.
  */
 function audible(q: number, volume: number, pan: number): { q: number; volume: number } {
 	for (let x = q; x < 16; x++) {

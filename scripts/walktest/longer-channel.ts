@@ -22,7 +22,7 @@ section("a channel longer than the song is reported, not drawn");
 	const [warning] = unreachableChannels(uneven.timeline, uneven.result.noteMap ?? []);
 
 	check("an over-long channel is reported", warning !== undefined);
-	check("it is SST0502 and severe", warning?.code === "SST0502" && warning?.severity === "severe", warning?.code);
+	check("it is SST0500 and severe", warning?.code === "SST0500" && warning?.severity === "severe", warning?.code);
 	check("it names the channel that runs long", warning?.message.includes("#1") === true, warning?.message);
 	check(
 		"and the shortest channel it is measured against",

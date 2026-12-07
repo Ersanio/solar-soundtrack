@@ -24,8 +24,8 @@ clear. Each family is Angular-free so `fixtest` can hold it to the song it leave
   taking the diagnostic's span as a hint, because most spans are wherever the parser was standing
   (`warnOnce` reports at `pos`).
 - **The text a diagnostic indexes is the text its fix is built on.** The scan's own findings
-  (`SST0500`, `SST0501`, `SST0506`, `SST0507`, `SST0517`-`SST0523`, `SST0525`, `SST0526`,
-  `SST0528`, `SST0529`) use
+  (`SST0630`, `SST0631`, `SST0600`, `SST0602`, `SST0601`, `SST0610`, `SST0611`, `SST0620`-`SST0622`, `SST0730`, `SST0701`, `SST0634`,
+  `SST0633`, `SST0632`) use
   `FixContext.live`; everything the compiler or
   the walk raises uses `FixContext.compiled`, the compiled text and `EditorStore.compiledTokens`,
   which may be one edit behind the document. `Fix.against` names that text. `openFix` forces the
@@ -56,7 +56,8 @@ said by colour alone.
 ## Suppression
 
 `Suppressions` holds codes, not occurrences: suppressing one hides it in every song, persisted under
-`solar-soundtrack.suppressed`. `EditorStore.diagnostics` is `allDiagnostics` less every non-error
+`solar-soundtrack.suppressed-codes`; the key before it held `SST` codes in an earlier numbering and
+is removed unread. `EditorStore.diagnostics` is `allDiagnostics` less every non-error
 whose code is suppressed, so the list, both counts and the editor's underlines follow without a
 change of their own; **an error is never suppressed**, whatever is stored. `SUPPRESSIBLE` lists the
 non-error codes for the top bar's picker, each described by its own catalog entry with `…` for the
@@ -73,3 +74,5 @@ entry goes there, with its line here, in the same change.
   `compiledTokens`, `Fix.against`
 - **Cutting a `#spc` value that holds `\"` by the length the parser reads** — `getQuotedString`,
   `preprocess.ts`, `AMK0205`
+- **Carrying stored suppressions across a renumbering of the codes** — `Suppressions`,
+  `RETIRED_KEY`

@@ -1,4 +1,4 @@
-/** `tokentest`: an `$FB` sequence whose count disagrees with the notes written after it (`SST0518`), and the count that fits. */
+/** `tokentest`: an `$FB` sequence whose count disagrees with the notes written after it (`SST0730`), and the count that fits. */
 
 import "../localize";
 import { tokenize } from "@amk/tokens";
@@ -79,9 +79,9 @@ section("arpeggio counts — an $FB sequence whose count disagrees with its note
 
 	const short = diagnosed("$FB $03 $06 $00 $04 c4");
 	check(
-		"SST0518 is a warning on the whole run, and on its line",
+		"SST0730 is a warning on the whole run, and on its line",
 		short.found.length === 1 &&
-			short.found[0].code === "SST0518" &&
+			short.found[0].code === "SST0730" &&
 			short.found[0].severity === "warning" &&
 			short.found[0].span.line === 2 &&
 			short.spanned[0] === "$FB $03 $06 $00 $04",

@@ -11,7 +11,7 @@ const KEY_ZERO = 0x80;
  * One line per slide on this pass of a note, in the order the driver runs them.
  *
  * Named in the frame the note is written in, the row the roll draws it on, as `pitch-range.ts`
- * names its findings; a target the instrument cannot play true is its `SST0533`. Nothing for a
+ * names its findings; a target the instrument cannot play true is its `SST0803`. Nothing for a
  * drum, noise, an arpeggio or a remote body that moves the pitch, whose slides do not start from
  * the note.
  */

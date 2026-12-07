@@ -83,7 +83,7 @@ export class PanCommand {
 
   protected readonly panLabel = computed(() => panLabel(this.shownPan()));
 
-  /** `PanValues` ends at $14 (`main.asm:3486`); past it is SST0524's to say. */
+  /** `PanValues` ends at $14 (`main.asm:3486`); past it is SST0613's to say. */
   protected readonly panNote = computed(() => `${dollarHex(this.shownPan())} of $14`);
 
   /** Bit 5 is in neither of the driver's masks, so nothing reads it. */

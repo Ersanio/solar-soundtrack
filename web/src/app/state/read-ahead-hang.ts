@@ -1,5 +1,5 @@
 /**
- * `SST0536` and `SST0539` — an `$E5` whose depth sends the driver's key-off read-ahead round the
+ * `SST0603` and `SST0604` — an `$E5` whose depth sends the driver's key-off read-ahead round the
  * same byte forever, which freezes the song, or to the wrong answer about a tie.
  *
  * The read-ahead steps over `$E5` as three bytes of its four and reads the depth as the next event
@@ -57,11 +57,11 @@ export function readAheadHangs(
 
     found.set(tremolo.span.start, {
       severity: 'severe',
-      code: 'SST0536',
+      code: 'SST0603',
       message:
         hang.at === tremolo.address + DEPTH_AT
-          ? SST['0536.depth']()
-          : SST['0536.lands'](dollarHex(tremolo.depth)),
+          ? SST['0603.depth']()
+          : SST['0603.lands'](dollarHex(tremolo.depth)),
       span: { ...tremolo.span },
     });
   }
@@ -90,8 +90,8 @@ export function readAheadMisreads(
     const depth = dollarHex(tremolo.depth);
     found.set(tremolo.span.start, {
       severity: 'warning',
-      code: 'SST0539',
-      message: misread.holds ? SST['0539.holds'](depth) : SST['0539.breaks-tie'](depth),
+      code: 'SST0604',
+      message: misread.holds ? SST['0604.holds'](depth) : SST['0604.breaks-tie'](depth),
       span: { ...tremolo.span },
     });
   }

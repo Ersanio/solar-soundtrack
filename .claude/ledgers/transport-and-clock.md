@@ -10,7 +10,7 @@ considered there and moved away from, with the reason. The rule carries one inde
   section boundaries, drifting between them. The label reads the segment-table clock
   (`song-clock.ts`, or the measurement); the interpolation is the fallback for a song the walk cannot
   read.
-- **Clearing the clock measurement on recompile** — it takes a second to come back, so `SST0503` and
+- **Clearing the clock measurement on recompile** — it takes a second to come back, so `SST0501` and
   the transport length flickered on every pause in typing. The last measurement stands until the next
   lands (`ClockMeasurer`, "replaced, never cleared").
 - **Extrapolating the roll's playhead at the tempo byte's rate** — the driver runs slower than asked,

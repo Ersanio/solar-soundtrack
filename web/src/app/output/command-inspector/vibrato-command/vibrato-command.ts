@@ -92,7 +92,7 @@ export class VibratoCommand {
 
   protected readonly delayLabel = computed(() => ticksLabel(this.shownDelay(), this.tempo()));
 
-  /** A rate of 0 is SST0521's to say. */
+  /** A rate of 0 is SST0610's to say. */
   protected readonly rateNote = computed(() =>
     this.shownRate() === 0
       ? null

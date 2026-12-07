@@ -162,7 +162,7 @@ export const MAX_LOOP_COUNT = 255;
  * it writes `count - 1` through `append`, which masks. So 255 is the last count
  * that plays as written, `$E6 $FE`: 256 is `$E6 $FF`, a counter `cmdE6` reloads
  * on every pass (Commands.asm:376-381), 257 becomes a byte of 0, which the driver
- * reads as a subloop start, and the rest wrap (SST0537).
+ * reads as a subloop start, and the rest wrap (SST0702).
  */
 export const MAX_SUBLOOP_COUNT = 255;
 

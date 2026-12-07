@@ -1,4 +1,4 @@
-/** `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`; and one it reads as the next event, `SST0539`. */
+/** `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0603`; and one it reads as the next event, `SST0604`. */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -49,19 +49,19 @@ section("an $E5 depth the read-ahead lands on a $FF through hangs the driver");
 	const direct = found("a8 a8 $E5 $00 $12 $FF a8");
 	check(
 		"a depth of $FF, on the $E5, one frame's read-ahead",
-		hangs("a8 a8 $E5 $00 $12 $FF a8") === "severe SST0536@$E5 $00 $12 $FF" &&
+		hangs("a8 a8 $E5 $00 $12 $FF a8") === "severe SST0603@$E5 $00 $12 $FF" &&
 			direct.timeline.readAheadHangs.length === 1 &&
 			direct.found[0].message.startsWith("This tremolo's depth of $FF freezes the song"),
 		hangs("a8 a8 $E5 $00 $12 $FF a8"),
 	);
 	check(
 		"a depth read as $E7 steps onto v255's $FF, and is named",
-		hangs("a8 $E5 $00 $12 $E7 v255 a8") === "severe SST0536@$E5 $00 $12 $E7" &&
+		hangs("a8 $E5 $00 $12 $E7 v255 a8") === "severe SST0603@$E5 $00 $12 $E7" &&
 			found("a8 $E5 $00 $12 $E7 v255 a8").found[0].message.startsWith("This tremolo's depth of $E7 freezes the song"),
 		hangs("a8 $E5 $00 $12 $E7 v255 a8"),
 	);
-	check("whatever the rate", hangs("a8 $E5 $00 $00 $FF a8") === "severe SST0536@$E5 $00 $00 $FF");
-	check("a [ ]2 is one finding", hangs("[a8 $E5 $00 $12 $FF]2 a8") === "severe SST0536@$E5 $00 $12 $FF");
+	check("whatever the rate", hangs("a8 $E5 $00 $00 $FF a8") === "severe SST0603@$E5 $00 $00 $FF");
+	check("a [ ]2 is one finding", hangs("[a8 $E5 $00 $12 $FF]2 a8") === "severe SST0603@$E5 $00 $12 $FF");
 
 	check("not $FE, a one-byte command the read-ahead steps back into line over", hangs("a8 $E5 $00 $12 $FE a8") === "");
 	check("nor a depth below $80, which it skips as a length", hangs("a8 $E5 $00 $12 $7F v255 a8") === "");
@@ -71,12 +71,12 @@ section("an $E5 depth the read-ahead lands on a $FF through hangs the driver");
 	check(
 		"nor one past a call, under the hot patch that sends the read-ahead into it",
 		hangs("$FA $7F $01 a8 [a8]2 $E5 $00 $12 $FF a8") === "" &&
-			hangs("a8 [a8]2 $E5 $00 $12 $FF a8") === "severe SST0536@$E5 $00 $12 $FF",
+			hangs("a8 [a8]2 $E5 $00 $12 $FF a8") === "severe SST0603@$E5 $00 $12 $FF",
 	);
 }
 
 // ---------------------------------------------------------------------------
-section("an $E5 depth the read-ahead reads as the next event is SST0539");
+section("an $E5 depth the read-ahead reads as the next event is SST0604");
 // ---------------------------------------------------------------------------
 {
 	// It steps $E5 as three bytes (`READ_AHEAD_LENGTHS`), so the depth is the event it tests for a tie.
@@ -96,7 +96,7 @@ section("an $E5 depth the read-ahead reads as the next event is SST0539");
 	const tie = misreads("a8 $E5 $00 $12 $90 ^8 a8");
 	check(
 		"a depth of $90 before a tie is read as a note, and cuts off the tie",
-		tie.said === "warning SST0539@$E5 $00 $12 $90" &&
+		tie.said === "warning SST0604@$E5 $00 $12 $90" &&
 			tie.timeline.readAheadMisreads.length === 1 &&
 			!tie.timeline.readAheadMisreads[0].holds &&
 			tie.all[0].message.startsWith("This tremolo's depth of $90 cuts off the tie after it"),
@@ -105,16 +105,16 @@ section("an $E5 depth the read-ahead reads as the next event is SST0539");
 	const hold = misreads("a8 $E5 $00 $12 $C6 r8 a8");
 	check(
 		"a depth of $C6 before a rest is read as a tie, and holds the note through it",
-		hold.said === "warning SST0539@$E5 $00 $12 $C6" && hold.timeline.readAheadMisreads[0]?.holds === true,
+		hold.said === "warning SST0604@$E5 $00 $12 $C6" && hold.timeline.readAheadMisreads[0]?.holds === true,
 		hold.said,
 	);
-	check("a [ ]2 is one finding", misreads("[a8 $E5 $00 $12 $90 ^8]2 a8").said === "warning SST0539@$E5 $00 $12 $90");
+	check("a [ ]2 is one finding", misreads("[a8 $E5 $00 $12 $90 ^8]2 a8").said === "warning SST0604@$E5 $00 $12 $90");
 
 	check("not a depth below $80, which it skips as a length", misreads("a8 $E5 $00 $12 $10 ^8 a8").all.length === 0);
 	check("nor one read as a note before a note", misreads("a8 $E5 $00 $12 $90 a8 a8").all.length === 0);
 	check("nor an $E5 after a rest, which nothing keys off", misreads("r8 $E5 $00 $12 $90 ^8 a8").all.length === 0);
 	check(
-		"nor a depth of $FF, which is SST0536's",
+		"nor a depth of $FF, which is SST0603's",
 		misreads("a8 $E5 $00 $12 $FF ^8 a8").all.length === 0 &&
 			misreads("a8 $E5 $00 $12 $FF ^8 a8").timeline.readAheadHangs.length === 1,
 	);

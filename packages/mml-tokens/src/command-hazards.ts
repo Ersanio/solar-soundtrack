@@ -33,22 +33,22 @@ import { valueHazards } from "./value-hazards";
  */
 
 /** `$F7`, whose body `Commands.asm:633` leaves commented out. */
-const CODE_DEAD_VCMD = "SST0506";
+const CODE_DEAD_VCMD = "SST0600";
 
 /** A `$DD` no note's read-ahead picks up, so the command loop reaches it. */
-const CODE_STRANDED_BEND = "SST0507";
+const CODE_STRANDED_BEND = "SST0602";
 
 /** `#am4`'s silent `$E4` offset (`parser.ts:3215`, Music.cpp:1863). */
-const CODE_AM4_TRANSPOSE = "SST0508";
+const CODE_AM4_TRANSPOSE = "SST0700";
 
 /** An `$FB` list with loop points before its last, which the driver steps over. */
-const CODE_DEAD_LOOP_POINTS = "SST0517";
+const CODE_DEAD_LOOP_POINTS = "SST0621";
 
 /** An `$FB` list ending in a loop point, which sends the driver past the list. */
-const CODE_LOOP_PAST_END = "SST0519";
+const CODE_LOOP_PAST_END = "SST0622";
 
 /** A `$DD` that arms but asks for more ticks than it has before the next key-on. */
-const CODE_SLIDE_CUT_OFF = "SST0520";
+const CODE_SLIDE_CUT_OFF = "SST0620";
 
 /** The byte that marks a loop point in an `$FB` list (`Commands.asm:1212-1213`). */
 const ARPEGGIO_LOOP_POINT = 0x80;
@@ -117,7 +117,7 @@ export const MIN_BEND_TICKS = 2;
 /**
  * How a slide that arms falls short of its window: its delay alone fills it (`silent`), or delay and
  * steps run past it (`cut`). The next key-on overwrites the slide state (`main.asm:465-466`), so the
- * rest is never heard. `SST0520` says which.
+ * rest is never heard. `SST0620` says which.
  */
 export type BendShortfall = { kind: "silent"; window: number } | { kind: "cut"; window: number; span: number };
 
@@ -585,18 +585,18 @@ export function bendAnchor(command: Command, index: TokenIndex): BendAnchor {
 function describeBend(anchor: BendAnchor): string {
 	switch (anchor.kind) {
 		case "nothing":
-			return SST["0507.nothing"]();
+			return SST["0602.nothing"]();
 		case "blocked":
-			return SST["0507.blocked"](anchor.by.name);
+			return SST["0602.blocked"](anchor.by.name);
 		case "tooShort":
 			if (anchor.ticks > 1) {
-				return anchor.tied ? SST["0507.tie-pieces"](anchor.ticks) : SST["0507.note-pieces"](anchor.ticks);
+				return anchor.tied ? SST["0602.tie-pieces"](anchor.ticks) : SST["0602.note-pieces"](anchor.ticks);
 			}
 
-			return anchor.tied ? SST["0507.tie-one-tick"]() : SST["0507.note-one-tick"]();
+			return anchor.tied ? SST["0602.tie-one-tick"]() : SST["0602.note-one-tick"]();
 
 		case "crowded":
-			return SST["0507.crowded"]();
+			return SST["0602.crowded"]();
 		case "rides":
 			return "";
 	}
@@ -605,7 +605,7 @@ function describeBend(anchor: BendAnchor): string {
 /**
  * Every command in the document that compiles clean and then misbehaves.
  *
- * Only the `$FB` findings wait for `complete`, as `echoHazards` does, and `SST0520` for a written
+ * Only the `$FB` findings wait for `complete`, as `echoHazards` does, and `SST0620` for a written
  * duration. That guard
  * is about a warning flashing through the middle of writing a good command, and no
  * argument redeems a `$F7` or moves a `$DD` off the byte in front of it — a
@@ -623,7 +623,7 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 			diagnostics.push({
 				severity: "severe",
 				code: CODE_DEAD_VCMD,
-				message: SST["0506"](),
+				message: SST["0600"](),
 				span: { ...command.span },
 			});
 			continue;
@@ -644,7 +644,7 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 				diagnostics.push({
 					severity: "warning",
 					code: CODE_SLIDE_CUT_OFF,
-					message: SST["0520.rest"](),
+					message: SST["0620.rest"](),
 					span: { ...command.span },
 				});
 				continue;
@@ -659,8 +659,8 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 					code: CODE_SLIDE_CUT_OFF,
 					message:
 						shortfall.kind === "silent"
-							? SST["0520.silent"](shortfall.window)
-							: SST["0520.cut"](shortfall.window, shortfall.span),
+							? SST["0620.silent"](shortfall.window)
+							: SST["0620.cut"](shortfall.window, shortfall.span),
 					span: { ...command.span },
 				});
 			}
@@ -673,7 +673,7 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 			diagnostics.push({
 				severity: "warning",
 				code: CODE_AM4_TRANSPOSE,
-				message: SST["0508"](),
+				message: SST["0700"](),
 				span: { ...command.span },
 			});
 			continue;
@@ -683,7 +683,7 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 			diagnostics.push({
 				severity: "severe",
 				code: CODE_LOOP_PAST_END,
-				message: SST["0519"](),
+				message: SST["0622"](),
 				span: { ...command.span },
 			});
 			continue;
@@ -694,7 +694,7 @@ export function commandHazards(index: TokenIndex): Diagnostic[] {
 			diagnostics.push({
 				severity: "warning",
 				code: CODE_DEAD_LOOP_POINTS,
-				message: SST["0517"](dead.length + 1),
+				message: SST["0621"](dead.length + 1),
 				span: { ...command.span },
 			});
 		}

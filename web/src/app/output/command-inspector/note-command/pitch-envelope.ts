@@ -9,7 +9,7 @@ const KEY_ZERO = 0x80;
 /**
  * Where an attack starts the note and when the slide runs, then whether a release keys off before it
  * arrives — the window `bendShortfall` judges a `$DD` against, measured from the key-on, which arms
- * the envelope (`main.asm:465-481`). An attack cut off short of the note is `SST0534`'s, and where
+ * the envelope (`main.asm:465-481`). An attack cut off short of the note is `SST0811`'s, and where
  * it slides to is the slide line's. Nothing for a drum, noise, an arpeggio or a remote body that
  * moves the pitch, as there.
  */

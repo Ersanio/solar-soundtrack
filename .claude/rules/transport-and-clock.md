@@ -36,7 +36,7 @@ and the "Length" tile — are outside this: they are AddmusicK's arithmetic, rep
 its main loop, so a song asking for more than it can manage gets fewer — 46% of the requested rate on
 a real eight-channel `t254` song, where the ~0.8% above is an ordinary-tempo figure. No formula
 predicts it, because it depends on the work each tick costs. `web/src/app/state/measure-clock.ts`
-plays the song on a worker and records when each tick really arrived; `SST0503` reports it. Anything
+plays the song on a worker and records when each tick really arrived; `SST0501` reports it. Anything
 that turns ticks into seconds must go through `EditorStore.clock`, which serves the measurement where
 there is one and the prediction where there is not.
 
@@ -87,11 +87,12 @@ would throw every answer away, and a second of quiet is far less than it takes t
 transport. The predicted clock stands in the meantime and stands for good if the measurement fails,
 which is why it is still worth having.
 
-`SST0503` is the same finding pointed at the porter: past 10% the song is not playing at the tempo
+`SST0501` is the same finding pointed at the porter: past 10% the song is not playing at the tempo
 it was written at, and a SNES drops the same ticks, so it is a fact about the song rather than about
-this editor. `severe`, beside the echo hazards, `SST0502`, `SST0510`-`SST0512` and the two command hazards — it compiles
-cleanly and then misbehaves on playback. What the `SST05xx` band shares is not that, but that
-`Music.cpp` produces none of them: `SST0504`, for a `#path` this editor deliberately ignores, is
+this editor. `severe`, beside the echo hazards, `SST0500`, `SST0510`-`SST0512` and the two command hazards — it compiles
+cleanly and then misbehaves on playback. It is in `SST05xx`, the band for findings about the song as
+a whole; what every `SST` code shares is not its severity but that `Music.cpp` produces none of
+them: `SST0590`, for a `#path` this editor deliberately ignores, is
 `info` and is about the editor rather than the song. The comparison starts at the first tick: the
 driver's boot, and the echo buffer `$FA $04` zeroes in the song's first tick — some 26 ms per delay
 unit, a pause AddmusicK puts at the top of every song on purpose — are one-off costs, and a short
@@ -139,7 +140,7 @@ A new entry goes there, with its line here, in the same change.
 
 - **Anything seconds-denominated in the transport** — `elapsed`, `tickAtSeconds`, `canSeek`
 - **The m:ss readout from a two-piece intro/loop interpolation** — `stats.playback`, `song-clock.ts`
-- **Clearing the clock measurement on recompile** — `SST0503`, `ClockMeasurer`
+- **Clearing the clock measurement on recompile** — `SST0501`, `ClockMeasurer`
 - **Extrapolating the roll's playhead at the tempo byte's rate** — `ticksPerSecondAt`, `charttest`
 - **The tempo shortfall taken over the whole pass from `loadSpc`** — `main.asm`, `ModifyEchoDelay`,
   `tempoShortfall`, `Measurement.leadSeconds`, `clock.seconds`

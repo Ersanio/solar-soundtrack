@@ -1,4 +1,4 @@
-/** `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`), and one that runs a label loop's body (`SST0540`). */
+/** `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0640`), and one that runs a label loop's body (`SST0713`). */
 
 import "../localize";
 import { tokenize } from "@amk/tokens";
@@ -16,14 +16,14 @@ function found(body: string, channel: string, target = "#amk 2") {
 	};
 }
 
-section("a remote call of no type is SST0530");
+section("a remote call of no type is SST0640");
 {
 	// `cmdFC` stores any other type in the normal slot, and nothing tests for it (`Commands.asm:1260-1269`).
 	const nine = found(" v200 ", "(!1, 9)");
 	check(
 		"(!1, 9) is a warning on the call",
 		nine.all.length === 1 &&
-			nine.all[0].code === "SST0530" &&
+			nine.all[0].code === "SST0640" &&
 			nine.all[0].severity === "warning" &&
 			nine.texts[0] === "(!1, 9)" &&
 			nine.all[0].message.startsWith("There is no remote code type 9"),
@@ -42,7 +42,7 @@ section("a remote call of no type is SST0530");
 	check("nor #amk 1's remote gain", found(" v200 ", "$FC $10 $08", "#amk 1").all.length === 0);
 }
 
-section("a call whose body holds nothing is SST0530");
+section("a call whose body holds nothing is SST0640");
 {
 	const empty = found(" ", "(!1, 3)");
 	check(
@@ -56,14 +56,14 @@ section("a call whose body holds nothing is SST0530");
 	// Types 0, 7 and 8 discard the address (`Commands.asm:1247-1258`).
 	check("a type that runs no code is not", found(" ", "(!1, 0)").all.length === 0);
 	check("a body with a command is not", found(" v200 ", "(!1, 3)").all.length === 0);
-	// A call with no body is SST0509's, which the parser raises.
+	// A call with no body is SST0712's, which the parser raises.
 	check(
 		"nor a call with no body",
 		remoteHazards("#amk 2\n#0 @0 (!2, 3) o4 c4\n", tokenize("#amk 2\n#0 @0 (!2, 3) o4 c4\n")).length === 0,
 	);
 }
 
-section("a call into a label loop's slot is SST0540");
+section("a call into a label loop's slot is SST0713");
 {
 	// A label loop files its body at its label plus one (Music.cpp:1156), in the array a remote call
 	// reads (:1119-1120), so (!1) with no body of its own runs (0)'s notes.
@@ -73,7 +73,7 @@ section("a call into a label loop's slot is SST0540");
 	check(
 		"(!1, -1) after (0)[c8 d8] is severe on the call",
 		all.length === 1 &&
-			all[0].code === "SST0540" &&
+			all[0].code === "SST0713" &&
 			all[0].severity === "severe" &&
 			all[0].span.start === call &&
 			all[0].span.end === call + "(!1, -1)".length &&
@@ -84,11 +84,11 @@ section("a call into a label loop's slot is SST0540");
 		remoteHazards(text, tokenize(text))
 			.map((d) => d.code)
 			.join();
-	check("(!2) after (1)[ ] too", codes("#amk 2\n#0 @0 o4 (1)[c8] (!2, 3) c4\n") === "SST0540");
+	check("(!2) after (1)[ ] too", codes("#amk 2\n#0 @0 o4 (1)[c8] (!2, 3) c4\n") === "SST0713");
 	check("not (!1) after (1)[ ], a slot away", codes("#amk 2\n#0 @0 o4 (1)[c8] (!1, 3) c4\n") === "");
 	// Types 0, 7 and 8 discard the address (`Commands.asm:1247-1258`).
 	check("nor a type that runs no code", codes("#amk 2\n#0 @0 o4 (0)[c8 d8] (!1, 0) c4\n") === "");
-	// The pointer is read when the call is parsed, so a loop below it is SST0509's.
+	// The pointer is read when the call is parsed, so a loop below it is SST0712's.
 	check("nor a call above the loop", codes("#amk 2\n#0 @0 o4 (!1, -1) c4 (0)[c8 d8]\n") === "");
 	check("nor a call to a real remote body", found(" v200 ", "(!1, -1)").all.length === 0);
 }

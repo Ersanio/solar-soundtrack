@@ -53,7 +53,7 @@ section("effects: volume, pan, velocity");
 }
 
 {
-	// At q7F and w255 the driver squares v20 to nothing, and q70 to nothing at any volume (`SST0535`).
+	// At q7F and w255 the driver squares v20 to nothing, and q70 to nothing at any volume (`SST0812`).
 	const events = [
 		cc(0, 0, 7, 10),
 		...note(0, 0, 60, Q),
@@ -132,7 +132,7 @@ section("effects: pitch bend");
 		slide?.target === 0x80 + 62 - 24 - (DEFAULT_TRANSPOSE[9] ?? 0),
 		JSON.stringify(slide),
 	);
-	check("and raises nothing, SST0507 included", problems(song).length === 0, problems(song).join("; "));
+	check("and raises nothing, SST0602 included", problems(song).length === 0, problems(song).join("; "));
 	check(
 		"the note still lasts as long",
 		walked.reduce((sum, n) => sum + n.ticks, 0) === 96,

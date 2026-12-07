@@ -142,12 +142,12 @@ section("which notes the drum remap folds into");
 	]);
 }
 
-section("a drum a loop's end loses or revives is SST0542");
+section("a drum a loop's end loses or revives is SST0710");
 {
 	// The bytes above, held to the instrument as the loop left it: the first note after a `]` that
-	// disagrees with it about the drum is SST0542, a warning on the note's letter, and once only.
+	// disagrees with it about the drum is SST0710, a warning on the note's letter, and once only.
 	const findings = (source: string) => {
-		const found = compile(source).diagnostics.filter((d) => d.code === "SST0542");
+		const found = compile(source).diagnostics.filter((d) => d.code === "SST0710");
 		return {
 			found,
 			at: found.map((d) => d.span.start),
@@ -163,7 +163,7 @@ section("a drum a loop's end loses or revives is SST0542");
 			lostFound.found[0].severity === "warning" &&
 			lostFound.at[0] === lost.indexOf("]2 a8") + 3 &&
 			lostFound.found[0].span.end === lostFound.at[0] + 1 &&
-			lostFound.found[0].message === SST["0542.lost"](21),
+			lostFound.found[0].message === SST["0710.lost"](21),
 		lostFound.said,
 	);
 
@@ -173,7 +173,7 @@ section("a drum a loop's end loses or revives is SST0542");
 		"on #0 a drum the loop used up is revived after it",
 		usedUpFound.found.length === 1 &&
 			usedUpFound.at[0] === usedUp.indexOf("]2 a8") + 3 &&
-			usedUpFound.found[0].message === SST["0542.revived"](21),
+			usedUpFound.found[0].message === SST["0710.revived"](21),
 		usedUpFound.said,
 	);
 
@@ -183,7 +183,7 @@ section("a drum a loop's end loses or revives is SST0542");
 		"and on #6 one the loop replaced",
 		replacedFound.found.length === 1 &&
 			replacedFound.at[0] === replaced.indexOf("]2 a8") + 3 &&
-			replacedFound.found[0].message === SST["0542.revived"](21),
+			replacedFound.found[0].message === SST["0710.revived"](21),
 		replacedFound.said,
 	);
 

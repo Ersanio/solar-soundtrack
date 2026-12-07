@@ -1,5 +1,5 @@
 /**
- * `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a
+ * `SST0800`-`SST0802` and `SST0803` — a note pitched past what its instrument can play, and a
  * vibrato, an arpeggio or a slide that takes one there.
  *
  * From `$4000` the DSP's pitch register wraps round low, and past o7 b or below o1 c the driver's
@@ -135,29 +135,29 @@ export function pitchRange(
     if (heardOwn && own.fate === 'silent') {
       report(
         at,
-        'SST0513',
+        'SST0800',
         pitch < 0
-          ? SST['0513.silent-low'](name(0))
-          : SST['0513.silent-high'](name(SILENT_FROM - 1)),
+          ? SST['0800.silent-low'](name(0))
+          : SST['0800.silent-high'](name(SILENT_FROM - 1)),
         mapped.span,
       );
       continue;
     }
 
     if (heardOwn && own.fate === 'misplaced' && pitch < 0) {
-      report(at, 'SST0513', SST['0513.low'](name(0), heard(own.register)), mapped.span);
+      report(at, 'SST0800', SST['0800.low'](name(0), heard(own.register)), mapped.span);
     } else if (heardOwn && own.fate !== 'true') {
       report(
         at,
-        'SST0513',
+        'SST0800',
         highest < 0
-          ? SST['0513.no-true-pitch'](instrument, heard(own.register))
-          : SST['0513.high'](name(highest), instrument, heard(own.register)),
+          ? SST['0800.no-true-pitch'](instrument, heard(own.register))
+          : SST['0800.high'](name(highest), instrument, heard(own.register)),
         mapped.span,
       );
     }
 
-    // A slide off a note `SST0513` reports adds nothing; under an arpeggio the steps set the pitch.
+    // A slide off a note `SST0800` reports adds nothing; under an arpeggio the steps set the pitch.
     if (note.key !== null && own.fate === 'true' && !state.arpeggio) {
       for (const slide of noteSlides(note, key)) {
         const reached = pitchFate(slide.target * SEMITONE + state.fineTune, multiplier, sub);
@@ -171,10 +171,10 @@ export function pitchRange(
         const target = name(slide.target);
         report(
           `slide:${at}:${slide.vcmd}`,
-          'SST0533',
+          'SST0803',
           reached.fate === 'wraps'
-            ? SST['0533.wraps'](command, target, instrument, heard(reached.register))
-            : SST['0533.silent'](command, target),
+            ? SST['0803.wraps'](command, target, instrument, heard(reached.register))
+            : SST['0803.silent'](command, target),
           mapped.span,
         );
       }
@@ -190,8 +190,8 @@ export function pitchRange(
       if (above.some((step) => fate(step).fate === 'silent')) {
         report(
           `arp-up:${at}`,
-          'SST0515',
-          SST['0515.silent-high'](name(SILENT_FROM - 1)),
+          'SST0802',
+          SST['0802.silent-high'](name(SILENT_FROM - 1)),
           mapped.span,
         );
       } else if (
@@ -202,22 +202,22 @@ export function pitchRange(
       ) {
         report(
           `arp-up:${at}`,
-          'SST0515',
+          'SST0802',
           highest < 0
-            ? SST['0515.no-true-pitch'](instrument)
-            : SST['0515.high'](name(top), name(highest), instrument, heard(reach.register)),
+            ? SST['0802.no-true-pitch'](instrument)
+            : SST['0802.high'](name(top), name(highest), instrument, heard(reach.register)),
           mapped.span,
         );
       }
 
       if (below.some((step) => fate(step).fate === 'silent')) {
-        report(`arp-down:${at}`, 'SST0515', SST['0515.silent-low'](name(0)), mapped.span);
+        report(`arp-down:${at}`, 'SST0802', SST['0802.silent-low'](name(0)), mapped.span);
       } else if (below.length > 0) {
         const lowest = fate(Math.min(...below));
         report(
           `arp-down:${at}`,
-          'SST0515',
-          SST['0515.low'](name(0), heard(lowest.register)),
+          'SST0802',
+          SST['0802.low'](name(0), heard(lowest.register)),
           mapped.span,
         );
       }
@@ -237,13 +237,13 @@ export function pitchRange(
     const bottom = pitch - reach.down;
     const fate = (value: number): PitchFate => pitchFate(value, multiplier, sub).fate;
     if (fate(top) === 'silent') {
-      report(`up:${at}`, 'SST0514', SST['0514.silent-high'](name(SILENT_FROM - 1)), mapped.span);
+      report(`up:${at}`, 'SST0801', SST['0801.silent-high'](name(SILENT_FROM - 1)), mapped.span);
     } else if (own.fate === 'true' && fate(top) === 'wraps') {
-      report(`up:${at}`, 'SST0514', SST['0514.wraps'](name(highest), instrument), mapped.span);
+      report(`up:${at}`, 'SST0801', SST['0801.wraps'](name(highest), instrument), mapped.span);
     }
 
     if (fate(bottom) === 'silent') {
-      report(`down:${at}`, 'SST0514', SST['0514.silent-low'](name(0)), mapped.span);
+      report(`down:${at}`, 'SST0801', SST['0801.silent-low'](name(0)), mapped.span);
     }
   }
 

@@ -1,4 +1,4 @@
-/** `fixtest`: SST0502's Pad, which makes every channel reach the longest, and Trim, which cuts what the song never reaches. */
+/** `fixtest`: SST0500's Pad, which makes every channel reach the longest, and Trim, which cuts what the song never reaches. */
 
 import { check, section } from "../harness";
 import { type Song, expectFix, expectNoFix, fixesOf, song } from "./support";
@@ -18,7 +18,7 @@ const UNEVEN = "#amk 2\n#0 @0 o4 c4 d4 e4 f4\n#1 @0 o4 c4 d4";
 
 section("Pad puts a rest on the end of each channel that ends early");
 {
-	const after = expectFix("pad", UNEVEN, "SST0502", `${UNEVEN}\nr2`, "pad");
+	const after = expectFix("pad", UNEVEN, "SST0500", `${UNEVEN}\nr2`, "pad");
 	check("pad: every channel reaches the end", even(after));
 	check("pad: the song is as long as its longest channel", after?.result.stats?.loopTicks === 192);
 }
@@ -28,7 +28,7 @@ section("Pad puts a rest on the end of each channel that ends early");
 	const after = expectFix(
 		"pad, ending on a rest",
 		text,
-		"SST0502",
+		"SST0500",
 		"#amk 2\n#0 @0 o4 c4 d4 e4 f4\n#1 @0 o4 c4 r2.\n#2 @0 o4 c1",
 		"pad",
 	);
@@ -37,7 +37,7 @@ section("Pad puts a rest on the end of each channel that ends early");
 
 section("Trim cuts the longer channels at the song's end, which stays where it was");
 {
-	const after = expectFix("trim", UNEVEN, "SST0502", "#amk 2\n#0 @0 o4 c4 d4\n#1 @0 o4 c4 d4", "trim");
+	const after = expectFix("trim", UNEVEN, "SST0500", "#amk 2\n#0 @0 o4 c4 d4\n#1 @0 o4 c4 d4", "trim");
 	check("trim: every channel ends together", even(after));
 	check("trim: the song keeps its length", after?.result.stats?.loopTicks === song(UNEVEN).result.stats?.loopTicks);
 }
@@ -46,7 +46,7 @@ section("Trim cuts the longer channels at the song's end, which stays where it w
 	const after = expectFix(
 		"trim, a note across the end",
 		"#amk 2\n#0 @0 o4 c4 d2 e4\n#1 @0 o4 c4 d4",
-		"SST0502",
+		"SST0500",
 		"#amk 2\n#0 @0 o4 c4 d4\n#1 @0 o4 c4 d4",
 		"trim",
 	);
@@ -56,9 +56,9 @@ section("Trim cuts the longer channels at the song's end, which stays where it w
 section("Trim is not offered where a channel's text is not one run in playing order; Pad still is");
 {
 	const text = "#amk 2\n#0 @0 o4 [c4 d4]4\n#1 @0 o4 c4 d4";
-	expectNoFix("a loop", text, "SST0502", "trim");
+	expectNoFix("a loop", text, "SST0500", "trim");
 	check(
 		"a loop: pad is offered",
-		fixesOf(song(text), "SST0502").some((fix) => fix.id === "pad"),
+		fixesOf(song(text), "SST0500").some((fix) => fix.id === "pad"),
 	);
 }

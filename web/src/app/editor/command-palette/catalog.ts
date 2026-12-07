@@ -103,7 +103,7 @@ interface HexEntry extends Described {
    * Only what `@amk/tokens/command-hazards` also raises, and `palettetest`
    * checks the two both ways round: a caveat with no diagnostic behind it, or a
    * diagnostic no button warns of, fails there. This is the sentence read before
-   * the byte is written and `SST0506`-`SST0508` the one read after, so it costs
+   * the byte is written and `SST0600`, `SST0602` and `SST0700` the one read after, so it costs
    * the button nothing: a caveat does not colour it.
    */
   caveat?: (target: CommandTarget) => string | undefined;
@@ -379,7 +379,7 @@ export const ENTRIES: readonly Entry[] = [
     blurb: $localize`:@@palette.slides-smoothly-from-the-note:palette.slides-smoothly-from-the-note`,
     // main.asm:3256-3287 — the per-tick read-ahead peeks for $DD and swallows
     // all four bytes, and its dispatch slot is $0000 for anything the command
-    // loop reaches first. SST0507 is the same fact about a written one.
+    // loop reaches first. SST0602 is the same fact about a written one.
     caveat: () => $localize`:@@palette.write-it-directly-after-a:palette.write-it-directly-after-a`,
   }),
   hex(VCMD.PitchEnvelopeAttack, [0x00, 0x18, 0x02], {
@@ -403,7 +403,7 @@ export const ENTRIES: readonly Entry[] = [
     blurb: $localize`:@@palette.shifts-the-pitch-up-or:palette.shifts-the-pitch-up-or`,
     // `parser.ts:parseHexCommand` (Music.cpp:1863) — Addmusic 4.05 stored one
     // more than was written, and AddmusicK reproduces it in silence. Below
-    // `$F2`, so the non-native warning never covers it either; SST0508 does.
+    // `$F2`, so the non-native warning never covers it either; SST0700 does.
     caveat: (target) =>
       target.program === 1
         ? $localize`:@@palette.under-am4-the-compiler-adds:palette.under-am4-the-compiler-adds`
@@ -591,7 +591,7 @@ export const ENTRIES: readonly Entry[] = [
     blurb: $localize`:@@palette.addmusicms-command-for-writing-a:palette.addmusicms-command-for-writing-a`,
     // Commands.asm:633 — the body is commented out, so the label collapses onto
     // cmdF9 and the dispatch slot is $0000 (main.bin @ $13A6). AddmusicK
-    // compiles it without a word, and SST0506 is what says so. Offering the
+    // compiles it without a word, and SST0600 is what says so. Offering the
     // button as well would be handing a porter a command that cannot work; the
     // row stays for `glyphOf`, so one already written is still named and drawn.
     withheld: true,

@@ -1,12 +1,12 @@
 /**
- * `SST0535` — a note whose volume works out to 0 on both sides, so it plays nothing.
+ * `SST0812` — a note whose volume works out to 0 on both sides, so it plays nothing.
  *
  * The driver multiplies velocity, volume and master volume and squares the product
  * (`@amk/spc/volume`), so a low setting rounds to nothing as surely as `v0` does. Raised on a note
  * written only where every pass of it is silent from its key-on to its key-off. Left alone: a note
  * whose volume, pan or master volume a fade set, since the walk holds a fade's target and not where
  * it has got to; one under which any of the three changes before its key-off; one under remote
- * code, which the walk does not follow; and one panned past the table, which is `SST0524`'s.
+ * code, which the walk does not follow; and one panned past the table, which is `SST0613`'s.
  */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
@@ -99,8 +99,8 @@ export function silentNotes(timeline: SongTimeline, noteMap: readonly NoteAddres
 
   return [...silent.values()].map((span) => ({
     severity: 'warning',
-    code: 'SST0535',
-    message: SST['0535'](),
+    code: 'SST0812',
+    message: SST['0812'](),
     span,
   }));
 }

@@ -1,4 +1,4 @@
-/** Measures how fast the song really runs on the emulator, and raises `SST0503` when the driver falls behind. */
+/** Measures how fast the song really runs on the emulator, and raises `SST0501` when the driver falls behind. */
 
 import { DestroyRef, Service, inject, signal } from '@angular/core';
 
@@ -27,7 +27,7 @@ const MEASURE_IDLE_MS = 1000;
 const TEMPO_SHORTFALL_LIMIT = 1.1;
 
 /**
- * `SST0503` — the driver cannot run the song as fast as it is written.
+ * `SST0501` — the driver cannot run the song as fast as it is written.
  *
  * The only diagnostic that had to be *played* to find out. The driver handles at
  * most one music tick per pass of its main loop, so a song asking for more ticks
@@ -36,8 +36,8 @@ const TEMPO_SHORTFALL_LIMIT = 1.1;
  * does the same, which is why AddmusicK's readme warns about high tempos — so
  * the song a porter ships plays at a tempo they did not write.
  *
- * `SST05xx` is the band for diagnostics `Music.cpp` does not produce at all, and
- * `severe` puts it with the echo hazards and `SST0502` within it: it compiles
+ * `SST05xx` is the band for findings about the song as a whole, and `severe`
+ * puts it with the echo hazards and `SST0500`: it compiles
  * cleanly and then misbehaves on playback. Silent for the few percent
  * an ordinary busy song loses — see {@link TEMPO_SHORTFALL_LIMIT} — and compared
  * from the first tick, so the pause `$FA $04` puts at the top of a song with
@@ -60,8 +60,8 @@ export function tempoDiagnostic(measured: Measurement | null, span: Span): Diagn
   return [
     {
       severity: 'severe',
-      code: 'SST0503',
-      message: SST['0503'](percent),
+      code: 'SST0501',
+      message: SST['0501'](percent),
       span,
     },
   ];
@@ -85,7 +85,7 @@ export class ClockMeasurer {
    *
    * **Replaced, never cleared.** A measurement takes about a second to come
    * back, so clearing it on every recompile would leave a song unmeasured for as
-   * long as anyone kept typing, with `SST0503` and the transport's length
+   * long as anyone kept typing, with `SST0501` and the transport's length
    * flicking on every pause.
    *
    * What it measures is how far the driver falls behind the tempo the song asked

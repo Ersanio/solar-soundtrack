@@ -36,7 +36,7 @@ export interface RemoteCallView {
   name: string;
   type: number;
   types: readonly EnumOption[];
-  /** What the chosen type does; `null` for a type no event answers to, which SST0530 reports. */
+  /** What the chosen type does; `null` for a type no event answers to, which SST0640 reports. */
   typeNote: string | null;
   /** What a type no option names reads as. */
   unknownType: string;
@@ -100,7 +100,7 @@ function callView(request: RemoteViewRequest, call: RemoteCall): RemoteCallView 
   };
 }
 
-/** A call with no body is SST0509's to say, and one whose body is empty SST0530's. */
+/** A call with no body is SST0712's to say, and one whose body is empty SST0640's. */
 function runsNothing(call: RemoteCall): string | null {
   return runsCode(call.type)
     ? null

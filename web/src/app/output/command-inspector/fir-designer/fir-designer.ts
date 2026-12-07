@@ -110,7 +110,7 @@ export class FirDesigner {
     feedbackBefore(this.command(), this.store.tokens().commands),
   );
 
-  /** The verdict the interlock acts on; `SST0500` says it in the Problems list. */
+  /** The verdict the interlock acts on; `SST0630` says it in the Problems list. */
   private readonly stability = computed(() => echoStability(this.shownTaps(), this.feedback()));
 
   /**

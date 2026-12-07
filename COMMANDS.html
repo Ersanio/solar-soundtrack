@@ -648,7 +648,7 @@
       else changed. The readme's <code>#amk 4</code> note records the fix
       (<code>syntax_reference.html:440</code>). Solar Soundtrack reports a
       <code>#halvetempo</code> or an <code>#option dividetempo</code> above 1 below
-      <code>#amk 4</code> as <code>SST0545</code>. The full list of what is rescaled is in
+      <code>#amk 4</code> as <code>SST0703</code>. The full list of what is rescaled is in
       <a href="#tempo-ratio">§4.3</a>.
     </p>
 
@@ -819,7 +819,7 @@
               <code>@@</code> form is used. <code>@19</code>–<code>@29</code> emit
               <strong>nothing</strong>: 21–29 are the percussion set and are folded into each note
               byte instead; 19 and 20 do nothing at all, which Solar Soundtrack reports as
-              <code>SST0532</code>. <code>@@19</code>–<code>@@29</code> are remapped to custom
+              <code>SST0704</code>. <code>@@19</code>–<code>@@29</code> are remapped to custom
               instrument N−19+30 when <code>convert</code> is on. See §2.3.
             </td>
             <td class="ok">native</td>
@@ -1080,7 +1080,7 @@
               Calls the most recent <code>[ ]</code>. N 1–255, default 1. Error inside a loop. With
               no previous loop, <code>prevLoop</code> is −1 and the call goes to <code>$FFFF</code>,
               which relocation lands on the byte before the loop area — accepted, and the reference
-              does the same; Solar Soundtrack reports it as <code>SST0543</code>.
+              does the same; Solar Soundtrack reports it as <code>SST0711</code>.
             </td>
             <td class="ok">native</td>
             <td class="ok">native</td>
@@ -1099,7 +1099,7 @@
               as ambiguous. The byte is N−1 because the driver plays arg+1 passes. N is not
               range-checked and the byte masks, so 0 and 256 write <code>$FF</code>, which never
               ends, 257 writes <code>$00</code>, a subloop start, and the rest wrap: 255 is the most
-              that plays as written (<code>SST0537</code>).
+              that plays as written (<code>SST0702</code>).
             </td>
             <td class="ok">native</td>
             <td class="ok">native</td>
@@ -1135,7 +1135,7 @@
               which relocation lands on the last channel's terminating <code>$00</code>, and L = 0
               is always one, since only <code>loopLabel &gt; 0</code> is recorded
               (<code>Music.cpp:1242-1251</code>). Harmless for T = 0, 7 and 8, which never read it —
-              <code>(!0, 0)</code> is the usual way to switch remote code off — and SST0509 for any
+              <code>(!0, 0)</code> is the usual way to switch remote code off — and SST0712 for any
               other T.
             </td>
             <td class="err">error</td>
@@ -1186,7 +1186,7 @@
               value are trimmed. Fatal without <code>=</code> or with an empty key. The 500 counts
               nesting at one position, so it sees <code>"1=1 1"</code> and not
               <code>"1=[q7F @0 a1]"</code>, on which AddmusicK grows its buffer forever; Solar
-              Soundtrack bounds that growth and reports <code>SST0505</code> (§B.3).
+              Soundtrack bounds that growth and reports <code>SST0731</code> (§B.3).
             </td>
             <td class="ok">native</td>
             <td class="ok">native</td>
@@ -1637,7 +1637,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
               Error after any channel has started. No whitespace check, so
               <code>#halvetempox</code> matches. Its <em>dividing</em> half is a no-op below
               <code>#amk 4</code> (§1.4), so elsewhere it only doubles vibrato/tremolo rates
-              (<code>SST0545</code>).
+              (<code>SST0703</code>).
             </td>
             <td class="warn">rates only</td>
             <td class="warn">rates only</td>
@@ -2703,7 +2703,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>hexLeft</code> guard; it runs on the argument byte only because <code>$DA</code> has
           exactly one. An XX from <code>$14</code> to <code>$1D</code> reads past the 20-entry
           <code>InstrumentTable</code>, and one past the song's custom instruments past its table;
-          Solar Soundtrack reports either as <code>SST0531</code>, as AddmusicK reports only
+          Solar Soundtrack reports either as <code>SST0614</code>, as AddmusicK reports only
           <code>@</code>'s (AMK0092), and an XX from <code>$80</code> outside the nine drums at
           <code>$CF</code>–<code>$D7</code> too (<code>Commands.asm:31-37</code>). Nothing counts
           the sample a raw <code>$DA</code> of a driver instrument selects as used: only
@@ -2712,11 +2712,11 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>EMPTY.brr</code> (<code>:3083-3085</code>) unless it is important — a group member
           the group file marks <code>!</code>, or a name of no group written out in
           <code>#samples</code> (<code>:2726</code>) — and the instrument plays the next sample's
-          data. Solar Soundtrack's build drops it the same way and reports <code>SST0541</code>,
+          data. Solar Soundtrack's build drops it the same way and reports <code>SST0720</code>,
           whose fix writes the <code>@</code>. Under <code>#am4</code> that holds once a custom
           instrument is defined. Before one is, the vector <code>:1982</code> reads has never
           allocated, so every raw <code>$DA</code> reads through a null pointer and AddmusicK
-          crashes; Solar Soundtrack refuses it as <code>SST0546</code>, and <code>-u</code> builds
+          crashes; Solar Soundtrack refuses it as <code>SST0732</code>, and <code>-u</code> builds
           it in both.
         </dd>
         <dt>Targets</dt>
@@ -2824,7 +2824,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>a96 $DD $00 $FF $80^1^4^16^192</code> has 1 + 95 + 95 + 60 = 251 ticks. The target
           is seven bits of <code>$02b1</code> (<code>main.asm:2719</code>), placed by
           <code>SetPitch</code> as a note is: Solar Soundtrack reports one past the instrument's
-          highest true pitch, or past o7 b where the driver plays nothing, as <code>SST0533</code>.
+          highest true pitch, or past o7 b where the driver plays nothing, as <code>SST0803</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>
@@ -2925,7 +2925,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           must come from <code>#length</code>. A byte written as <code>$FF</code> —
           <code>t255</code> or <code>$E2 $FF</code> at a tempo ratio of 1, or any
           <code>$E3</code> target of <code>$FF</code>, which is never divided — is
-          <code>SST0538</code>, whose fix writes 254.
+          <code>SST0605</code>, whose fix writes 254.
         </dd>
         <dt>Targets</dt>
         <dd>native everywhere.</dd>
@@ -2982,10 +2982,10 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           looks like a command and is stepped by its own length, and <code>$FF</code>, whose length
           is 0, is read forever: the song stops at the key-off of the note before the
           <code>$E5</code>. Solar Soundtrack runs the driver's read-ahead over the compiled song and
-          reports a depth that lands it on a <code>$FF</code> as <code>SST0536</code>, with
+          reports a depth that lands it on a <code>$FF</code> as <code>SST0603</code>, with
           <code>$FE</code>, a one-byte command, as the fix, and one it reads as the next event where
           the event after the depth would answer the tie question the other way as
-          <code>SST0539</code>: a note-like depth before a <code>^</code> keys the note off, and
+          <code>SST0604</code>: a note-like depth before a <code>^</code> keys the note off, and
           <code>$C6</code> before a rest holds it. Driver bug. The old Addmusic 4.05 “sample load if
           bit 7 set” branch is commented out (<code>:348, 358-360</code>).
         </dd>
@@ -3028,7 +3028,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>[[ ]]N</code> writes N−1. Hand-written <code>$E6</code> is checked
           (<code>Music.cpp:1985-2006</code>): <code>$00</code> inside an open subloop and a non-zero
           byte without one are errors, and the count feeds the length bookkeeping as XX+1. Solar
-          Soundtrack reports a closing <code>$E6 $FF</code> as <code>SST0537</code>. Under
+          Soundtrack reports a closing <code>$E6 $FF</code> as <code>SST0702</code>. Under
           <code>#am4</code>, a <code>$E6</code> not followed by another <code>$xx</code> is
           rewritten in place to <code>$FD</code> (<code>:431-437</code>): Addmusic 4.05's
           <code>$E6</code> was tremolo off (<code>hex_command_reference.html:1009-1013</code>).
@@ -3056,7 +3056,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           × master volume, squared and halved, before pan and <code>!VolumeMult</code> are applied
           at <code>L_1036</code>. Small figures round to nothing: at the default velocity and master
           volume, <code>v43</code> writes <code>VxVOL</code> 0 on both sides and <code>v44</code> 1.
-          Solar Soundtrack reports a note silent on both sides throughout as <code>SST0535</code>.
+          Solar Soundtrack reports a note silent on both sides throughout as <code>SST0812</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>Emitted by <code>v</code>. XX of <code>$E8</code> ÷ tempo ratio.</dd>
@@ -3142,8 +3142,8 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>$EC</code> the starting pitch is first moved by −ZZ so the bend arrives on the
           written note; <code>CalcPortamentoDelta</code> does the rest. <code>$FE</code> zeroes
           <code>$0300+x</code>. Solar Soundtrack reports a slide that ends past the instrument's
-          range as <code>SST0533</code>, and an <code>$EC</code> whose note keys off before the bend
-          arrives on it as <code>SST0534</code>.
+          range as <code>SST0803</code>, and an <code>$EC</code> whose note keys off before the bend
+          arrives on it as <code>SST0811</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>XX and YY ÷ tempo ratio.</dd>
@@ -3367,7 +3367,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           XX is folded into <code>echoBufferSize</code>, which becomes the prologue's
           <code>$FA $04</code> (<code>Music.cpp:1970-1974</code>, §1.3); it is not range-checked
           (the driver masks it, and Solar Soundtrack reports an XX past <code>$0F</code> as
-          <code>SST0526</code>, since the buffer is still reserved for the whole byte). ZZ &gt; 1:
+          <code>SST0634</code>, since the buffer is still reserved for the whole byte). ZZ &gt; 1:
           under <code>#am4</code> an error (“is not a valid FIR filter for the $F1 command. Must be
           either $00 or $01.”), otherwise a one-shot warning about the out-of-bounds read, added in
           1.0.10 (<code>Music.cpp:1845-1861</code>).
@@ -3598,9 +3598,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
         <dd>
           None — nine raw bytes. <code>Music.cpp</code> has no <code>$F5</code> code at all. Solar
           Soundtrack reports one a later <code>$F1</code> on the channel loads its own filter over
-          (<code>Commands.asm:510-521</code>) as <code>SST0528</code>, and one whose first seven
+          (<code>Commands.asm:510-521</code>) as <code>SST0633</code>, and one whose first seven
           coefficients can wrap the DSP's sum past what Super Mario World's own filter does, or
-          whose last is <code>$80</code>, as <code>SST0529</code>.
+          whose last is <code>$80</code>, as <code>SST0632</code>.
         </dd>
         <dt>Targets</dt>
         <dd>native; <code>#am4</code> warns once.</dd>
@@ -3683,7 +3683,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
         <dd>
           Emitted by <code>n</code> (0–<code>$1F</code>). A raw <code>$F8</code> is not checked; the
           driver masks. A clock of 0 stops the noise generator, which Solar Soundtrack reports as
-          <code>SST0527</code>.
+          <code>SST0612</code>.
         </dd>
         <dt>Targets</dt>
         <dd>native; <code>#am4</code> warns once.</dd>
@@ -3950,9 +3950,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>$FB $00 $LL</code> off, LL unread · <code>$FB $NN $LL d₁ … d_NN</code> arpeggio, NN
           &lt; <code>$80</code> notes of LL ticks each, dᵢ signed semitone offsets, a
           <code>$80</code> in the list marks the loop point — the last one written, each moving it
-          without a step (<code>Commands.asm:1211-1220</code>), so <code>SST0517</code> reports more
+          without a step (<code>Commands.asm:1211-1220</code>), so <code>SST0621</code> reports more
           than one; one in the last slot points past the list, and the driver plays the song after
-          it as offsets, which is <code>SST0519</code> · <code>$FB $80 $LL $DD</code> trill ·
+          it as offsets, which is <code>SST0622</code> · <code>$FB $80 $LL $DD</code> trill ·
           <code>$FB $81 $LL $DD</code> glissando.
           <span class="cite">hex_command_reference.html:806-853</span>
         </dd>
@@ -4167,9 +4167,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
               <td class="n">
                 Stored in the normal slot with that type; nothing tests the value, so the code never
                 runs — but storing it does displace a running type 1/2/3/5. Solar Soundtrack reports
-                it as <code>SST0530</code>, as it does a call whose body holds nothing, and a call
+                it as <code>SST0640</code>, as it does a call whose body holds nothing, and a call
                 with no body of its own that reads the slot a label loop <code>(n)[ ]</code> files
-                its body in, <code>(!n+1)</code>, as <code>SST0540</code>.
+                its body in, <code>(!n+1)</code>, as <code>SST0713</code>.
               </td>
               <td class="cite">Commands.asm:1260-1269</td>
             </tr>
@@ -4244,7 +4244,7 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           it adds a length of 0 to its pointer and loops forever on the same byte
           (<code>main.asm:3032-3039</code>). Reachable as an event only with <code>-h</code> or a
           corrupted song, and through <code>$E5</code>'s depth, which the read-ahead lands on
-          (<code>SST0536</code>).
+          (<code>SST0603</code>).
         </dd>
         <dt>Targets</dt>
         <dd class="err">error everywhere.</dd>
@@ -4599,7 +4599,7 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
               out, and <code>asl</code> drops bit 7, so <code>$80</code>–<code>$87</code> run the
               built-in <code>$00</code>–<code>$07</code> and <code>$88</code>–<code>$FF</code>
               behave like <code>$08</code>–<code>$7F</code>. Solar Soundtrack reports both, and
-              <code>$08</code>–<code>$7F</code>, as <code>SST0523</code>.
+              <code>$08</code>–<code>$7F</code>, as <code>SST0601</code>.
             </td>
             <td class="cite">Commands.asm:686, 702-711</td>
           </tr>
@@ -4841,19 +4841,19 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
       <li>
         <code>$F4</code> and <code>$FA</code> sub-bytes: unbounded in the driver, unchecked in the
         compiler. Solar Soundtrack reports one that lands on a <code>$0000</code> slot or past
-        either table as <code>SST0523</code>.
+        either table as <code>SST0601</code>.
       </li>
       <li>
         <code>$DD</code>: a null dispatch slot; the compiler accepts it anywhere. Solar Soundtrack
-        does not — <code>SST0507</code> reports one no note’s read-ahead can reach, a slide still
-        running when the note ends included — and <code>SST0520</code> warns of one that arms but
+        does not — <code>SST0602</code> reports one no note’s read-ahead can reach, a slide still
+        running when the note ends included — and <code>SST0620</code> warns of one that arms but
         asks for more ticks than the next key-on leaves it, or rides a rest.
       </li>
       <li>
         <code>$FC</code>: the driver ignores the address for types 0, 7 and 8, and the compiler
         writes <code>loopPointers[L]</code> without checking that a body is there
         (<code>Commands.asm:1247-1258</code>; <code>Music.cpp:1116-1122</code>). Solar Soundtrack
-        writes the same bytes, and <code>SST0509</code> reports a call of any other type that points
+        writes the same bytes, and <code>SST0712</code> reports a call of any other type that points
         at no body.
       </li>
       <li>
@@ -4875,7 +4875,7 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         a <code>#path</code> fail with <code>AMK0058</code> naming a folder that cannot exist. The
         syntax is still the source's — the quoted string is required and consumed, so
         <code>AMK0052</code>, <code>AMK0064</code> and <code>AMK0068</code> all still reach it — and
-        <code>SST0504</code> reports the no-op at <code>info</code>, once per occurrence.
+        <code>SST0590</code> reports the no-op at <code>info</code>, once per occurrence.
         <code>packages/mml-compiler/AUDIT.md</code> carries the reasoning.
       </li>
       <li>
@@ -4884,7 +4884,7 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         optimisation on, <code>Music.cpp:1982</code> reads <code>instrumentData</code> for every raw
         <code>$DA</code>, and while no custom instrument is defined that vector has never allocated:
         the read goes through a null pointer and AddmusicK crashes, whatever the argument. The port
-        has nothing to read either and reports <code>SST0546</code> as an error. With
+        has nothing to read either and reports <code>SST0732</code> as an error. With
         <code>-u</code> both compile the song.
       </li>
       <li>
@@ -4895,7 +4895,7 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         recursion runs between calls — <code>scan</code> expands the <code>1</code>,
         <code>getInt</code> expands the <code>a1</code> it delivered — and
         <code>Music.cpp:423</code>'s loop never ends. <code>MAX_EXPANSION_GROWTH</code> caps the
-        buffer at 64 KiB past what the source produced and reports <code>SST0505</code>. Growth is
+        buffer at 64 KiB past what the source produced and reports <code>SST0731</code>. Growth is
         the bound because growth is what diverges; a scan of the values for their own keys would
         refuse <code>"F=$E7 $0F"</code>, which contains <code>F</code> and terminates,
         <code>getHex</code> offering only the first character of its argument for replacement. Both
@@ -4913,50 +4913,50 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         <code>packages/mml-tokens/src/tokens.ts</code>
         <code>VCMD_NAMES</code> still names <code>$F7</code> “write byte”, which is what it was
         meant to be; <code>packages/mml-tokens/src/command-hazards.ts</code> raises
-        <code>SST0506</code> wherever one is written, saying the slot is <code>$0000</code> and the
-        SPC dies. A <code>$DD</code> no note’s read-ahead can reach is <code>SST0507</code>, one cut
-        off by the next key-on is <code>SST0520</code>, <code>#am4</code>'s silent
-        <code>$E4</code> offset is <code>SST0508</code>, an <code>$FB</code> list with loop points
-        before its last is <code>SST0517</code>, and one ending in a loop point is
-        <code>SST0519</code> — <code>availability.ts</code> answers to the compiler's diagnostics
+        <code>SST0600</code> wherever one is written, saying the slot is <code>$0000</code> and the
+        SPC dies. A <code>$DD</code> no note’s read-ahead can reach is <code>SST0602</code>, one cut
+        off by the next key-on is <code>SST0620</code>, <code>#am4</code>'s silent
+        <code>$E4</code> offset is <code>SST0700</code>, an <code>$FB</code> list with loop points
+        before its last is <code>SST0621</code>, and one ending in a loop point is
+        <code>SST0622</code> — <code>availability.ts</code> answers to the compiler's diagnostics
         and none of the six produces one, so these are the editor's own findings rather than
         AddmusicK's. <code>packages/mml-tokens/src/value-hazards.ts</code> does the same for values
         that compile and then do nothing or read past a table: a vibrato or tremolo of rate 0
-        (<code>SST0521</code>), a fade over 0 ticks (<code>SST0522</code>), a dead
+        (<code>SST0610</code>), a fade over 0 ticks (<code>SST0611</code>), a dead
         <code>$F4</code> or <code>$FA</code> sub-byte or a <code>$FA $7F</code> preset past the
-        eight (<code>SST0523</code>), a pan past <code>$14</code> (<code>SST0524</code>),
-        <code>y</code>'s surround argument of 2 (<code>SST0525</code>), an echo delay past
-        <code>$0F</code> (<code>SST0526</code>) and a noise clock or pitch multiplier of 0
-        (<code>SST0527</code>), a raw <code>$DA</code> past either instrument table or outside the
-        drum table (<code>SST0531</code>) and an <code>@19</code> or
-        <code>@20</code> (<code>SST0532</code>); <code>fir-override.ts</code> reports a
-        <code>$F5</code> a later <code>$F1</code> loads over (<code>SST0528</code>),
-        <code>echo-hazards.ts</code> one the DSP's sums can wrap on (<code>SST0529</code>) and
+        eight (<code>SST0601</code>), a pan past <code>$14</code> (<code>SST0613</code>),
+        <code>y</code>'s surround argument of 2 (<code>SST0701</code>), an echo delay past
+        <code>$0F</code> (<code>SST0634</code>) and a noise clock or pitch multiplier of 0
+        (<code>SST0612</code>), a raw <code>$DA</code> past either instrument table or outside the
+        drum table (<code>SST0614</code>) and an <code>@19</code> or
+        <code>@20</code> (<code>SST0704</code>); <code>fir-override.ts</code> reports a
+        <code>$F5</code> a later <code>$F1</code> loads over (<code>SST0633</code>),
+        <code>echo-hazards.ts</code> one the DSP's sums can wrap on (<code>SST0632</code>) and
         <code>remote-hazards.ts</code> a remote call of no type or with nothing in its body
-        (<code>SST0530</code>), or that runs a label loop's body (<code>SST0540</code>). The
+        (<code>SST0640</code>), or that runs a label loop's body (<code>SST0713</code>). The
         catalogue in <code>web/src/app/editor/command-palette/catalog.ts</code> carries the
         <code>$DD</code> and <code>$E4</code> notes as a <code>caveat</code>, which is the same
         sentence read before the byte is written instead of after. <code>$F7</code> is
         <code>withheld</code> there — in the table, so a written one is still named and drawn, but
         never offered as a button, since a palette that hands out a command with no working form is
-        worse than one that omits it; <code>SST0506</code> is then the whole of the warning.
+        worse than one that omits it; <code>SST0600</code> is then the whole of the warning.
         <code>palettetest</code> holds all of that in both directions.
       </li>
       <li>
         <code>packages/mml-compiler/src/parser.ts</code> — songs AddmusicK compiles without a word
         and the driver then plays wrong, reported where the parser writes them: a
-        <code>[[ ]]</code> count of 0 or past 255 (<code>SST0537</code>), a tempo byte of
-        <code>$FF</code>, which the driver stores as 0 (<code>SST0538</code>), a sample only a raw
+        <code>[[ ]]</code> count of 0 or past 255 (<code>SST0702</code>), a tempo byte of
+        <code>$FF</code>, which the driver stores as 0 (<code>SST0605</code>), a sample only a raw
         <code>$DA</code> plays, which AddmusicK replaces with <code>EMPTY.brr</code> and this
-        compiler does too (<code>SST0541</code>), the first note after a loop's end that the drum
-        remap folds differently from the loop's last pass (<code>SST0542</code>), a
-        <code>*</code> with no loop before it (<code>SST0543</code>), a hex command still waiting
+        compiler does too (<code>SST0720</code>), the first note after a loop's end that the drum
+        remap folds differently from the loop's last pass (<code>SST0710</code>), a
+        <code>*</code> with no loop before it (<code>SST0711</code>), a hex command still waiting
         for arguments at the end of the song, which takes the channel's terminating
-        <code>$00</code> (<code>SST0544</code>), and <code>#halvetempo</code> below
-        <code>#amk 4</code> (<code>SST0545</code>).
+        <code>$00</code> (<code>SST0714</code>), and <code>#halvetempo</code> below
+        <code>#amk 4</code> (<code>SST0703</code>).
         <code>packages/spc/src/song-walk.ts</code> records the <code>$E5</code> depth the key-off
         read-ahead reads as the next event, and
-        <code>web/src/app/state/read-ahead-hang.ts</code> reports it as <code>SST0539</code>.
+        <code>web/src/app/state/read-ahead-hang.ts</code> reports it as <code>SST0604</code>.
       </li>
       <li>
         <code>packages/core/src/hardcoded-tables.ts</code>

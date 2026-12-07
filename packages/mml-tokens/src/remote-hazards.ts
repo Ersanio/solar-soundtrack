@@ -14,9 +14,9 @@ function callSpan(index: TokenIndex, call: RemoteCall): Span {
 }
 
 /**
- * `SST0530` for every remote call and raw `$FC` in the song: a type no event answers to, and a call
- * of a type that runs code whose body holds nothing; `SST0540` for one whose slot holds a label
- * loop's body. A call with no body at all is `SST0509`'s.
+ * `SST0640` for every remote call and raw `$FC` in the song: a type no event answers to, and a call
+ * of a type that runs code whose body holds nothing; `SST0713` for one whose slot holds a label
+ * loop's body. A call with no body at all is `SST0712`'s.
  */
 export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 	const diagnostics: Diagnostic[] = [];
@@ -30,8 +30,8 @@ export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 		if (remoteEvent(construct.type) === undefined) {
 			diagnostics.push({
 				severity: "warning",
-				code: "SST0530",
-				message: SST["0530.type"](construct.type),
+				code: "SST0640",
+				message: SST["0640.type"](construct.type),
 				span: callSpan(index, construct),
 			});
 			continue;
@@ -42,8 +42,8 @@ export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 		if (runsCode(construct.type) && body !== null && !body.remote && body.label !== null) {
 			diagnostics.push({
 				severity: "severe",
-				code: "SST0540",
-				message: SST["0540"](construct.label, body.label),
+				code: "SST0713",
+				message: SST["0713"](construct.label, body.label),
 				span: callSpan(index, construct),
 			});
 			continue;
@@ -52,8 +52,8 @@ export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 		if (runsCode(construct.type) && body !== null && bodyCommands(index, body).length === 0) {
 			diagnostics.push({
 				severity: "warning",
-				code: "SST0530",
-				message: SST["0530.empty"](construct.label),
+				code: "SST0640",
+				message: SST["0640.empty"](construct.label),
 				span: callSpan(index, construct),
 			});
 		}
@@ -71,8 +71,8 @@ export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 		) {
 			diagnostics.push({
 				severity: "warning",
-				code: "SST0530",
-				message: SST["0530.type"](type),
+				code: "SST0640",
+				message: SST["0640.type"](type),
 				span: { ...command.span },
 			});
 		}

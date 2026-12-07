@@ -37,7 +37,7 @@ const WRAPPING_TAP = 0x80;
 const SAFE_TAP = 0x81;
 
 /**
- * SST0521: the depth zeroed, which plays the same where the next thing the channel plays is a note
+ * SST0610: the depth zeroed, which plays the same where the next thing the channel plays is a note
  * or a rest: a key-on puts the phase at 0. Before a tie, the phase a vibrato before it reached is
  * held instead, and zeroing the depth would move the pitch.
  */
@@ -71,7 +71,7 @@ function stillWobble(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0522: a duration of 1, which sets the value on the next tick, as the porter asked for it. */
+/** SST0611: a duration of 1, which sets the value on the next tick, as the porter asked for it. */
 function instantFade(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -92,7 +92,7 @@ function instantFade(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0525: the two surround arguments written as the byte AddmusicK compiles them to. */
+/** SST0701: the two surround arguments written as the byte AddmusicK compiles them to. */
 function surroundAsWritten(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -115,7 +115,7 @@ function surroundAsWritten(request: FixRequest): Fix[] {
   ];
 }
 
-/** SST0526: the delay the driver plays, so AddmusicK reserves only the buffer that needs. */
+/** SST0634: the delay the driver plays, so AddmusicK reserves only the buffer that needs. */
 function maskedEchoDelay(request: FixRequest): Fix[] {
   const song = request.context.live;
   const command = commandOf(song, request);
@@ -140,7 +140,7 @@ function maskedEchoDelay(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0529 (last): `$80` written as `$81`, a hair smaller, which the DSP multiplies without wrapping.
+ * SST0632 (last): `$80` written as `$81`, a hair smaller, which the DSP multiplies without wrapping.
  * Only for the diagnostic on the last coefficient, not the one on the first seven's sum.
  */
 function safeLastTap(request: FixRequest): Fix[] {
@@ -161,7 +161,7 @@ function safeLastTap(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0536: the depth written as `$FE`, pitch envelope off to the read-ahead, which steps over its one
+ * SST0603: the depth written as `$FE`, pitch envelope off to the read-ahead, which steps over its one
  * byte onto the byte after the `$E5` as if the driver had counted all four.
  */
 function inLineTremolo(request: FixRequest): Fix[] {
@@ -184,7 +184,7 @@ function inLineTremolo(request: FixRequest): Fix[] {
 }
 
 /**
- * SST0538: the tempo written as 254, the fastest the driver keeps. Which argument holds it: `$E2`'s
+ * SST0605: the tempo written as 254, the fastest the driver keeps. Which argument holds it: `$E2`'s
  * only one, `$E3`'s second, and `t`'s last, after a fade's duration.
  */
 function fastestTempo(request: FixRequest): Fix[] {
@@ -225,7 +225,7 @@ function drumsFolded(index: TokenIndex, text: string): number[] {
 }
 
 /**
- * SST0541: `$DA $n` written as `@n`, which writes the same two bytes and counts the sample. Only on
+ * SST0720: `$DA $n` written as `@n`, which writes the same two bytes and counts the sample. Only on
  * `#amk`, where nothing else comes with it, and only up to `@18`: `@19` writes no `$DA` at all.
  * And only where every note folds under the drum it did, since an `@` also replaces the drum
  * remap a raw `$DA` leaves standing (`parser.ts:2035`), and a `]` restores it from before the `[`.
@@ -263,30 +263,30 @@ function countedInstrument(request: FixRequest): Fix[] {
 
 export const valueFixes = {
   codes: new Set([
-    'SST0521',
-    'SST0522',
-    'SST0525',
-    'SST0526',
-    'SST0529',
-    'SST0536',
-    'SST0538',
-    'SST0541',
+    'SST0610',
+    'SST0611',
+    'SST0701',
+    'SST0634',
+    'SST0632',
+    'SST0603',
+    'SST0605',
+    'SST0720',
   ]),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
-      case 'SST0521':
+      case 'SST0610':
         return stillWobble(request);
-      case 'SST0522':
+      case 'SST0611':
         return instantFade(request);
-      case 'SST0525':
+      case 'SST0701':
         return surroundAsWritten(request);
-      case 'SST0529':
+      case 'SST0632':
         return safeLastTap(request);
-      case 'SST0536':
+      case 'SST0603':
         return inLineTremolo(request);
-      case 'SST0538':
+      case 'SST0605':
         return fastestTempo(request);
-      case 'SST0541':
+      case 'SST0720':
         return countedInstrument(request);
       default:
         return maskedEchoDelay(request);

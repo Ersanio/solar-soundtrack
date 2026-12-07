@@ -29,7 +29,7 @@ adapter or the sample browser. `web/CLAUDE.md` has the reasoning behind the writ
 - **One scan.** Commands are compared by identity (`planEdits`, `definedAt`), so everything takes
   them from `EditorStore.tokens()`; a second `tokenize` of the same text makes every such test
   false.
-- `diagnostics` joins both speeds on purpose: the compiler's findings and the walk's `SST0502` lag,
+- `diagnostics` joins both speeds on purpose: the compiler's findings and the walk's `SST0500` lag,
   `echoHazards` and `commandHazards` come off the scan and do not.
 - `compilation` is `null` until `DriverStore` has a driver; there is no fallback load address.
   `assembleSpc()` is a method, not a `computed`, because it copies 64 KiB and every sample.

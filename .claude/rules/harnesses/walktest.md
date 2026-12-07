@@ -181,7 +181,7 @@ where the target is written as a note.
 
 ### `longer-channel.ts`
 
-A channel longer than the song is reported (`SST0502`), not drawn. A loop that repeats too many
+A channel longer than the song is reported (`SST0500`), not drawn. A loop that repeats too many
 times kills no _written_ note: the same notes sound in the iterations that survive, so none of them
 is underlined.
 
@@ -256,7 +256,7 @@ included, so a tied note with no delay moves on every tick it sounds.
 
 The key-off read-ahead steps by the driver's own `CommandLengthTable`, `READ_AHEAD_LENGTHS`, held
 byte for byte to the shipped image at `$13B6`: `$E5` is 3 of its 4 bytes, and `$FF` is 0, which
-the read-ahead adds to its pointer forever. So `SST0536` (`state/read-ahead-hang.ts`), severe on
+the read-ahead adds to its pointer forever. So `SST0603` (`state/read-ahead-hang.ts`), severe on
 the `$E5`: a depth of `$FF` at any rate, a `$E7` depth that steps onto `v255`'s `$FF`, and a
 `[ ]2` once; not `$FE`, a depth below `$80`, a `$E7` with no `$FF` where it lands, a `$FF`
 argument stepped over in line, an `$E5` with no frame before it, or one past a call under the hot
@@ -264,11 +264,11 @@ patch that sends the read-ahead into it, which the walk does not follow. The run
 oracle: the `$FF` song stops ticking at the fifth note's key-off and never ticks again, as does the
 one through `v255`, where `$FE` plays on.
 
-And `SST0539`, a warning on the `$E5` whose depth the read-ahead reads as the next event where
+And `SST0604`, a warning on the `$E5` whose depth the read-ahead reads as the next event where
 stepping all four bytes would answer the tie question the other way: `$90` before a `^` keys the
 note off, `$C6` before a rest holds it, a `[ ]2` once, recorded in `SongTimeline.readAheadMisreads`;
 not a depth below `$80`, one read as a note before a note, an `$E5` after a rest, a `$FF`, which is
-`SST0536`'s, or one past a call under the hot patch.
+`SST0603`'s, or one past a call under the hot patch.
 
 ### `voice-volume.ts`
 
@@ -276,7 +276,7 @@ The volume the note inspector says a note plays at on each side (`@amk/spc/volum
 voice 0's `VxVOL` pair on the running driver: velocity, `v`, `w`, the pan table at both ends and
 between, each surround bit and both, `$FA $03` including the multiplier that carries past eight
 bits, and the squaring that rounds `v43` to 0 at the default velocity and master volume where
-`v44` is 1, which `audibleVolume`, the importers' floor, finds too. On that, `SST0535` (`state/silent-notes.ts`): `v0`, `v43`, `w0`, a quiet velocity under
+`v44` is 1, which `audibleVolume`, the importers' floor, finds too. On that, `SST0812` (`state/silent-notes.ts`): `v0`, `v43`, `w0`, a quiet velocity under
 a quiet volume, a drum and a surround note are silent, a `[ ]2` once; not where one pass is heard,
 where the volume is raised inside the note's tie, under a fade, where another channel changes the
 master volume while the note sounds or on its key-on tick, under a pan past the table, or under
@@ -302,7 +302,7 @@ The hold turns on one opcode every voice's read-ahead rewrites, and that is the 
 channel cannot reach: a short note that is silent on `#0` alone steps beside a `#1` whose read-ahead
 answers last that a tie follows, and four channels with legato and key-off remote code are held to
 the driver too — the legato answer and the remote-code answer each fail them when left out. Last,
-`SST0516` (`state/silent-arpeggio.ts`) on the note, named by `!WaitTime`, `$F4 $02` making it 1, a
+`SST0810` (`state/silent-arpeggio.ts`) on the note, named by `!WaitTime`, `$F4 $02` making it 1, a
 note one tick longer or under steps of `!WaitTime` raising nothing, a `[ ]3` once, and nothing for
 a note another channel's read-ahead keeps stepping or one under legato.
 
@@ -310,17 +310,17 @@ a note another channel's read-ahead keeps stepping or one under legato.
 
 What a note's pitch depends on, as the walk reports it — `$EE`'s fine tune, a `$F3` until the next
 `$DA`, an arpeggio on and off, a fade, and a remote body that moves the pitch from its call on where
-one that only sets GAIN does not — and then `state/pitch-range.ts` on real compiles. `SST0513` lands
+one that only sets GAIN does not — and then `state/pitch-range.ts` on real compiles. `SST0800` lands
 on the note, named in the frame it is written in: `@0` wraps from o6 f, a transposed note past
 o7 b or below o1 c plays nothing, every stock drum plays true and a transposed one is judged at its
 own entry's pitch, a note in a `[ ]3` is one finding, and `@30` and up are judged by their own
-`#instruments` entry, a noise one not at all. `SST0514` lands on each note the
+`#instruments` entry, a noise one not at all. `SST0801` lands on each note the
 vibrato swings out, a note in a `[ ]2` once: a crest past the instrument's highest true note, one
 carried past o7 b by `$EE $10` — the margin `$FF` leaves at o6 a is 15/256 of a semitone — and a dip
 below o1 c, but not a slow rate on a short note, a delay the note does not outlast, or a fade.
-`SST0515` lands on the note an arpeggio's steps take out — a sequence's, a trill's and a
+`SST0802` lands on the note an arpeggio's steps take out — a sequence's, a trill's and a
 glissando's, a step past o7 b or below o1 c, one far enough below to sound elsewhere, an instrument
-with no true pitch — and the written pitch is judged only where a step plays it, `SST0513` then
+with no true pitch — and the written pitch is judged only where a step plays it, `SST0800` then
 saying it and an upward step that also wraps adding nothing. A step the note is too short to reach
 and a vibrato under an arpeggio, which each step restarts, are not judged. Under a `$F3`, a drum
 under an arpeggio, a glissando under an unknown hot-patch preset or a pitch-moving remote body
@@ -335,10 +335,10 @@ away from the note and an `$EC` into it, an `$EB $F4` on o1 c that wraps **up** 
 silence, an `$EC` from below o1 c that starts wrapped and slides **down**, `@2` named from its
 written pitch, a target past `@1`'s highest true pitch, and an envelope with a `$DD` behind it
 starting from the envelope's end. Nothing for a drum, under noise, or for a `$DD` in a one-tick
-frame. The line names the target alone: one past the range is `SST0533`, on the note, named by the
+frame. The line names the target alone: one past the range is `SST0803`, on the note, named by the
 command — the `$EB` and `$DD` to `@1`'s o7 a above, the `$EB` up to o10 g+ silent — once for a
-`[ ]2`, and not for a slide in range, off a note `SST0513` already reports, or under an arpeggio.
-`SST0534` is an `$EC` the key-off cuts short, held to the driver as well: keyed off before it moves,
+`[ ]2`, and not for a slide in range, off a note `SST0800` already reports, or under an arpeggio.
+`SST0811` is an `$EC` the key-off cuts short, held to the driver as well: keyed off before it moves,
 `$02b1+x` holds the start until the key-off; keyed off while it slides, it never reaches the note;
 and where it arrives, nothing is raised and the driver gets there. A tie lengthens the note judged,
 a `[ ]2` is one finding, and an `$EB`, an attack starting below o1 c, a drum and a note under an
@@ -356,7 +356,7 @@ The **measured** clock, which is the only figure in the app that had to be playe
   count taken off the note duration counter reads 8.5% and three times slow — `$70+2n` is reloaded
   with the 1 it was already holding, so the tick that fetched such a note moves nothing to see;
 - `measure-clock.ts` prices a driver tick exactly as `@amk/tokens` does — the same restatement
-  guard `vcmdLength` lives under, and what `SST0503` rides on.
+  guard `vcmdLength` lives under, and what `SST0501` rides on.
 
 ### `in-force-named.ts`
 
