@@ -55,7 +55,7 @@ docs/                   the author's guide and README; deployed beside the app u
 @amk/compiler  → core
 @amk/spc       → core
 @amk/tokens    → core, and @amk/spc/{adsr,fir}
-@amk/import    → core, and @amk/spc/{instruments,pitch}
+@amk/import    → core, and @amk/spc/{instruments,pitch,volume}
 @amk/optimize  → core, compiler, tokens, spc
 web            → all six
 ```

@@ -1,6 +1,7 @@
-/** `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers. */
+/** `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, each raised where the driver would play nothing, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers. */
 
 import { DEFAULT_TRANSPOSE } from "@amk/core/hardcoded-tables";
+import { sideVolumes } from "@amk/spc/volume";
 import { check, section } from "../harness";
 import { bend, cc, codes, imported, marker, midiKey, note, played, problems, smf } from "./support";
 
@@ -49,6 +50,43 @@ section("effects: volume, pan, velocity");
 		(q[1] ?? 0) < 0x7f && (q[1] ?? 0) >> 4 === 7,
 		`${q[1]?.toString(16)}`,
 	);
+}
+
+{
+	// At q7F and w255 the driver squares v20 to nothing, and q70 to nothing at any volume (`SST0535`).
+	const events = [
+		cc(0, 0, 7, 10),
+		...note(0, 0, 60, Q),
+		cc(Q, 0, 7, 127),
+		...note(Q, 0, 62, Q, 5),
+		cc(2 * Q, 0, 7, 0),
+		...note(2 * Q, 0, 64, Q),
+		cc(3 * Q, 0, 7, 127),
+		...note(3 * Q, 0, 65, Q),
+	];
+	const { song } = imported(smf([events]));
+	const walked = played(song, 0);
+	const heard = (n: (typeof walked)[number] | undefined): boolean => {
+		const sides = n ? sideVolumes(n) : null;
+		return sides !== null && (sides.left !== 0 || sides.right !== 0);
+	};
+
+	check(
+		"a volume too quiet to play is raised to the quietest the driver plays",
+		(walked[0]?.state.volume ?? 0) > 20 && heard(walked[0]),
+		`${walked[0]?.state.volume}`,
+	);
+	check(
+		"and a velocity no volume makes heard is raised past q70",
+		(walked[1]?.state.quantization ?? 0) > 0x70 && heard(walked[1]),
+		`${walked[1]?.state.quantization?.toString(16)} v${walked[1]?.state.volume}`,
+	);
+	check(
+		"a note under CC7 0 is a rest",
+		walked.map((n) => n.tick).join() === "0,48,144",
+		walked.map((n) => n.tick).join(),
+	);
+	check("and none raises anything", problems(song).length === 0, problems(song).join("; "));
 }
 
 {

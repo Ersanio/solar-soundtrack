@@ -169,11 +169,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `pingpong.ts` — A ping-pong loop laid out as a forward one: the loop, then the loop backwards, since a BRR loop only runs forward.
 - `samples.ts` — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
 - `write-mml.ts` (1000+ lines) — A played tracker module written out as an `#amk 4` song: each kept channel on one of AddmusicK's, or with `share` channels whose notes never overlap taking turns on one, each sample a custom instrument after `#default` (or `#optimized`).
-  - `TRACKER_CHANNEL_LIMIT`:41 `DRIVER_TICKS`:43 `notesOf`:130 `mergeChannels`:181 `volumeOf`:206 `panOf`:215
+  - `TRACKER_CHANNEL_LIMIT`:42 `DRIVER_TICKS`:44 `notesOf`:133 `mergeChannels`:181 `volumeOf`:206 `panOf`:215
   - `panLoudness`:220 `heardAt`:225 `rateOf`:235 `vibratoOf`:240 `tremoloOf`:255 `arpeggioText`:271
-  - `ChannelWriter`:330 `bestFineTune`:408 `forget`:438 `push`:442 `pitchAt`:447 `volumeIn`:454 `vibratoIn`:462
-  - `noteSettings`:479 `setTremolo`:502 `setArpeggio`:511 `setVolume`:527 `setPan`:534 `setVibrato`:541
-  - `setOctave`:548 `tempo`:563 `cut`:575 `rest`:621 `notePart`:636 `lines`:765 `writeTrackerSong`:790
+  - `ChannelWriter`:332 `bestFineTune`:410 `forget`:440 `push`:444 `pitchAt`:449 `volumeIn`:459 `vibratoIn`:469
+  - `noteSettings`:486 `setTremolo`:509 `setArpeggio`:518 `setVolume`:534 `setPan`:541 `setVibrato`:548
+  - `setOctave`:555 `tempo`:570 `cut`:582 `rest`:628 `notePart`:643 `lines`:775 `writeTrackerSong`:800
 
 ## packages/song-import/src/xm
 
@@ -207,6 +207,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
   - `KEY_COUNT`:132 `vcmdLength`:152 `readAhead`:188 `remoteReach`:370 `walkSong`:416 `listOf`:1582
   - `unreachableChannels`:1599
+- `volume.ts` — The driver's voice volume: the `VxVOL` pair a note is written at on each side, and the quietest volume that still writes one.
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
 
@@ -318,7 +319,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `harnesses/*.md`
 
 - `drums.ts` — `miditest`: drums — channel 10, a GS rhythm part and XG's drum bank read as kits, kit families split apart, every GM key played on a stock drum or the bongo, and the porter's drum map.
-- `effects.ts` — `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers.
+- `effects.ts` — `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, each raised where the driver would play nothing, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers.
 - `end-to-end.ts` — `miditest`: a multi-track song imported whole — it compiles clean, and every note the file plays is walked at its tick and pitch.
 - `instruments.ts` — `miditest`: every GM program on a reachable stock instrument, a part played where its instrument plays true, and the porter's choice of instrument written.
 - `main.ts` — MIDI import: `@amk/import/midi` reading a Standard MIDI File and writing it as a song.
@@ -333,7 +334,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `harnesses/*.md`
 
-- `effects.ts` — `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted.
+- `effects.ts` (300+ lines) — `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted.
 - `loops.ts` — `modtest`: a pass through an order that comes round again in the same state written once as a label loop and called after, with every note still walked where the MOD plays it.
 - `main.ts` — MOD import: `@amk/import/mod` reading a MOD, playing it tick by tick and writing it as a song on custom instruments made from its samples.
 - `pitch.ts` — `modtest`: pitch — every note of ProTracker's three octaves, at finetunes and resampling factors, played by the walk within a few cents of where the MOD plays it; FastTracker's periods past the Amiga's; and a range too wide for one octave choice folded.
@@ -480,7 +481,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `not-notes.ts` — `walktest`: the commands that must not be walked as notes.
 - `notes-mapped.ts` — `walktest`: every note the walk finds is a note the compiler mapped.
 - `percussion.ts` — `walktest`: percussion follows the channel it is written on.
-- `pitch-range.ts` (300+ lines) — `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`), and where a slide takes a note.
+- `pitch-range.ts` (500+ lines) — `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`).
 - `repeat-settings.ts` (300+ lines) — `walktest`: a setting that carries over into the repeat is reported.
 - `repeat-tempo.ts` — `walktest`: a tempo that carries over into the repeat is reported.
 - `slide-read-ahead.ts` — `walktest`: the pitch slide a note reads ahead into.
@@ -492,7 +493,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `ties-gates-range.ts` — `walktest`: ties, gates and the pitched range.
 - `tremolo.ts` — `walktest`: the tremolo and volume multiplier a note sounds under, and how long the tremolo moves before the key-off.
 - `vibrato.ts` — `walktest`: the vibrato a note sounds under, how long it moves before the key-off, and the note inspector's reading of it.
-- `voice-volume.ts` — `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`.
+- `voice-volume.ts` — `walktest`: the voice volume the note inspector says a note plays at, held to the running driver's `VxVOL`, and a note whose volume works out to 0 (`SST0535`).
 - `written-pitch.ts` — `walktest`: the note map keeps the pitch that was written.
 
 ## scripts/xmtest
@@ -1202,13 +1203,15 @@ something in the directory, which load by themselves when such a file is opened.
 - `mixer.ts` — Which channels are heard, how loudly, and which the porter has taken out.
 - `note-transpose.ts` — Which byte to play for a pitch the porter has not written yet.
 - `note.worker.ts` — Runs {@link auditionNote} and {@link auditionRegion} off the page.
-- `pitch-range.ts` — `SST0513`, `SST0514` and `SST0515` — a note pitched past what its instrument can play, and a vibrato or an arpeggio that takes one there.
+- `pitch-envelope-cut.ts` — `SST0534` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
+- `pitch-range.ts` — `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
 - `sample-song.ts` — The song a fresh editor opens on.
 - `sample-store.ts` (500+ lines) — The sample library: the bundled `.brr` files plus whatever the user has uploaded over or alongside them.
 - `silent-arpeggio.ts` — `SST0516` — a note under an arpeggio that never takes a step, and so is never keyed on.
+- `silent-notes.ts` — `SST0535` — a note whose volume works out to 0 on both sides, so it plays nothing.
 - `song-analyzer.ts` — Plays the song on a worker for the Song Inspector, and holds what it heard.
 - `song-clock.ts` — Ticks to seconds, for a song the compiler could not put a clock on.
 - `spc-core.ts` — One emulator per worker, brought up on demand.

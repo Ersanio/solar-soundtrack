@@ -11,7 +11,9 @@ import { type SongTimeline, type WalkNote, unreachableChannels, walkSong } from 
 import { tokenize } from "@amk/tokens";
 import { commandHazards } from "@amk/tokens/command-hazards";
 import { echoHazards } from "@amk/tokens/echo-hazards";
+import { pitchEnvelopeCuts } from "../../web/src/app/state/pitch-envelope-cut";
 import { pitchRange } from "../../web/src/app/state/pitch-range";
+import { silentNotes } from "../../web/src/app/state/silent-notes";
 import { repeatSettings, repeatTempo } from "../../web/src/app/state/repeat-carry";
 import { stubFetch } from "../harness";
 
@@ -148,6 +150,8 @@ export function song(text: string): Song {
 			...(timeline ? repeatTempo(timeline, result.commandMap ?? []) : []),
 			...(timeline ? repeatSettings(timeline, { result, text }) : []),
 			...(timeline ? pitchRange(timeline, result, TABLES) : []),
+			...(timeline ? pitchEnvelopeCuts(timeline, result.noteMap ?? []) : []),
+			...(timeline ? silentNotes(timeline, result.noteMap ?? []) : []),
 		],
 	};
 }

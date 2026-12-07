@@ -188,3 +188,15 @@ considered there and moved away from, with the reason. The rule carries one inde
   the `$F1` where no tick passes between, and a last tap of `$80` written `$81`. An `@n` or `@@n`
   past the song's instruments was `AMK0092` already. The panels show what is there and nothing
   for a value with nothing behind it.
+- **The note inspector warning of a slide past the range, an attack cut off, or a silent note** —
+  the slide line said a target past the instrument's range wrapped, went silent or sounded
+  elsewhere (`inspector.note-slide.{up,down}-{past-instrument,to-silence,misplaced}`, with the
+  instrument tables passed in to judge it); the pitch envelope lines said an attack was keyed off at
+  its start (`keys-off-at-start`) or before it arrived; and the volume line said a note worked out
+  to 0 and played nothing (`inspector.note-volume.silent`). Each was read only with that pass of
+  the note selected. They are `SST0533` in `pitchRange`, `SST0534` (`pitch-envelope-cut.ts`) and
+  `SST0535` (`silent-notes.ts`, with `sideVolumes` moved to `@amk/spc/volume` so state
+  does not import from the inspector and the importers share it), with no fix, since none has one answer. The lines name the
+  target, the attack and the volume and nothing more; a release cut short keeps its lines, having
+  played the note true first. A slide's `misplaced` reading had no case to reach: seven bits of
+  target stop at o11 g, which `SetPitch` places nowhere.

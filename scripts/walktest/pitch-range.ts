@@ -1,4 +1,4 @@
-/** `walktest`: what a note's pitch depends on, and the notes, vibratos and arpeggios past what their instrument can play (`SST0513`-`SST0515`), and where a slide takes a note. */
+/** `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`). */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -9,7 +9,9 @@ import { buildSpc } from "@amk/spc/export";
 import { readInstrumentTables } from "@amk/spc/instruments";
 import { type NoteSlide, noteSlides } from "@amk/spc/pitch";
 import { SPC_SAMPLE_RATE, instantiate } from "@amk/spc/wasm-host";
+import type { CompileResult } from "@amk/core/types";
 import { slideLines } from "../../web/src/app/output/command-inspector/note-command/slide-target";
+import { pitchEnvelopeCuts } from "../../web/src/app/state/pitch-envelope-cut";
 import { pitchRange } from "../../web/src/app/state/pitch-range";
 import { SPC_ASSETS, check, section } from "../harness";
 import { BY_NAME, build, driver } from "./support";
@@ -32,6 +34,22 @@ const findings = (body: string): { code: string; text: string; message: string }
 };
 
 const spell = (found: { code: string; text: string }[]): string => found.map((f) => `${f.code}@${f.text}`).join(" ");
+
+/** The song loaded into a fresh emulator, ready to render. */
+function emulate(result: CompileResult): ReturnType<typeof instantiate> {
+	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
+	emu.loadSpc(
+		buildSpc({
+			songData: result.data ?? new Uint8Array(0),
+			driver,
+			samples,
+			echoBufferSize: result.stats?.echoBufferSize,
+			date: new Date(2026, 6, 28),
+		}).spc,
+	);
+	return emu;
+}
 
 // ---------------------------------------------------------------------------
 section("the walk reports what a note's pitch depends on");
@@ -298,20 +316,10 @@ section("the note inspector names where a pitch envelope or a $DD slides a note"
 		const { result, timeline } = build(`#amk 2\n#0 t40 v200 ${body} r1\n`);
 		const note = timeline.notes[0];
 		const written = result.noteMap?.find((entry) => entry.address === note.address)?.written;
-		const lines = slideLines(note, written, tables, timeline.customInstruments);
+		const lines = slideLines(note, written);
 		const key = (note.key ?? 0) + note.state.transpose + note.state.tune;
 
-		const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
-		const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
-		emu.loadSpc(
-			buildSpc({
-				songData: result.data ?? new Uint8Array(0),
-				driver,
-				samples,
-				echoBufferSize: result.stats?.echoBufferSize,
-				date: new Date(2026, 6, 28),
-			}).spc,
-		);
+		const emu = emulate(result);
 
 		// Every value `$02b1+x` takes from the note's key-on, through the rest the slide runs on under,
 		// to the repeat's key-on, which puts the first value back.
@@ -356,7 +364,7 @@ section("the note inspector names where a pitch envelope or a $DD slides a note"
 		[
 			"an $EB past o1 c, which wraps up and out of the driver's range",
 			"@0 o1 $EB $00 $10 $F4 c1",
-			["Slides up to o10 g+, past the highest note the driver plays: it goes silent"],
+			["Slides up to o10 g+"],
 		],
 		[
 			"an $EC from below o1 c, which starts wrapped and slides down",
@@ -364,11 +372,7 @@ section("the note inspector names where a pitch envelope or a $DD slides a note"
 			["Slides down to o1 c"],
 		],
 		["named from the pitch written, not the byte @2 made of it", "@2 o5 $EB $00 $10 $02 g1", ["Slides up to o5 a"]],
-		[
-			"a target past @1's highest true pitch",
-			"@1 o6 $EB $00 $10 $0C a1",
-			["Slides up to o7 a, past the highest pitch @1 can play: the SNES runs out of pitch and it sounds as o5 g+"],
-		],
+		["a target past @1's highest true pitch", "@1 o6 $EB $00 $10 $0C a1", ["Slides up to o7 a"]],
 		[
 			"an envelope, then the $DD from where it ends",
 			"@0 o4 $EB $00 $04 $0C c1 $DD $00 $10 $AD",
@@ -389,4 +393,129 @@ section("the note inspector names where a pitch envelope or a $DD slides a note"
 	check("nothing for a drum", none("$EB $00 $10 $0C @21 c1"));
 	check("nothing under noise", none("@0 $F8 $10 o4 $EB $00 $10 $0C c1"));
 	check("nothing for a $DD in a one-tick frame, which never arms", none("@0 o4 c=1 $DD $00 $01 $AD c1"));
+}
+
+// ---------------------------------------------------------------------------
+section("a slide past its instrument's range is SST0533");
+// ---------------------------------------------------------------------------
+{
+	// The targets are the ones the section above holds to the running driver.
+	const enveloped = findings("#0 @1 o6 $EB $00 $10 $0C a1");
+	check("an $EB past @1's highest true pitch, on the note", spell(enveloped) === "SST0533@a1", spell(enveloped));
+	check(
+		"named by the command, the target and what is heard",
+		enveloped[0]?.message ===
+			"The $EB on this note slides it to o7 a, past the highest pitch @1 can play: the SNES runs out of pitch and the slide ends on about o5 g+ instead. Slide it less far, or play it on an instrument tuned lower.",
+		enveloped[0]?.message,
+	);
+
+	const bent = findings("#0 @1 o6 a1 $DD $00 $10 $D1");
+	check(
+		"a $DD to the same pitch",
+		spell(bent) === "SST0533@a1" && bent[0].message.startsWith("The $DD on this note slides it to o7 a,"),
+		bent[0]?.message,
+	);
+
+	const wrapped = findings("#0 @0 o1 $EB $00 $10 $F4 c1");
+	check(
+		"an $EB that wraps up past o7 b ends in silence",
+		spell(wrapped) === "SST0533@c1" &&
+			wrapped[0].message ===
+				"The $EB on this note slides it to o10 g+, past the highest note the driver can play, so the slide ends in silence. Slide it less far, or play the note lower.",
+		wrapped[0]?.message,
+	);
+
+	check("a note in a [ ]2 is one finding", spell(findings("#0 [@1 o6 $EB $00 $10 $0C a1]2")) === "SST0533@a1");
+	check("a slide that stays in range raises nothing", findings("#0 @0 o4 c1 $DD $00 $10 $AD").length === 0);
+	check(
+		"a slide off a note already past the range adds nothing to SST0513",
+		spell(findings("#0 @0 o6 g1 $EB $00 $10 $02")) === "SST0513@g1",
+	);
+	check(
+		"under an arpeggio the steps set the pitch, and the slide is not judged",
+		findings("#0 @1 o6 $FB $01 $00 $0C $EB $00 $10 $0C a1").every((f) => f.code !== "SST0533"),
+	);
+}
+
+// ---------------------------------------------------------------------------
+section("an $EC the key-off cuts short is SST0534");
+// ---------------------------------------------------------------------------
+{
+	const cuts = (body: string): { text: string; message: string }[] => {
+		const source = `#amk 2\n#0 @0 o4 ${body}\n`;
+		const { result, timeline } = build(source);
+		return pitchEnvelopeCuts(timeline, result.noteMap ?? []).map((d) => ({
+			text: source.slice(d.span.start, d.span.end),
+			message: d.message,
+		}));
+	};
+
+	/** `$02b1`, voice 0's note number, on every poll from its first key-on to its key-off, and the key it was written as. */
+	const keyedOn = (body: string): { numbers: number[]; key: number } => {
+		const { result, timeline } = build(`#amk 2\n#0 t40 v200 @0 o4 ${body} r1\n`);
+		const note = timeline.notes[0];
+		const emu = emulate(result);
+		const numbers: number[] = [];
+		for (let poll = 0; poll < 12 * TICK_POLL_HZ * 4; poll++) {
+			emu.renderView(SPC_SAMPLE_RATE / TICK_POLL_HZ / 4);
+			const aram = emu.aram();
+			if ((aram[PLAYING_VOICES] & 1) !== 0) {
+				numbers.push(aram[NOTE_NUMBER]);
+			} else if (numbers.length > 0) {
+				break;
+			}
+		}
+
+		return { numbers, key: (note.key ?? 0) + note.state.transpose + note.state.tune };
+	};
+
+	const never = cuts("$EC $40 $08 $0C c8");
+	check(
+		"keyed off before the envelope moves, named by its start",
+		never.length === 1 &&
+			never[0].text === "c8" &&
+			never[0].message ===
+				"This note keys off after 22 ticks, before its $EC pitch envelope starts to move, so it plays at o3 c throughout and is never heard at the pitch written. Make the note longer, or the envelope's delay shorter.",
+		JSON.stringify(never),
+	);
+	const still = keyedOn("$EC $40 $08 $0C c8");
+	check(
+		"and the driver holds it at o3 c until the key-off",
+		still.numbers.length > 0 && still.numbers.every((number) => number === still.key - 12),
+		`${still.numbers.join(",")} against ${still.key}`,
+	);
+
+	const short = cuts("$EC $10 $20 $0C c8");
+	check(
+		"keyed off while it slides, named by the tick it would arrive on",
+		short.length === 1 &&
+			short[0].message ===
+				"This note keys off after 22 ticks, before its $EC pitch envelope brings it in on tick 48, so it is never heard at the pitch written. Make the note longer, or the envelope shorter.",
+		JSON.stringify(short),
+	);
+	const sliding = keyedOn("$EC $10 $20 $0C c8");
+	check(
+		"and the driver never reaches the note before the key-off",
+		sliding.numbers.length > 0 && !sliding.numbers.includes(sliding.key),
+		`${sliding.numbers.join(",")} against ${sliding.key}`,
+	);
+	const arrives = keyedOn("$EC $00 $08 $0C c4");
+	check(
+		"where it arrives, it raises nothing and the driver reaches the note",
+		cuts("$EC $00 $08 $0C c4").length === 0 && arrives.numbers.includes(arrives.key),
+		`${arrives.numbers.join(",")} against ${arrives.key}`,
+	);
+
+	check(
+		"a tie lengthens the note it is judged against",
+		cuts("$EC $10 $20 $0C c8^8")[0]?.message.startsWith("This note keys off after 46 ticks,"),
+	);
+	check("a note in a [ ]2 is one finding", cuts("[$EC $40 $08 $0C c8]2").length === 1);
+	check("an $EB has played the note before it slides, and is not judged", cuts("$EB $40 $08 $0C c8").length === 0);
+	check(
+		"an attack starting below o1 c, which the driver cannot place, is not judged",
+		cuts("o1 $EC $40 $08 $0C c8").length === 0,
+	);
+	check("a drum is not judged", cuts("$EC $40 $08 $0C @21 c8").length === 0);
+	check("nor a note under an arpeggio", cuts("$FB $01 $00 $0C $EC $40 $08 $0C c8").length === 0);
 }

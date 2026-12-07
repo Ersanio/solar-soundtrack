@@ -84,4 +84,7 @@ export const SUPPRESSIBLE: readonly Suppressible[] = [
   { code: 'SST0530', severity: 'warning', describe: () => [SST['0530.type'](GAP)] },
   { code: 'SST0531', severity: 'severe', describe: () => [SST['0531.past-table'](GAP)] },
   { code: 'SST0532', severity: 'warning', describe: () => [SST['0532'](GAP)] },
+  { code: 'SST0533', severity: 'severe', describe: () => [SST['0533.wraps'](GAP, GAP, GAP, GAP)] },
+  { code: 'SST0534', severity: 'warning', describe: () => [SST['0534.short'](GAP, GAP)] },
+  { code: 'SST0535', severity: 'warning', describe: () => [SST['0535']()] },
 ];

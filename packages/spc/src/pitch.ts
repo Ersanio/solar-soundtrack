@@ -1,5 +1,6 @@
 /** The driver's pitch arithmetic: how a note number becomes the DSP's pitch register, and where that stops being the note. */
 
+import { VCMD } from "@amk/core/hardcoded-tables";
 import type { Vibrato, WalkNote } from "./song-walk-types";
 
 /** `PitchTable` (`main.asm:3514-3527`): one octave and the note above it, which `SetPitch` interpolates between. */
@@ -118,10 +119,12 @@ export function vibratoReach(vibrato: Vibrato, steps: number): { up: number; dow
 	return { up, down };
 }
 
-/** Where a slide on a note ends, as a note number 0-127, and which way it goes to get there. */
+/** Where a slide on a note ends, as a note number 0-127, which way it goes to get there, and the command that runs it. */
 export interface NoteSlide {
 	target: number;
 	up: boolean;
+	/** `$EB`, `$EC` or `$DD`. */
+	vcmd: number;
 }
 
 /**
@@ -140,9 +143,9 @@ export interface NoteSlide {
 export function noteSlides(note: WalkNote, key: number): NoteSlide[] {
 	const slides: NoteSlide[] = [];
 	let at = key & 0xff;
-	const slide = (start: number, target: number): void => {
+	const slide = (start: number, target: number, vcmd: number): void => {
 		if (target !== start) {
-			slides.push({ target, up: target > start });
+			slides.push({ target, up: target > start, vcmd });
 		}
 
 		at = target;
@@ -151,12 +154,13 @@ export function noteSlides(note: WalkNote, key: number): NoteSlide[] {
 	const envelope = note.state.pitchEnvelope;
 	if (envelope !== null) {
 		const start = envelope.release ? at : (at - envelope.semitones) & 0xff;
-		slide(start, (start + envelope.semitones) & 0x7f);
+		const vcmd = envelope.release ? VCMD.PitchEnvelopeRelease : VCMD.PitchEnvelopeAttack;
+		slide(start, (start + envelope.semitones) & 0x7f, vcmd);
 	}
 
 	const bend = note.bend;
 	if (bend !== null && bend.duration !== 0 && bend.frameTicks > 1) {
-		slide(at, (bend.target + note.state.transpose) & 0x7f);
+		slide(at, (bend.target + note.state.transpose) & 0x7f, VCMD.PitchBend);
 	}
 
 	return slides;

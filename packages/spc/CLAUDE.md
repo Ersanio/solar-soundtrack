@@ -26,6 +26,7 @@ main thread, and inside an `AudioWorkletGlobalScope`.
 | `slots.ts`           | The slots of driver state a VCMD writes or clears                     |
 | `song-walk.ts`       | Reads a compiled song the way the driver does: what sounds when       |
 | `song-walk-types.ts` | The walk's public model, re-exported from `song-walk.ts`              |
+| `volume.ts`          | The volume a note is written at on each side, and the quietest heard  |
 | `wasm-host.ts`       | Blargg's snes_spc, called directly, and its DSP's voice mute          |
 | `worklet.ts`         | The renderer on the audio thread                                      |
 
@@ -211,14 +212,15 @@ tick that fetches nothing, so each frame's first tick does neither, and a key-on
 
 ## Where a pitch stops being the note
 
-`pitch.ts` is `SetPitch` (`main.asm:484-554`) transcribed, and it is what `SST0513`, `SST0514` and
-`SST0515` are raised on (`web/src/app/state/pitch-range.ts`). Two limits come out of it, and neither is a
+`pitch.ts` is `SetPitch` (`main.asm:484-554`) transcribed, and it is what `SST0513`-`SST0515` and
+`SST0533` are raised on (`web/src/app/state/pitch-range.ts`). Two limits come out of it, and neither is a
 written note's octave. The DSP reads fourteen bits of the pitch register (`SPC_DSP.cpp:436`), so
 once the instrument's multiplier carries a pitch to `$4000` it wraps round low: `@0`'s ×6 from
 o6 f, `@8`'s ×30 from o4 c+. And `SetPitch`'s octave counter counts up to 6, so a note number of
 84 or more, o8 c, sends it round through 255 and the pitch to nothing — which is also where a note
-transposed below o1 c lands. Only `$E4`, `$FA $02`, `$EE`, a vibrato and an arpeggio get a note
-past o6 a, so the walk reports all five, and says when a `$F3`, an arpeggio it cannot follow or a
+transposed below o1 c lands. Only `$E4`, `$FA $02`, `$EE`, a vibrato, an arpeggio and a
+slide get a note past o6 a, so the walk reports all six — a slide's target by `noteSlides`, seven
+bits of it, so one past o7 b is always silent — and says when a `$F3`, an arpeggio it cannot follow or a
 remote body leaves the tuning unknown.
 
 An arpeggio is followed tick by tick, because under one a note's own key-on plays nothing: it

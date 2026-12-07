@@ -6,8 +6,8 @@ other `.spc` rips are meant to join them as readers beside `midi/`, `mod/`, `s3m
 trusting its name.
 
 Depends on `@amk/core` (the MML spellers' tables, `DEFAULT_TRANSPOSE`, the velocity table) and on
-`@amk/spc/instruments` and `@amk/spc/pitch` (the driver's stock instruments and where each stops
-playing true), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
+`@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` (the driver's stock instruments, where each stops
+playing true, and the volume it plays a note at), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
 PCM of each sample planned for BRR; encoding, compiling, walking and playing the result is the
 caller's. It returns **codes and values, never words**: a refusal is an `SmfError`, `ModError`,
 `S3mError`, `XmError`, `ItError` or `UmxError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
@@ -118,7 +118,9 @@ point is struck again there.
   compiler forgets a drum after one hit), `v` from CC7 × CC11 and `vD,N` where the curve moves under
   the note, `y` from CC10 and `$DC` likewise, the `y` whose balance through `PanValues`'s curve is nearest
   GM's constant-power one (`yForBalance`), `$DE` vibrato from CC1 at about 5.5 Hz (left
-  off a note at the edge of its range, which the swing would leave), and `q7X` from the velocity.
+  off a note at the edge of its range, which the swing would leave), and `q7X` from the velocity. A `v` and `q` the driver would square
+  to nothing are raised to the quietest it plays (`audibleVolume`, `SST0535`), the volume first and
+  the velocity where no volume is enough, and a note under a volume of 0 is a rest.
 - **Song-wide.** `w255` and the first `t` open the first channel; later tempos are `t` on that
   channel at their tick, tying a held note across one. CC91 on any kept part is one `$EF`/`$F1` on
   the channels that send it. A loop marker is `/` in every channel, with the tempo restated after
@@ -218,7 +220,7 @@ kept channels play (a library file only where the stock group does not already n
 - **Two driver ticks to a tracker tick**, so the module's BPM is the song's quarter-note BPM (`t` is
   BPM × 0.4096 − 1) and a row at speed 6 a sixteenth; per-tick effects stay exact.
 - **A note** lasts to the next key-on, its sample's end or a silence that lasts, tied through, and is
-  struck again at the loop point, unless it has fallen silent by then for good. Its key is the reference note's plus its semitones, folded by octaves into what
+  struck again at the loop point, unless it has fallen silent by then for good; one silent from its key-on is a rest. Its key is the reference note's plus its semitones, folded by octaves into what
   the instrument plays true.
 - **Sharing.** With `share` (`TrackerSongOptions.share`), channels whose notes never overlap at all
   take turns on one of AddmusicK's: `summarise` computes `clashes` once with no slack, every sample
@@ -229,13 +231,15 @@ kept channels play (a library file only where the stock group does not already n
   the next note needs them. Dropping a sample only takes notes away, so the clashes stay true; the
   loop point never adds one, since a note struck again there into silence is no note.
 - **Volume** is `v` = 255 × √(vol / 64), since the driver squares it (`L_124D`), and a slide is
-  simplified to `vD,N` fades. **Pan** is `y`, the module's pan narrowed by the separation and matched through
+  simplified to `vD,N` fades, a volume above 0 that `q7F`, the song's `w` and the tick's `y` would square to nothing raised to
+  the quietest the driver plays (`SST0535`). **Pan** is `y`, the module's pan narrowed by the separation and matched through
   `PanValues`'s curve (`main.asm:3486`): the `y` whose share of the level on the left is nearest
   the module's. The curve gives a centred note `$51` a side and a hard one `$7F` on one, so each
   tick's volume is scaled by `$7F` over the two sides' sum (`heardAt`, as it2amk does): the sides
   sum alike at every pan, and nothing passes full volume.
   **Pitch** within a note is simplified to ramps written as `$DD` after the piece each starts in,
-  under the same frame rules as the MIDI writer's. **Vibrato** is `$DE` at the player's phase step over
+  under the same frame rules as the MIDI writer's, a target held at what the instrument plays true
+  under the channel's `$EE` (`SST0533`). **Vibrato** is `$DE` at the player's phase step over
   two and the swing it recorded, and `$DF` where it stops. The swing is room the tuning leaves either
   side of the note, and a note still at the edge, which the swing would carry below o1 c or past what
   the instrument plays true, has its vibrato left off (`vibratoIn`, `SST0514`).

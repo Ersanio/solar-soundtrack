@@ -1,6 +1,6 @@
 /**
- * `SST0513`, `SST0514` and `SST0515` — a note pitched past what its instrument can play, and a
- * vibrato or an arpeggio that takes one there.
+ * `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a
+ * vibrato, an arpeggio or a slide that takes one there.
  *
  * From `$4000` the DSP's pitch register wraps round low, and past o7 b or below o1 c the driver's
  * own arithmetic gives it nothing (`@amk/spc/pitch`). Which notes get there turns on the
@@ -10,6 +10,7 @@
  * a remote body that moves the pitch, noise, or an instrument no table holds.
  */
 
+import { hex2 } from '@amk/core/hex';
 import { SST } from '@amk/core/messages/sst';
 import type { CompileResult, Diagnostic, Span } from '@amk/core/types';
 import {
@@ -26,6 +27,7 @@ import {
   SILENT_FROM,
   heardPitch,
   highestTrue,
+  noteSlides,
   pitchFate,
   vibratoReach,
 } from '@amk/spc/pitch';
@@ -79,10 +81,10 @@ export function driverKey(note: WalkNote, tables: InstrumentTables): number | nu
 }
 
 /**
- * The three findings over every note of the pass, each on the note written, once for its own pitch
- * and once for each way its vibrato or arpeggio takes it out. Names are in the frame the note is
- * written in, which is the row the roll draws it on, so `$FA $02 $05 @0 o6 c` is said to be above
- * o5 b.
+ * The four findings over every note of the pass, each on the note written, once for its own pitch,
+ * once for each way its vibrato or arpeggio takes it out and once for each command that slides it
+ * out. Names are in the frame the note is written in, which is the row the roll draws it on, so
+ * `$FA $02 $05 @0 o6 c` is said to be above o5 b.
  */
 export function pitchRange(
   timeline: SongTimeline,
@@ -153,6 +155,29 @@ export function pitchRange(
           : SST['0513.high'](name(highest), instrument, heard(own.register)),
         mapped.span,
       );
+    }
+
+    // A slide off a note `SST0513` reports adds nothing; under an arpeggio the steps set the pitch.
+    if (note.key !== null && own.fate === 'true' && !state.arpeggio) {
+      for (const slide of noteSlides(note, key)) {
+        const reached = pitchFate(slide.target * SEMITONE + state.fineTune, multiplier, sub);
+        if (reached.fate === 'true') {
+          continue;
+        }
+
+        // Seven bits of target stop at o11 g, and `SetPitch` places nothing from o8 c up, so a
+        // slide past the driver's range is silent and never lands somewhere else.
+        const command = `$${hex2(slide.vcmd)}`;
+        const target = name(slide.target);
+        report(
+          `slide:${at}:${slide.vcmd}`,
+          'SST0533',
+          reached.fate === 'wraps'
+            ? SST['0533.wraps'](command, target, instrument, heard(reached.register))
+            : SST['0533.silent'](command, target),
+          mapped.span,
+        );
+      }
     }
 
     if (steps !== null) {

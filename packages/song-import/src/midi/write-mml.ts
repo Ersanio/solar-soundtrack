@@ -29,6 +29,7 @@ import { hex2 } from "@amk/core/hex";
 import { octaveFor, spellNote } from "@amk/core/mml-text";
 import type { InstrumentTables } from "@amk/spc/instruments";
 import { highestTrue } from "@amk/spc/pitch";
+import { audibleVolume } from "@amk/spc/volume";
 import { spellRestTicks, spellTicks } from "../mml/lengths";
 import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
 import { type DrumSound, GM_PROGRAMS } from "./gm";
@@ -105,6 +106,27 @@ export function velocityNybble(velocity: number): number {
 	}
 
 	return best;
+}
+
+/** The master volume every song is written at. */
+const MASTER = 255;
+
+/** The velocity `q7X` plays at under the N-SPC table. */
+const velocityOf = (q: number): number => VELOCITY_VALUES[NSPC_VELOCITY_OFFSET + q];
+
+/**
+ * A note's `q` and `v`, raised to the quietest the driver plays at `y` where they would square to
+ * nothing (`SST0535`): the volume first, then the velocity where no volume is enough.
+ */
+function audible(q: number, volume: number, pan: number): { q: number; volume: number } {
+	for (let x = q; x < 16; x++) {
+		const raised = audibleVolume(velocityOf(x), volume, MASTER, pan);
+		if (raised !== null) {
+			return { q: x, volume: raised };
+		}
+	}
+
+	return { q, volume };
 }
 
 /** The MIDI keys a stock instrument plays true: the written range, less its transposition and its pitch ceiling. */
@@ -299,12 +321,22 @@ function planPart(
 		warnings.push({ code: "shifted", part: part.id, octaves: shift });
 	}
 
+	const volumeOf = (tick: number): number =>
+		Math.round((255 * valueAt(channel.volume, tick) * valueAt(channel.expression, tick)) / (127 * 127));
+	// GM pans at constant power, the left cos θ and the right sin θ over CC10's quarter turn.
+	const panOf = (tick: number): number => {
+		const angle = (valueAt(channel.pan, tick) / 127) * (Math.PI / 2);
+		return yForBalance(Math.cos(angle) / (Math.cos(angle) + Math.sin(angle)));
+	};
 	let folded = 0;
 	const notes: Written[] = [];
 	for (const s of snapped) {
 		const instrument = instrumentOf(s.note);
 		const length = s.end - s.start;
-		if (length <= 0) {
+		const startTick = s.note.start;
+		const endTick = Math.max(startTick, s.note.end - 1);
+		// A note the file plays at no volume is a rest.
+		if (length <= 0 || (volumeOf(startTick) === 0 && volumeOf(endTick) === 0)) {
 			continue;
 		}
 
@@ -330,15 +362,6 @@ function planPart(
 			}
 		}
 
-		const startTick = s.note.start;
-		const endTick = Math.max(startTick, s.note.end - 1);
-		const volumeOf = (tick: number): number =>
-			Math.round((255 * valueAt(channel.volume, tick) * valueAt(channel.expression, tick)) / (127 * 127));
-		// GM pans at constant power, the left cos θ and the right sin θ over CC10's quarter turn.
-		const panOf = (tick: number): number => {
-			const angle = (valueAt(channel.pan, tick) / 127) * (Math.PI / 2);
-			return yForBalance(Math.cos(angle) / (Math.cos(angle) + Math.sin(angle)));
-		};
 		// A vibrato swings either side of the note, so one at the edge of the range would leave it.
 		const bytes = [emitted(key, instrument), ...pieces.flatMap((piece) => (piece.slide ? [piece.slide.target] : []))];
 		const range = isDrum(instrument) ? null : keyRange(instrument, tables);
@@ -346,17 +369,21 @@ function planPart(
 			range !== null &&
 			bytes.some((byte) => byte <= emitted(range.low, instrument) || byte >= emitted(range.high, instrument));
 		const modulation = edge ? 0 : valueAt(channel.modulation, startTick);
+		const pan = panOf(startTick);
+		const panEnd = panOf(endTick);
+		const { q, volume } = audible(velocityNybble(s.note.velocity), volumeOf(startTick), pan);
+		const endVolume = volumeOf(endTick);
 		notes.push({
 			start: s.start,
 			end: s.end,
 			instrument,
 			key,
 			pieces,
-			q: velocityNybble(s.note.velocity),
-			volume: volumeOf(startTick),
-			volumeEnd: volumeOf(endTick),
-			pan: panOf(startTick),
-			panEnd: panOf(endTick),
+			q,
+			volume,
+			volumeEnd: endVolume === 0 ? 0 : (audibleVolume(velocityOf(q), endVolume, MASTER, panEnd) ?? endVolume),
+			pan,
+			panEnd,
 			vibrato: modulation === 0 ? 0 : vibratoBytes(modulation, tempoAt(s.start)),
 		});
 	}
@@ -866,7 +893,7 @@ export function writeSong(
 		);
 		if (index === 0) {
 			writer.opening([
-				"w255",
+				`w${MASTER}`,
 				`t${tempos[0].tempo}`,
 				...(echoMask !== 0 ? [`$EF $${hex2(echoMask)} $28 $28`, ECHO] : []),
 			]);

@@ -7,9 +7,9 @@ import type { Command } from '@amk/tokens';
 import type { CommandGlyph } from '../../../editor/command-palette/command-icon';
 import { glyphOf } from '../../../editor/command-palette/glyph-of';
 import { definedAt, notePreceding } from '../../../state/commands-in-force';
-import { DriverStore } from '../../../state/driver-store';
 import { EditorRequests } from '../../../state/editor-requests';
 import { EditorStore } from '../../../state/editor-store';
+import { sideVolumes } from '@amk/spc/volume';
 import { CommandChip } from '../command-chip/command-chip';
 import { NoteLength } from '../note-length/note-length';
 import { NotePalette, type NotePaletteModel } from '../note-palette/note-palette';
@@ -19,7 +19,7 @@ import { pitchEnvelopeLines } from './pitch-envelope';
 import { slideLines } from './slide-target';
 import { tremoloLine } from './tremolo-dip';
 import { vibratoLine } from './vibrato-swing';
-import { panLines, sideVolumes, volumeLine } from './voice-volume';
+import { panLines, volumeLine } from './voice-volume';
 
 /** One command acting on the note, drawn as the palette draws it. */
 interface Acting {
@@ -76,8 +76,6 @@ export class NoteCommand {
   private readonly store = inject(EditorStore);
 
   private readonly requests = inject(EditorRequests);
-
-  private readonly drivers = inject(DriverStore);
 
   readonly command = input.required<Command>();
 
@@ -219,6 +217,7 @@ export class NoteCommand {
 
     const written = this.store.notesByAddress().get(pass.address)?.written;
     const volumes = sideVolumes(pass);
+    const volume = volumeLine(volumes);
     const fading = this.store
       .commandsInForce()(pass)
       .some((command) => command.vcmd === VCMD.VolumeFade || command.vcmd === VCMD.PanFade);
@@ -226,16 +225,11 @@ export class NoteCommand {
       transpositionLine(pass, written),
       arpeggioLine(pass, written),
       ...pitchEnvelopeLines(pass, written),
-      ...slideLines(
-        pass,
-        written,
-        this.drivers.instruments(),
-        this.store.timeline()?.customInstruments ?? [],
-      ),
+      ...slideLines(pass, written),
       vibratoLine(pass, written),
       ...pitchCaveats(pass),
-      volumeLine(volumes),
-      fading && volumes !== null
+      volume,
+      fading && volume !== null
         ? $localize`:@@inspector.note-volume.after-fade:inspector.note-volume.after-fade`
         : null,
       tremoloLine(pass),

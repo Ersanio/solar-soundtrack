@@ -27,12 +27,13 @@
  * its samples need.
  */
 
-import { NOTE_MIN } from "@amk/core/hardcoded-tables";
+import { NOTE_MIN, NSPC_VELOCITY_OFFSET, VELOCITY_VALUES } from "@amk/core/hardcoded-tables";
 import { hex2 } from "@amk/core/hex";
 import { octaveFor, spellNote } from "@amk/core/mml-text";
 import { spellRestTicks, spellTicks } from "../mml/lengths";
-import { PAN_VALUES, simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
-import { SEMITONE, setPitchWide } from "@amk/spc/pitch";
+import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
+import { SEMITONE, highestTrue, setPitchWide } from "@amk/spc/pitch";
+import { PAN_VALUES, audibleVolume } from "@amk/spc/volume";
 import { type Clashes, packChannels } from "../mml/channels";
 import { type ChannelTicks, type TrackerPlay, type TrackerSong, channelTicks } from "./model";
 import { HIGHEST_KEY, type Tuning, baseRegister, playsTrue, plannedFrames, tuningFor } from "./samples";
@@ -46,6 +47,8 @@ const FIRST_CUSTOM = 30;
 const ONE_FRAME = 0x7f;
 /** Full gate and velocity: a tracker note sounds until the next one. */
 const Q = "q7F";
+/** The velocity {@link Q} plays at under the N-SPC table. */
+const VELOCITY = VELOCITY_VALUES[NSPC_VELOCITY_OFFSET + 0x0f];
 /** Rows to a line of text. */
 const ROWS_A_LINE = 16;
 /** How far, in `v` units, a run of fades may stray from the slide it stands for: wide enough that a slide over many rows is one fade. */
@@ -135,8 +138,6 @@ export function notesOf(
 ): Note[] {
 	const notes: Note[] = [];
 	let current: Note | null = null;
-	/** `current` was opened at `split` rather than by a key-on. */
-	let restruck = false;
 	const close = (at: number): void => {
 		if (current) {
 			// A volume of 0 to the end of the note is a cut: the note ends where the silence starts.
@@ -146,8 +147,8 @@ export function notesOf(
 			}
 
 			current.end = last;
-			// Struck again at `split` into a silence that lasts, it is no note: the cut came before the split.
-			const silent = restruck && last === current.start + 1 && ch.volume[current.start] === 0;
+			// Silent from its start, it is no note but a rest, as one struck again at `split` after the cut is.
+			const silent = last === current.start + 1 && ch.volume[current.start] === 0;
 			if (current.end > current.start && !silent) {
 				notes.push(current);
 			}
@@ -160,7 +161,6 @@ export function notesOf(
 		const sounding = ch.sample[t] > 0;
 		if (ch.keyOn[t] || (t === split && sounding && current)) {
 			close(t);
-			restruck = !ch.keyOn[t];
 			if (sounding && playable(ch.sample[t])) {
 				current = { start: t, end: t + 1, sample: ch.sample[t] };
 			}
@@ -307,6 +307,8 @@ interface Context {
 	samples: ReadonlyMap<number, SongSample>;
 	baseHzOf: (sample: number) => number;
 	separation: number;
+	/** The song's `w`. */
+	master: number;
 	/** The tempo token due at a tick on this channel: the first channel's changes, none on the others. */
 	tempoAt: (tick: number) => string | null;
 	rowStarts: readonly number[];
@@ -450,9 +452,14 @@ class ChannelWriter {
 		return key + pitch[t] - Math.round(pitch[note.start]);
 	}
 
-	/** `v` for a note on tick `t`: raised by the tremolo's swing, which `$E5` takes back down. */
+	/**
+	 * `v` for a note on tick `t`: raised by the tremolo's swing, which `$E5` takes back down, and a
+	 * volume above 0 to the quietest the driver plays at the tick's `y` (`SST0535`).
+	 */
 	private volumeIn(note: Note, t: number): number {
-		return volumeOf(Math.min(64, this.ctx.ticks.volume[t] + (this.tremolos.get(note)?.swing ?? 0)));
+		const volume = volumeOf(Math.min(64, this.ctx.ticks.volume[t] + (this.tremolos.get(note)?.swing ?? 0)));
+		const pan = panOf(this.ctx.ticks.pan[t], this.ctx.separation);
+		return volume === 0 ? 0 : (audibleVolume(VELOCITY, volume, this.ctx.master, pan) ?? volume);
 	}
 
 	/**
@@ -659,9 +666,12 @@ class ChannelWriter {
 		const slides = new Map<number, { duration: number; target: number }>();
 		const ramps = simplify(pitch, PITCH_TOLERANCE);
 		let was = Math.round(ramps[0].value);
+		// A slide stops at what the instrument plays true under the channel's fine tune (`SST0533`).
+		const tuning = this.ctx.samples.get(note.sample)?.tuning;
+		const top = tuning ? Math.min(HIGHEST_KEY, highestTrue(tuning.multiplier, tuning.sub, this.fineTune)) : HIGHEST_KEY;
 		for (let i = 0; i + 1 < ramps.length; i++) {
-			const target = Math.round(ramps[i + 1].value);
-			if (!arpeggio && target !== was && target >= 0 && target <= HIGHEST_KEY) {
+			const target = Math.min(top, Math.round(ramps[i + 1].value));
+			if (!arpeggio && target !== was && target >= 0) {
 				slides.set(ramps[i].tick, { duration: (ramps[i + 1].tick - ramps[i].tick) * DRIVER_TICKS, target });
 				was = target;
 			}
@@ -922,6 +932,7 @@ export function writeTrackerSong(
 			samples,
 			baseHzOf: (sample) => song.samples[sample - 1]?.baseHz ?? 0,
 			separation: options.separation,
+			master,
 			tempoAt: (tick) => (i === 0 ? (changes.get(tick) ?? null) : null),
 			rowStarts: play.rowStarts,
 			folded,

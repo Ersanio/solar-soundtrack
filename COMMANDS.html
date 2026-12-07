@@ -2801,7 +2801,10 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>$C6</code> tie keys nothing on, so ties written after the command extend it frame by
           frame, until the next key-on overwrites
           <code>$90+x</code> (<code>main.asm:465-466</code>):
-          <code>a96 $DD $00 $FF $80^1^4^16^192</code> has 1 + 95 + 95 + 60 = 251 ticks.
+          <code>a96 $DD $00 $FF $80^1^4^16^192</code> has 1 + 95 + 95 + 60 = 251 ticks. The target
+          is seven bits of <code>$02b1</code> (<code>main.asm:2719</code>), placed by
+          <code>SetPitch</code> as a note is: Solar Soundtrack reports one past the instrument's
+          highest true pitch, or past o7 b where the driver plays nothing, as <code>SST0533</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>
@@ -3017,7 +3020,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           stepped at <code>:2785-2791</code>. The voice volume is then rebuilt at
           <code>L_124D</code> (<code>main.asm:3463-3474</code>) from channel volume × note velocity
           × master volume, squared and halved, before pan and <code>!VolumeMult</code> are applied
-          at <code>L_1036</code>.
+          at <code>L_1036</code>. Small figures round to nothing: at the default velocity and master
+          volume, <code>v43</code> writes <code>VxVOL</code> 0 on both sides and <code>v44</code> 1.
+          Solar Soundtrack reports a note silent on both sides throughout as <code>SST0535</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>Emitted by <code>v</code>. XX of <code>$E8</code> ÷ tempo ratio.</dd>
@@ -3102,7 +3107,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           <code>$0300+x</code> (0 = no envelope), the delay from <code>$0301+x</code>; for
           <code>$EC</code> the starting pitch is first moved by −ZZ so the bend arrives on the
           written note; <code>CalcPortamentoDelta</code> does the rest. <code>$FE</code> zeroes
-          <code>$0300+x</code>.
+          <code>$0300+x</code>. Solar Soundtrack reports a slide that ends past the instrument's
+          range as <code>SST0533</code>, and an <code>$EC</code> whose note keys off before the bend
+          arrives on it as <code>SST0534</code>.
         </dd>
         <dt>Compiler</dt>
         <dd>XX and YY ÷ tempo ratio.</dd>

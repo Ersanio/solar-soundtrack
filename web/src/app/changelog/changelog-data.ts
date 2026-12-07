@@ -15,6 +15,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'Add warning for pitch bends cut off by the next note or played on a rest, with a fix (SST0520, can be suppressed)',
       'Add warnings for commands whose values do nothing or break the song, most with a fix (SST0521–SST0527, can be suppressed)',
       'Add warnings for echo filters, remote code and instruments that do not play as written (SST0528–SST0532, can be suppressed)',
+      "Add warnings for slides past an instrument's range, cut-off pitch envelopes and silent notes (SST0533–SST0535, can be suppressed)",
       'Note inspector shows the pitch a pitch bend slides to',
       'Note inspector shows the pitches an arpeggio plays',
       "Note inspector shows a note's transposed pitch, pitch envelope, tremolo, volume and panning",

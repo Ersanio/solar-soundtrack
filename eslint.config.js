@@ -119,7 +119,7 @@ module.exports = defineConfig([
   //   compiler → core
   //   spc      → core
   //   tokens   → core, and two modules of spc
-  //   import   → core, and spc's instrument tables and pitch maths
+  //   import   → core, and spc's instrument tables, pitch and volume maths
   //   optimize → core, compiler, tokens and spc
   //
   // `$localize` is no exception: it is a global the host provides, not an
@@ -188,10 +188,11 @@ module.exports = defineConfig([
         '@amk/spc/*',
         '!@amk/spc/instruments',
         '!@amk/spc/pitch',
+        '!@amk/spc/volume',
         '@amk/optimize/*',
         ...FRAMEWORKS,
       ],
-      'An importer writes MML text; it may read the stock instruments and their pitch range from @amk/spc, and nothing else.',
+      'An importer writes MML text; it may read the stock instruments, their pitch range and the volume arithmetic from @amk/spc, and nothing else.',
     ),
   },
 

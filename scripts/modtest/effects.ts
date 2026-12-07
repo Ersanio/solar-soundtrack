@@ -1,6 +1,7 @@
-/** `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted. */
+/** `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted. */
 
 import { NOTE_MIN } from "@amk/core/hardcoded-tables";
+import { sideVolumes } from "@amk/spc/volume";
 import { check, section } from "../harness";
 import {
 	type Cell,
@@ -112,6 +113,31 @@ section("effects: volume");
 		centred[0]?.state.volume === 226,
 		String(centred[0]?.state.volume),
 	);
+}
+
+{
+	// Centred, C01 is v28, which the driver squares to nothing at q7F and w255 (`SST0535`).
+	const imp = one(
+		[
+			[0, 0, note({ effect: 0xc, param: 0x01 })],
+			[4, 0, note({ effect: 0xc, param: 0x00 })],
+			[8, 0, note()],
+		],
+		{ separation: 0 },
+	);
+	const walked = played(imp.song, 0);
+	const sides = walked[0] ? sideVolumes(walked[0]) : null;
+	check(
+		"a note too quiet to play is raised to the quietest the driver plays, v34",
+		walked[0]?.state.volume === 34 && sides !== null && sides.left > 0,
+		`${walked[0]?.state.volume} ${JSON.stringify(sides)}`,
+	);
+	check(
+		"a note struck at C00 is a rest",
+		walked.map((n) => n.tick).join() === "0,96",
+		walked.map((n) => n.tick).join(),
+	);
+	check("and neither raises anything", problems(imp.song).length === 0, problems(imp.song).join("; "));
 }
 
 {

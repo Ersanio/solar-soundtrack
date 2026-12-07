@@ -7,10 +7,11 @@ import { keyName } from '../../../editor/views/piano-roll/roll-layout';
 const KEY_ZERO = 0x80;
 
 /**
- * Where an attack starts the note and when the slide runs, then whether the note keys off before it
+ * Where an attack starts the note and when the slide runs, then whether a release keys off before it
  * arrives — the window `bendShortfall` judges a `$DD` against, measured from the key-on, which arms
- * the envelope (`main.asm:465-481`). Where it slides to is the slide line's. Nothing for a drum,
- * noise, an arpeggio or a remote body that moves the pitch, as there.
+ * the envelope (`main.asm:465-481`). An attack cut off short of the note is `SST0534`'s, and where
+ * it slides to is the slide line's. Nothing for a drum, noise, an arpeggio or a remote body that
+ * moves the pitch, as there.
  */
 export function pitchEnvelopeLines(note: WalkNote, written: number | undefined): string[] {
   const { state } = note;
@@ -48,11 +49,13 @@ export function pitchEnvelopeLines(note: WalkNote, written: number | undefined):
   }
 
   const gate = note.gateTicks;
+  if (!envelope.release) {
+    return lines;
+  }
+
   if (delay >= gate) {
     lines.push(
-      !envelope.release && from !== null
-        ? $localize`:@@inspector.note-envelope.keys-off-at-start:inspector.note-envelope.keys-off-at-start ${gate}:gate: ${from}:start:`
-        : $localize`:@@inspector.note-envelope.keys-off-before-it-moves:inspector.note-envelope.keys-off-before-it-moves ${gate}:gate:`,
+      $localize`:@@inspector.note-envelope.keys-off-before-it-moves:inspector.note-envelope.keys-off-before-it-moves ${gate}:gate:`,
     );
   } else if (delay + length > gate) {
     lines.push(

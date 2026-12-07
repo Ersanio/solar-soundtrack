@@ -162,16 +162,18 @@ anything: the prefix is the claim that AddmusicK would say nothing here.
 
 That is the band less the parser's own `SST0505` and `SST0509` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
 `SST0500`/`SST0501`, `SST0506`-`SST0508` and `SST0517`-`SST0532` here, `SST0502` in `@amk/spc`, `SST0503` and
-`SST0510`-`SST0512` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Fourteen of these twenty-seven are `severe` because what
+`SST0510`-`SST0516` and `SST0533`-`SST0535` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Nineteen of these thirty-four are `severe` because what
 they report compiles cleanly and then misbehaves on playback, but the severity is a property of each
 rather than of the range — `SST0504` is `info`, since nothing about that song misbehaves anywhere,
-and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530` and `SST0532` are plain warnings, since a song a semitone out plays perfectly
+and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530`, `SST0532`, `SST0534` and `SST0535` are plain warnings, since a song a semitone out plays perfectly
 well, an arpeggio's earlier loop points are bytes the driver steps over, an `$FB` count that
 disagrees with its notes stands beside the error AddmusicK already raises there, saying why, a
 slide cut off by the next note still plays, only short of its target, and a vibrato that never moves,
 a fade that never runs, a `y` surround that compiles to another, an echo delay past `$0F`, a `$F5`
 a later `$F1` loads over, a filter that may crackle only on a loud echo, a remote call that runs
-nothing and an `@19` that changes no instrument each play something the porter can hear and keep.
+nothing, an `@19` that changes no instrument and an `$EC` the key-off cuts short each play something
+the porter can hear and keep, and a note whose volume works out to 0 is as often a part silenced on
+purpose as a mistake.
 
 There is one blind spot, left alone deliberately: a replacement collapses everything it expands to
 onto its use site, so a `$F5` and a `$F1` written inside the _same_ macro share a `span.start` and

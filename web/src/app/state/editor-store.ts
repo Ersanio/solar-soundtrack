@@ -26,8 +26,10 @@ import { commandsInForceOf } from './commands-in-force';
 import { type TimelineCommand, commandTimeline } from './command-timeline';
 import { type SongClock, songClock } from './song-clock';
 import { ClockMeasurer, tempoDiagnostic } from './clock-measurer';
+import { pitchEnvelopeCuts } from './pitch-envelope-cut';
 import { pitchRange } from './pitch-range';
 import { silentArpeggioNotes } from './silent-arpeggio';
+import { silentNotes } from './silent-notes';
 import { repeatSettings, repeatTempo } from './repeat-carry';
 import { caretPosition, downloadBlob, errorMessage } from '../util/format';
 import { dropHeld, keepDraft, openDraft, parsing, settleDraft } from './draft-guard';
@@ -222,6 +224,8 @@ export class EditorStore {
         ? pitchRange(timeline, compiled.result, instruments)
         : []), // Notes, vibratos and arpeggios past what the instrument can play
       ...(timeline ? silentArpeggioNotes(timeline, this.result()?.noteMap ?? []) : []), // Notes an arpeggio never keys on
+      ...(timeline ? pitchEnvelopeCuts(timeline, this.result()?.noteMap ?? []) : []), // Notes that key off before an $EC brings them in
+      ...(timeline ? silentNotes(timeline, this.result()?.noteMap ?? []) : []), // Notes whose volume works out to 0
       // The driver cannot keep up with the tempo. It stands on the last
       // measurement rather than only on one taken from the current bytes, which
       // is what stops it blinking out on every keystroke; the span comes from

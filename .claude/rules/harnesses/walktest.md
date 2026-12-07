@@ -254,10 +254,15 @@ included, so a tied note with no delay moves on every tick it sounds.
 
 ### `voice-volume.ts`
 
-The volume the note inspector says a note plays at on each side (`note-command/voice-volume.ts`),
-held to voice 0's `VxVOL` pair on the running driver: velocity, `v`, `w`, the pan table at both
-ends and between, each surround bit and both, and `$FA $03` including the multiplier that carries
-past eight bits.
+The volume the note inspector says a note plays at on each side (`@amk/spc/volume`'s `sideVolumes`), held to
+voice 0's `VxVOL` pair on the running driver: velocity, `v`, `w`, the pan table at both ends and
+between, each surround bit and both, `$FA $03` including the multiplier that carries past eight
+bits, and the squaring that rounds `v43` to 0 at the default velocity and master volume where
+`v44` is 1, which `audibleVolume`, the importers' floor, finds too. On that, `SST0535` (`state/silent-notes.ts`): `v0`, `v43`, `w0`, a quiet velocity under
+a quiet volume, a drum and a surround note are silent, a `[ ]2` once; not where one pass is heard,
+where the volume is raised inside the note's tie, under a fade, where another channel changes the
+master volume while the note sounds or on its key-on tick, under a pan past the table, or under
+remote code.
 
 ### `arpeggio.ts`
 
@@ -312,7 +317,14 @@ away from the note and an `$EC` into it, an `$EB $F4` on o1 c that wraps **up** 
 silence, an `$EC` from below o1 c that starts wrapped and slides **down**, `@2` named from its
 written pitch, a target past `@1`'s highest true pitch, and an envelope with a `$DD` behind it
 starting from the envelope's end. Nothing for a drum, under noise, or for a `$DD` in a one-tick
-frame.
+frame. The line names the target alone: one past the range is `SST0533`, on the note, named by the
+command — the `$EB` and `$DD` to `@1`'s o7 a above, the `$EB` up to o10 g+ silent — once for a
+`[ ]2`, and not for a slide in range, off a note `SST0513` already reports, or under an arpeggio.
+`SST0534` is an `$EC` the key-off cuts short, held to the driver as well: keyed off before it moves,
+`$02b1+x` holds the start until the key-off; keyed off while it slides, it never reaches the note;
+and where it arrives, nothing is raised and the driver gets there. A tie lengthens the note judged,
+a `[ ]2` is one finding, and an `$EB`, an attack starting below o1 c, a drum and a note under an
+arpeggio are not judged.
 
 ### `tempo-shortfall.ts`
 

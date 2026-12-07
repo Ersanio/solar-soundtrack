@@ -15,8 +15,8 @@ true.
 
 - **It writes text, and a module's samples as PCM.** No encoder, compile, walk or player: the
   dialogs, `miditest`, `modtest`, `s3mtest`, `xmtest` and `ittest` do that with what it returns. It reads
-  `@amk/spc/instruments` and `@amk/spc/pitch` for the stock instruments' ranges and the driver's pitch
-  arithmetic, and the lint boundary allows nothing more, so a module's samples are planned here (`planSample`) and encoded by the
+  `@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` for the stock instruments' ranges and the driver's pitch
+  and volume arithmetic, and the lint boundary allows nothing more, so a module's samples are planned here (`planSample`) and encoded by the
   caller (`@amk/spc/brr-encode`).
 - **Codes, not words.** A refusal is an `SmfError`, `ModError`, `S3mError`, `XmError`, `ItError` or `UmxError` code, a warning an
   `ImportWarning` or `TrackerImportWarning`; `import-text.ts` words them under the `import` i18n group.
@@ -24,9 +24,12 @@ true.
   options; `writeMidi` takes the grid, the parts kept and their instruments and runs on every
   change. A part's `id` does not depend on any option, so a choice survives a new grid.
 - **A written song raises no problem.** Whatever the file, the song compiles and the editor's
-  diagnostics — `SST0502`, `SST0507`, `SST0511`, `SST0513`-`SST0515`, `AMK0141`/`AMK0142`, `AMK0200`
+  diagnostics — `SST0502`, `SST0507`, `SST0511`, `SST0513`-`SST0515`, `SST0533`-`SST0535`, `AMK0141`/`AMK0142`, `AMK0200`
   — stay quiet. `miditest`'s `stress` section is the net for that; a fix to the writer that a
   diagnostic catches belongs there as well as in the section it is about.
+- **Every note written is heard.** One the driver would square to nothing is raised to the quietest
+  it plays (`audibleVolume`), and one the file plays at a volume of 0 is a rest rather than a `v0`
+  note, which `SST0535` would report.
 - **Ticks.** Times are file ticks until the writer and driver ticks after it; the snap grid is in
   driver ticks.
 - **A module is two driver ticks to a tracker tick**, so its BPM is the song's quarter-note BPM and its

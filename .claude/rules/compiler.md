@@ -45,8 +45,9 @@ driver's table (`SST0524`), `y`'s surround argument of 2 (`SST0525`), an echo de
 instrument table (`SST0531`) and an `@19` or `@20` (`SST0532`) — a `$F5` a later `$F1` loads over
 (`SST0528`), a `$F5` the DSP's own sums can wrap on (`SST0529`), a remote call that points at no
 body (`SST0509`) or of no type, or whose body holds nothing (`SST0530`), and a note pitched past
-what its instrument can play or a vibrato or an arpeggio that takes one there (`SST0513`-`SST0515`),
-a note an arpeggio never keys on (`SST0516`), and an `$FB` whose count disagrees with the notes
+what its instrument can play or a vibrato, an arpeggio or a slide that takes one there
+(`SST0513`-`SST0515`, `SST0533`), a note an arpeggio never keys on (`SST0516`), one that keys off
+before its `$EC` brings it in (`SST0534`), one whose volume works out to 0 (`SST0535`), and an `$FB` whose count disagrees with the notes
 written after it (`SST0518`, beside the AMK0151, AMK0152 or AMK0155 AddmusicK raises there without
 saying why) are `SST05xx`, which is
 also where a finding goes when the reference does not

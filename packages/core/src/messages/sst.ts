@@ -134,4 +134,15 @@ export const SST = {
 		$localize`:@@sst.0531.undefined-none:sst.0531.undefined-none ${byte}:byte: ${instrument}:instrument:`,
 	// parser.ts:1937 emits a `$DA` only for @0-@18, `@@n` and @30 up; :1978 records the instrument anyway.
 	"0532": (instrument: number) => $localize`:@@sst.0532:sst.0532 ${instrument}:instrument:`,
+	// main.asm:2719-2764: a slide's target is seven bits of `$02b1`, which `SetPitch` places as it does a note.
+	"0533.wraps": (command: string, pitch: string, instrument: string, heard: string) =>
+		$localize`:@@sst.0533.wraps:sst.0533.wraps ${command}:command: ${pitch}:pitch: ${instrument}:instrument: ${heard}:heard:`,
+	"0533.silent": (command: string, pitch: string) =>
+		$localize`:@@sst.0533.silent:sst.0533.silent ${command}:command: ${pitch}:pitch:`,
+	// main.asm:465-481: the key-on arms the envelope, which starts `semitones` from the note and slides into it.
+	"0534.start": (gate: number, start: string) =>
+		$localize`:@@sst.0534.start:sst.0534.start ${gate}:gate: ${start}:start:`,
+	"0534.short": (gate: number, end: number) => $localize`:@@sst.0534.short:sst.0534.short ${gate}:gate: ${end}:end:`,
+	// main.asm:2830-2910, 3463-3474: velocity × volume × master volume, squared, then scaled by the pan table.
+	"0535": () => $localize`:@@sst.0535:sst.0535`,
 };
