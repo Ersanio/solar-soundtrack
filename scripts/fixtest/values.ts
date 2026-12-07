@@ -1,4 +1,4 @@
-/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, and a `$F5`'s last coefficient a step off `$80`. */
+/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written `$FE`. */
 
 import { check, section } from "../harness";
 import { expectFix, expectNoFix, sameBytes, song } from "./support";
@@ -51,3 +51,13 @@ expectNoFix(
 	'#amk 2\n"lt=$80"\n#0 @0 $F5 $7F $00 $00 $00 $00 $00 $00 lt o4 c4',
 	"SST0529",
 );
+
+section("a tremolo depth that freezes the song is written $FE, which the read-ahead steps over in line");
+expectFix("$FF", "#amk 2\n#0 @0 o4 a8 $E5 $00 $12 $FF a8", "SST0536", "#amk 2\n#0 @0 o4 a8 $E5 $00 $12 $FE a8");
+expectFix(
+	"a depth that lands on v255's $FF",
+	"#amk 2\n#0 @0 o4 a8 $E5 $00 $12 $E7 v255 a8",
+	"SST0536",
+	"#amk 2\n#0 @0 o4 a8 $E5 $00 $12 $FE v255 a8",
+);
+expectNoFix("a depth a replacement wrote", '#amk 2\n"dep=$FF"\n#0 @0 o4 a8 $E5 $00 $12 dep a8', "SST0536");

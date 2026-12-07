@@ -12,6 +12,7 @@ import { echoHazards } from "@amk/tokens/echo-hazards";
 import { remoteHazards } from "@amk/tokens/remote-hazards";
 import { applied } from "../../web/src/app/output/diagnostics-list/fixes/fix-diff";
 import { type Fix, type FixContext, fixesFor } from "../../web/src/app/output/diagnostics-list/fixes/fixes";
+import { readAheadHangs } from "../../web/src/app/state/read-ahead-hang";
 import { repeatSettings, repeatTempo } from "../../web/src/app/state/repeat-carry";
 import { check, stubFetch } from "../harness";
 
@@ -51,6 +52,7 @@ export function song(text: string): Song {
 		...(timeline ? unreachableChannels(timeline, result.noteMap ?? []) : []),
 		...(timeline ? repeatTempo(timeline, result.commandMap ?? []) : []),
 		...(timeline ? repeatSettings(timeline, { result, text }) : []),
+		...(timeline ? readAheadHangs(timeline, { result, aramAddress: ARAM }) : []),
 	];
 	return {
 		text,

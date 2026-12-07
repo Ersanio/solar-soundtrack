@@ -145,4 +145,7 @@ export const SST = {
 	"0534.short": (gate: number, end: number) => $localize`:@@sst.0534.short:sst.0534.short ${gate}:gate: ${end}:end:`,
 	// main.asm:2830-2910, 3463-3474: velocity × volume × master volume, squared, then scaled by the pan table.
 	"0535": () => $localize`:@@sst.0535:sst.0535`,
+
+	"0536.depth": () => $localize`:@@sst.0536.depth:sst.0536.depth`,
+	"0536.lands": (depth: string) => $localize`:@@sst.0536.lands:sst.0536.lands ${depth}:depth:`,
 };

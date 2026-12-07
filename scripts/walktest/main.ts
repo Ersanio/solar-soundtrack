@@ -72,6 +72,7 @@ await runSections([
 	["driver-key-off", () => import("./driver-key-off")],
 	["vibrato", () => import("./vibrato")],
 	["tremolo", () => import("./tremolo")],
+	["read-ahead-hang", () => import("./read-ahead-hang")],
 	["voice-volume", () => import("./voice-volume")],
 	["arpeggio", () => import("./arpeggio")],
 	["pitch-range", () => import("./pitch-range")],

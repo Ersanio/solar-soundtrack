@@ -380,6 +380,25 @@ export interface LoopRun {
 	passes: readonly { tick: number; ticks: number }[];
 }
 
+/**
+ * A key-off read-ahead that never returns: `ShouldSkipKeyOff` met a byte whose
+ * `CommandLengthTable` entry is 0, added it to its pointer and read the same
+ * byte again (`main.asm:3032-3039`). The driver is stuck inside one tick, so the
+ * song stops there. Only `$FF` has a length of 0, and only `$E5`'s depth puts
+ * one where the read-ahead looks, the table giving `$E5` three bytes of its four.
+ */
+export interface ReadAheadHang {
+	/** The tick of the frame whose key-off check runs it. */
+	tick: number;
+	channel: number;
+	/** ARAM address the read-ahead started from, just past the frame's note byte. */
+	from: number;
+	/** ARAM address of the zero-length byte it loops on. */
+	at: number;
+	/** ARAM address of every byte it stepped over as `$E5` on the way, in order. */
+	stepped: readonly number[];
+}
+
 export interface SongTimeline {
 	/** Sorted by tick, then by channel. */
 	notes: readonly WalkNote[];
@@ -470,6 +489,11 @@ export interface SongTimeline {
 	 * is a full-walk figure. A reader that draws clips at {@link ticks} itself.
 	 */
 	loops: readonly LoopRun[];
+	/**
+	 * Every frame whose key-off read-ahead loops forever, in walk order. The walk
+	 * plays on past one, where the driver does not.
+	 */
+	readAheadHangs: readonly ReadAheadHang[];
 	/** Ticks walked per channel, to cross-check against `stats.channelTicks`. */
 	channelTicks: readonly number[];
 	/** Channels the song writes to. */

@@ -162,7 +162,7 @@ anything: the prefix is the claim that AddmusicK would say nothing here.
 
 That is the band less the parser's own `SST0505` and `SST0509` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
 `SST0500`/`SST0501`, `SST0506`-`SST0508` and `SST0517`-`SST0532` here, `SST0502` in `@amk/spc`, `SST0503` and
-`SST0510`-`SST0516` and `SST0533`-`SST0535` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Nineteen of these thirty-four are `severe` because what
+`SST0510`-`SST0516` and `SST0533`-`SST0536` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Twenty of these thirty-five are `severe` because what
 they report compiles cleanly and then misbehaves on playback, but the severity is a property of each
 rather than of the range — `SST0504` is `info`, since nothing about that song misbehaves anywhere,
 and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530`, `SST0532`, `SST0534` and `SST0535` are plain warnings, since a song a semitone out plays perfectly

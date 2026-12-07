@@ -2955,7 +2955,12 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           does not care; the read-ahead does (<code>main.asm:3034</code>): after stepping over an
           <code>$E5</code> it lands on ZZ and reads the amplitude as the next event — a value below
           <code>$80</code> looks like a duration and forces a key-off decision, a value
-          <code>$80</code>–<code>$C5</code> looks like a note. Driver bug. The old Addmusic 4.05
+          <code>$80</code>–<code>$C5</code> looks like a note, <code>$DA</code>–<code>$FC</code>
+          looks like a command and is stepped by its own length, and <code>$FF</code>, whose length
+          is 0, is read forever: the song stops at the key-off of the note before the
+          <code>$E5</code>. Solar Soundtrack runs the driver's read-ahead over the compiled song and
+          reports a depth that lands it on a <code>$FF</code> as <code>SST0536</code>, with
+          <code>$FE</code>, a one-byte command, as the fix. Driver bug. The old Addmusic 4.05
           “sample load if bit 7 set” branch is commented out (<code>:348, 358-360</code>).
         </dd>
         <dt>Compiler</dt>
@@ -4206,8 +4211,9 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
           so it <code>ret</code>s to <code>$0202</code>, channel 1's duration byte in RAM, having
           fetched one argument because <code>dec a</code> on 0 is not zero. The read-ahead is worse:
           it adds a length of 0 to its pointer and loops forever on the same byte
-          (<code>main.asm:3032-3039</code>). Only reachable with <code>-h</code> or a corrupted
-          song.
+          (<code>main.asm:3032-3039</code>). Reachable as an event only with <code>-h</code> or a
+          corrupted song, and through <code>$E5</code>'s depth, which the read-ahead lands on
+          (<code>SST0536</code>).
         </dd>
         <dt>Targets</dt>
         <dd class="err">error everywhere.</dd>
@@ -4898,8 +4904,10 @@ EchoFilter1:    $7F $00 $00 $00 $00 $00 $00 $00   ; flat</code></pre>
         byte — including the <code>$E5</code> value the driver's own table disagrees with. That is
         the correct choice for a compiler that mirrors AddmusicK;
         <code>packages/spc/src/song-walk.ts</code> <code>vcmdLength</code> inherits the same value
-        when walking compiled data, and so would step over <code>$E5</code> the way the compiler
-        thinks, not the way the driver's read-ahead does.
+        when walking compiled data. Its key-off read-ahead does not: it steps by
+        <code>READ_AHEAD_LENGTHS</code>, the driver's own table, <code>$E5</code>'s 3 and
+        <code>$FF</code>'s 0 included, which <code>walktest</code> holds to the image at
+        <code>$13B6</code>.
       </li>
       <li>
         <code>packages/mml-tokens/src/commands/availability.ts</code> gates fades and

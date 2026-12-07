@@ -9,6 +9,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '7 December 2026',
+    items: [
+      'Add warning for a tremolo depth that freezes the song, with a fix (SST0536, can be suppressed)',
+    ],
+  },
+  {
     date: '6 December 2026',
     items: [
       'Piano roll playhead remembers its position. Press stop twice to reset it to the song start',

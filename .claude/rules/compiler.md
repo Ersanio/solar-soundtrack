@@ -47,7 +47,7 @@ instrument table (`SST0531`) and an `@19` or `@20` (`SST0532`) — a `$F5` a lat
 body (`SST0509`) or of no type, or whose body holds nothing (`SST0530`), and a note pitched past
 what its instrument can play or a vibrato, an arpeggio or a slide that takes one there
 (`SST0513`-`SST0515`, `SST0533`), a note an arpeggio never keys on (`SST0516`), one that keys off
-before its `$EC` brings it in (`SST0534`), one whose volume works out to 0 (`SST0535`), and an `$FB` whose count disagrees with the notes
+before its `$EC` brings it in (`SST0534`), one whose volume works out to 0 (`SST0535`), an `$E5` whose depth sends the key-off read-ahead round one byte forever (`SST0536`), and an `$FB` whose count disagrees with the notes
 written after it (`SST0518`, beside the AMK0151, AMK0152 or AMK0155 AddmusicK raises there without
 saying why) are `SST05xx`, which is
 also where a finding goes when the reference does not

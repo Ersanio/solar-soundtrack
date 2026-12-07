@@ -203,10 +203,10 @@ something in the directory, which load by themselves when such a file is opened.
 - `render.ts` — A whole song rendered to PCM and wrapped as a `.wav`: the intro, the loop twice and a fade, as the ID666 tag `export.ts` writes describes it.
 - `repeat-settings.ts` (750+ lines) — The driver settings a looping song can carry from the end of one pass into the next.
 - `slots.ts` — The slots of driver state a VCMD writes or clears, which is how the song walk names the command a note sounds under.
-- `song-walk-types.ts` (300+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
+- `song-walk-types.ts` (500+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
-  - `KEY_COUNT`:132 `vcmdLength`:152 `readAhead`:188 `remoteReach`:370 `walkSong`:416 `listOf`:1582
-  - `unreachableChannels`:1599
+  - `KEY_COUNT`:134 `vcmdLength`:154 `READ_AHEAD_LENGTHS`:189 `readAhead`:209 `remoteReach`:398 `walkSong`:444
+  - `listOf`:1628 `unreachableChannels`:1645
 - `volume.ts` — The driver's voice volume: the `VxVOL` pair a note is written at on each side, and the quietest volume that still writes one.
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
@@ -299,7 +299,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples.ts` — `fixtest`: a used sample added to `#samples`, `#default` put first, and a list written where there was none.
 - `support.ts` — What every `fixtest` section shares: a song compiled, walked and diagnosed as the editor does, and the checks on a fix.
 - `text.ts` — `fixtest`: a stray character deleted and upper-case note letters lowered, both to the same bytes.
-- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, and a `$F5`'s last coefficient a step off `$80`.
+- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written `$FE`.
 
 ## scripts/ittest
 
@@ -482,6 +482,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `notes-mapped.ts` — `walktest`: every note the walk finds is a note the compiler mapped.
 - `percussion.ts` — `walktest`: percussion follows the channel it is written on.
 - `pitch-range.ts` (500+ lines) — `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`).
+- `read-ahead-hang.ts` — `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`.
 - `repeat-settings.ts` (300+ lines) — `walktest`: a setting that carries over into the repeat is reported.
 - `repeat-tempo.ts` — `walktest`: a tempo that carries over into the repeat is reported.
 - `slide-read-ahead.ts` — `walktest`: the pitch slide a note reads ahead into.
@@ -1057,7 +1058,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `repeat-fixes.ts` — Fixes for a setting that carries into the song's repeat (`SST0510`-`SST0512`): the first pass's setting written again where the loop starts, the remote code reset the message names written there, or a toggle switched back at the end of the song.
 - `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first where a stock instrument reaches past the list's end.
 - `text-fixes.ts` — Fixes that change spelling and nothing else: a stray character deleted, upper-case note letters lowered.
-- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, and a `$F5`'s last coefficient a step off `$80`.
+- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written as `$FE`.
 
 ## web/src/app/output/hex-dump
 
@@ -1206,6 +1207,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `pitch-envelope-cut.ts` — `SST0534` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
 - `pitch-range.ts` — `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
+- `read-ahead-hang.ts` — `SST0536` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
 - `sample-song.ts` — The song a fresh editor opens on.

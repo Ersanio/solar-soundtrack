@@ -30,6 +30,7 @@ section("the transport's clock, over songs the compiler will not time");
 		carries: [],
 		commands: [],
 		loops: [],
+		readAheadHangs: [],
 		channelTicks: [ticks, 0, 0, 0, 0, 0, 0, 0],
 		used: [true, false, false, false, false, false, false, false],
 		unreachable: [],

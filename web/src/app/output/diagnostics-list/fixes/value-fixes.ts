@@ -1,17 +1,21 @@
 /**
  * Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or
  * tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles
- * to, an echo delay written as the four bits the driver keeps, and a `$F5`'s last coefficient a
- * step off `$80`.
+ * to, an echo delay written as the four bits the driver keeps, a `$F5`'s last coefficient a step
+ * off `$80`, and a tremolo depth that freezes the song written as `$FE`.
  */
 
-import { VCMD } from '@amk/core/hardcoded-tables';
+import { FIRST_VCMD, VCMD } from '@amk/core/hardcoded-tables';
 import { dollarHex } from '@amk/core/hex';
 import { FIR_TAPS } from '@amk/spc/fir';
 import { argEditable, argumentText, spliceArg, spliceArgs } from '@amk/tokens/edits';
 import { fadeDurationAt, surroundAsCompiled, wobbleOf } from '@amk/tokens/value-hazards';
 import type { Fix, FixRequest } from './fixes';
 import { commandOf, makeFix, nextOnChannel } from './fix-text';
+
+/** `$E5`'s depth, and the one-byte `$FE` the key-off read-ahead steps over back into line. */
+const TREMOLO_DEPTH = 2;
+const IN_LINE_DEPTH = 0xfe;
 
 /** The four bits `ModifyEchoDelay` keeps (`main.asm:2606`). */
 const ECHO_DELAY_MASK = 0x0f;
@@ -145,8 +149,31 @@ function safeLastTap(request: FixRequest): Fix[] {
   ];
 }
 
+/**
+ * SST0536: the depth written as `$FE`, pitch envelope off to the read-ahead, which steps over its one
+ * byte onto the byte after the `$E5` as if the driver had counted all four.
+ */
+function inLineTremolo(request: FixRequest): Fix[] {
+  const song = request.context.compiled;
+  const command = song === null ? null : commandOf(song, request);
+  if (
+    song === null ||
+    command?.vcmd !== VCMD.Tremolo ||
+    (command.args[TREMOLO_DEPTH]?.value ?? 0) < FIRST_VCMD ||
+    !argEditable(command, TREMOLO_DEPTH)
+  ) {
+    return [];
+  }
+
+  return [
+    makeFix(song.text, $localize`:@@output.fix.tremolo-depth-fe:output.fix.tremolo-depth-fe`, [
+      spliceArg(song.text, command, TREMOLO_DEPTH, argumentText(command, IN_LINE_DEPTH)),
+    ]),
+  ];
+}
+
 export const valueFixes = {
-  codes: new Set(['SST0521', 'SST0522', 'SST0525', 'SST0526', 'SST0529']),
+  codes: new Set(['SST0521', 'SST0522', 'SST0525', 'SST0526', 'SST0529', 'SST0536']),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
       case 'SST0521':
@@ -157,6 +184,8 @@ export const valueFixes = {
         return surroundAsWritten(request);
       case 'SST0529':
         return safeLastTap(request);
+      case 'SST0536':
+        return inLineTremolo(request);
       default:
         return maskedEchoDelay(request);
     }

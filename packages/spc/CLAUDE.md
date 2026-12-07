@@ -210,6 +210,13 @@ tick that fetches nothing, so each frame's first tick does neither, and a key-on
 (`main.asm:453-457, 3290-3324`). The note inspector says a note that gets none plays steady, and
 `walktest` reads the phase off the running driver at each key-off.
 
+The read-ahead itself steps by `READ_AHEAD_LENGTHS`, the driver's own `CommandLengthTable`, and
+not by `vcmdLength`: the driver's table gives `$E5` three bytes of its four and `$FF` a length of 0. So after an `$E5` the read-ahead reads the depth as the next event, and where that lands it on
+a `$FF` it adds 0 to its pointer forever and the song stops. The walk records each such frame in
+`SongTimeline.readAheadHangs` and plays on, and the app names the `$E5` (`SST0536`,
+`web/src/app/state/read-ahead-hang.ts`). `walktest` holds the table to the image and the hang to
+the running driver.
+
 ## Where a pitch stops being the note
 
 `pitch.ts` is `SetPitch` (`main.asm:484-554`) transcribed, and it is what `SST0513`-`SST0515` and

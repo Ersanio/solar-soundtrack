@@ -252,6 +252,18 @@ the phase at `$0360` counts the steps, read at the last poll the voice is keyed 
 tremolo steps on after the key-off. Unlike the vibrato it steps on every tick, a frame's first
 included, so a tied note with no delay moves on every tick it sounds.
 
+### `read-ahead-hang.ts`
+
+The key-off read-ahead steps by the driver's own `CommandLengthTable`, `READ_AHEAD_LENGTHS`, held
+byte for byte to the shipped image at `$13B6`: `$E5` is 3 of its 4 bytes, and `$FF` is 0, which
+the read-ahead adds to its pointer forever. So `SST0536` (`state/read-ahead-hang.ts`), severe on
+the `$E5`: a depth of `$FF` at any rate, a `$E7` depth that steps onto `v255`'s `$FF`, and a
+`[ ]2` once; not `$FE`, a depth below `$80`, a `$E7` with no `$FF` where it lands, a `$FF`
+argument stepped over in line, an `$E5` with no frame before it, or one past a call under the hot
+patch that sends the read-ahead into it, which the walk does not follow. The running driver is the
+oracle: the `$FF` song stops ticking at the fifth note's key-off and never ticks again, as does the
+one through `v255`, where `$FE` plays on.
+
 ### `voice-volume.ts`
 
 The volume the note inspector says a note plays at on each side (`@amk/spc/volume`'s `sideVolumes`), held to

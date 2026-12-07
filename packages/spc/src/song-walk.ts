@@ -71,6 +71,7 @@ import type {
 	LoopRun,
 	NoteState,
 	PitchEnvelope,
+	ReadAheadHang,
 	SongTimeline,
 	TempoChange,
 	Tremolo,
@@ -85,6 +86,7 @@ export type {
 	NoteState,
 	PitchEnvelope,
 	PitchSlide,
+	ReadAheadHang,
 	SongTimeline,
 	TempoChange,
 	Tremolo,
@@ -180,17 +182,37 @@ export function vcmdLength(song: Uint8Array, index: number): number {
 }
 
 /**
- * What `ShouldSkipKeyOff`'s read-ahead (`main.asm:2964-3039`) stops at from `index`, reading past
- * durations and commands in a straight line as its loop gates leave it by default: a note, tie, rest
- * or drum byte, or 0 for a `$00`; and whether it passed a loop, a call or a `$00`, which the gates
- * open to.
+ * `CommandLengthTable` as the driver holds it, `$DA` to `$FF` (`main.bin @ $13B6`), which is what
+ * the read-ahead steps by (`main.asm:3034`). It is not `HEX_LENGTHS`: `$E5` is 3 of its 4 bytes,
+ * and `$FF` has an entry, 0. `$FA` and `$FB` are stepped by their own arms and never read here.
  */
-function readAhead(song: Uint8Array, index: number): { next: number; crossed: boolean } {
+export const READ_AHEAD_LENGTHS: readonly number[] = [
+	2, 2, 3, 4, 4, 1, 2, 3, 2, 3, 2, 3, 2, 2, 3, 4, 2, 4, 4, 3, 2, 4, 1, 4, 4, 3, 2, 9, 3, 4, 2, 3, 3, 3, 5, 1, 1, 0,
+];
+
+/** Where the read-ahead stopped, and the `$E5` bytes it stepped over on the way. */
+interface ReadAhead {
+	/** A note, tie, rest or drum byte, or 0 for a `$00` or the end of the blob. */
+	next: number;
+	/** It passed a loop, a call or a `$00`, which the hot patch's gates open to. */
+	crossed: boolean;
+	/** Blob index of a zero-length byte it would read forever, or -1. */
+	hang: number;
+	/** Blob indices of every byte it stepped over as `$E5`. */
+	tremolos: number[];
+}
+
+/**
+ * What `ShouldSkipKeyOff`'s read-ahead (`main.asm:2964-3039`) stops at from `index`, reading past
+ * durations and commands in a straight line as its loop gates leave it by default.
+ */
+function readAhead(song: Uint8Array, index: number): ReadAhead {
+	const tremolos: number[] = [];
 	let crossed = false;
 	for (let at = index; at < song.length;) {
 		const byte = song[at];
 		if (byte === 0) {
-			return { next: 0, crossed: true };
+			return { next: 0, crossed: true, hang: -1, tremolos };
 		}
 
 		if (byte < NOTE_LOWEST) {
@@ -203,19 +225,25 @@ function readAhead(song: Uint8Array, index: number): { next: number; crossed: bo
 		}
 
 		if (byte < FIRST_VCMD) {
-			return { next: byte, crossed };
+			return { next: byte, crossed, hang: -1, tremolos };
 		}
 
-		const length = vcmdLength(song, at);
+		// `$FB` and `$FA` have arms of their own (`main.asm:2988-3015`), which `vcmdLength` restates.
+		const length =
+			byte === VCMD.Arpeggio || byte === VCMD.Settings ? vcmdLength(song, at) : READ_AHEAD_LENGTHS[byte - FIRST_VCMD];
 		if (length === 0) {
-			return { next: 0, crossed };
+			return { next: 0, crossed, hang: at, tremolos };
+		}
+
+		if (byte === VCMD.Tremolo) {
+			tremolos.push(at);
 		}
 
 		crossed ||= byte === VCMD.Subloop || byte === VCMD.CallLoop;
 		at += length;
 	}
 
-	return { next: 0, crossed };
+	return { next: 0, crossed, hang: -1, tremolos };
 }
 
 /** Where one channel has got to, and the two loop frames it can be inside. */
@@ -418,6 +446,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 	const notes: WalkNote[] = [];
 	const tempoChanges: TempoChange[] = [];
 	const commands: WalkCommand[] = [];
+	const readAheadHangs: ReadAheadHang[] = [];
 
 	/** Blob index of an ARAM address, or -1 when it does not land in the blob. */
 	const indexOf = (address: number): number => {
@@ -947,6 +976,19 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 
 		const ticks = track.duration;
 		const run = track.arpeggio;
+		const ahead = readAhead(song, track.at);
+		// Past a loop or a call the hot patch's gates send the driver somewhere a straight read does
+		// not go (`Commands.asm:860-874`), so a hang found there is only claimed with them shut.
+		if (ahead.hang >= 0 && (!ahead.crossed || shared.patches?.readaheadInLoops === false)) {
+			readAheadHangs.push({
+				tick: track.ticks,
+				channel,
+				from: aramAddress + track.at,
+				at: aramAddress + ahead.hang,
+				stepped: ahead.tremolos.map((at) => aramAddress + at),
+			});
+		}
+
 		const frame = (note: number): ArpeggioEvent => ({
 			kind: "frame",
 			tick: track.ticks,
@@ -954,7 +996,8 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			gateCounter: Math.max(1, (ticks * track.state.gate) >> 8),
 			byte,
 			note,
-			...readAhead(song, track.at),
+			next: ahead.next,
+			crossed: ahead.crossed,
 		});
 
 		// `$C6` returns before any key-on or key-off (`main.asm:361-363`), so the
@@ -1479,6 +1522,8 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		// tick the driver's own order is what stands.
 		commands: commands.filter((command) => ticks === 0 || command.tick < ticks).sort((a, b) => a.tick - b.tick),
 		loops,
+		// The same cut again: a frame past the shortest channel never keys off.
+		readAheadHangs: readAheadHangs.filter((hang) => ticks === 0 || hang.tick < ticks),
 		channelTicks,
 		used,
 		unreachable,
@@ -1497,6 +1542,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			carries: [],
 			commands: [],
 			loops: [],
+			readAheadHangs: [],
 			channelTicks: new Array<number>(VOICES).fill(0),
 			used: new Array<boolean>(VOICES).fill(false),
 			unreachable: [],
