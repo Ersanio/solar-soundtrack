@@ -22,10 +22,10 @@ import {
   tokenBefore,
 } from './fix-text';
 
-/** ID666's field width, `AddmusicKParser.TAG_LIMIT` (`parser.ts:1512`). */
+/** ID666's field width, `AddmusicKParser.TAG_LIMIT` (`parser.ts:1559`). */
 const TAG_LIMIT = 32;
 
-/** The `#spc` fields `truncateTag` cuts (`parser.ts:1512`). */
+/** The `#spc` fields `truncateTag` cuts (`parser.ts:1559`). */
 const TAG_FIELDS = new Set(['#title', '#game', '#author', '#comment']);
 
 /** The marker AddmusicK asks for, and the one the scanner already assumes (`DEFAULT_TARGET`). */
@@ -48,7 +48,7 @@ function smwTableBefore(song: CompiledSong, offset: number): boolean {
   return directives(song.index, song.text, 'smwvtable').some((token) => token.start < offset);
 }
 
-/** The `#option` whose argument the diagnostic's span covers (`parser.ts:963`). */
+/** The `#option` whose argument the diagnostic's span covers (`parser.ts:1006`). */
 function optionAt(song: CompiledSong, offset: number): Token | null {
   const token = tokenBefore(song.index, offset, 'directive');
   return token !== null && token.end === offset && textOf(song.text, token) === '#option'
@@ -157,7 +157,7 @@ function switchTarget(song: CompiledSong, wanted: string | null): Fix[] {
     return [];
   }
 
-  // AddmusicM's `$FA` is refused outright (AMK0156, `parser.ts:2988`), so `#amm` cannot be what
+  // AddmusicM's `$FA` is refused outright (AMK0156, `parser.ts:3117`), so `#amm` cannot be what
   // a song holding one meant.
   if (to === '#amm' && song.index.commands.some((command) => command.vcmd === VCMD.Settings)) {
     return [];

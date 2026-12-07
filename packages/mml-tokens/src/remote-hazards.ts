@@ -1,4 +1,4 @@
-/** The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, and a call whose body holds nothing. */
+/** The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, a call whose body holds nothing, and one that runs a label loop's body. */
 
 import { VCMD } from "@amk/core/hardcoded-tables";
 import { SST } from "@amk/core/messages/sst";
@@ -15,7 +15,8 @@ function callSpan(index: TokenIndex, call: RemoteCall): Span {
 
 /**
  * `SST0530` for every remote call and raw `$FC` in the song: a type no event answers to, and a call
- * of a type that runs code whose body holds nothing. A call with no body at all is `SST0509`'s.
+ * of a type that runs code whose body holds nothing; `SST0540` for one whose slot holds a label
+ * loop's body. A call with no body at all is `SST0509`'s.
  */
 export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 	const diagnostics: Diagnostic[] = [];
@@ -37,6 +38,17 @@ export function remoteHazards(source: string, index: TokenIndex): Diagnostic[] {
 		}
 
 		const body = remoteBody(loops, construct);
+		// A label loop files its body one slot up (Music.cpp:1156), where a remote call reads it.
+		if (runsCode(construct.type) && body !== null && !body.remote && body.label !== null) {
+			diagnostics.push({
+				severity: "severe",
+				code: "SST0540",
+				message: SST["0540"](construct.label, body.label),
+				span: callSpan(index, construct),
+			});
+			continue;
+		}
+
 		if (runsCode(construct.type) && body !== null && bodyCommands(index, body).length === 0) {
 			diagnostics.push({
 				severity: "warning",

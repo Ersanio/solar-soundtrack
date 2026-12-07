@@ -88,4 +88,29 @@ export const SUPPRESSIBLE: readonly Suppressible[] = [
   { code: 'SST0534', severity: 'warning', describe: () => [SST['0534.short'](GAP, GAP)] },
   { code: 'SST0535', severity: 'warning', describe: () => [SST['0535']()] },
   { code: 'SST0536', severity: 'severe', describe: () => [SST['0536.depth']()] },
+  {
+    code: 'SST0537',
+    severity: 'severe',
+    describe: () => [SST['0537.endless'](), SST['0537.restarts'](GAP), SST['0537.wraps'](GAP, GAP)],
+  },
+  {
+    code: 'SST0538',
+    severity: 'severe',
+    describe: () => [SST['0538.tempo'](), SST['0538.fade']()],
+  },
+  {
+    code: 'SST0539',
+    severity: 'warning',
+    describe: () => [SST['0539.breaks-tie'](GAP), SST['0539.holds'](GAP)],
+  },
+  { code: 'SST0540', severity: 'severe', describe: () => [SST['0540'](GAP, GAP)] },
+  { code: 'SST0541', severity: 'severe', describe: () => [SST['0541.at'](GAP, GAP)] },
+  {
+    code: 'SST0542',
+    severity: 'warning',
+    describe: () => [SST['0542.lost'](GAP), SST['0542.revived'](GAP)],
+  },
+  { code: 'SST0543', severity: 'warning', describe: () => [SST['0543']()] },
+  { code: 'SST0544', severity: 'severe', describe: () => [SST['0544'](GAP)] },
+  { code: 'SST0545', severity: 'warning', describe: () => [SST['0545'](GAP)] },
 ];

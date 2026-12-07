@@ -26,7 +26,7 @@ function lengthsOf(song: CompiledSong): { ticks: readonly number[]; version: num
     return null;
   }
 
-  // `divideByTempoRatio` (`parser.ts:691`) does nothing below `#amk 4`.
+  // `divideByTempoRatio` (`parser.ts:721`) does nothing below `#amk 4`.
   const ratio = stats.targetAMKVersion >= 4 ? stats.tempoRatio : 1;
   if (ratio !== 1) {
     return null;

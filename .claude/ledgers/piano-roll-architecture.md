@@ -29,7 +29,7 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **A row chosen by the instrument in force, not by the byte** — `placeOf` put a note on a drum lane
   whenever `@21`-`@29` was the instrument in force, on the argument that everything played while a
   drum is loaded is that drum being hit, so `@29 c d e` was three marks on one lane. But only the
-  first of them is a drum byte on `#0`-`#5` (`parser.ts:2753` clears the instrument after the
+  first of them is a drum byte on `#0`-`#5` (`parser.ts:2876` clears the instrument after the
   remap); the others are pitched bytes that play the drum's sample at the pitch written, which is
   not the pitch the table gives the drum. The editing side reads the byte — `roll-strip.ts` names a
   drum only from the `@` that fed one, and `rowOfItem` finds the rest on their keys — so those bars

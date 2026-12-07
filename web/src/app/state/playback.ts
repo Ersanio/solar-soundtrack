@@ -93,7 +93,7 @@ export class Playback {
    * From `stats` rather than from a clock, and this is the figure the transport
    * is built on: ticks are known for every song that compiles, where seconds are
    * not — a tempo fade costs the compiler its seconds and none of its ticks
-   * (`parser.ts:1819`).
+   * (`parser.ts:1870`).
    */
   readonly durationTicks = computed(() => {
     const stats = this.editor.result()?.stats;

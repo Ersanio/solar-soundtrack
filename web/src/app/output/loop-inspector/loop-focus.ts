@@ -254,16 +254,23 @@ function countWarning(
     return $localize`:@@loops.a-subloop-must-be-given:loops.a-subloop-must-be-given`;
   }
 
-  if (plays < min) {
-    return kind === 'subloop'
-      ? $localize`:@@loops.a-subloop-cannot-repeat-only:loops.a-subloop-cannot-repeat-only`
-      : $localize`:@@loops.a-loop-count-must-be:loops.a-loop-count-must-be`;
+  if (kind !== 'subloop') {
+    return plays < min || plays > max
+      ? $localize`:@@loops.a-loop-count-must-be:loops.a-loop-count-must-be`
+      : null;
+  }
+
+  // Only a count of 1 is refused; 0 and anything past the byte compile and break (SST0537).
+  if (plays === 1) {
+    return $localize`:@@loops.a-subloop-cannot-repeat-only:loops.a-subloop-cannot-repeat-only`;
+  }
+
+  if (plays === 0) {
+    return $localize`:@@loops.a-subloop-of-0-never-ends:loops.a-subloop-of-0-never-ends`;
   }
 
   if (plays > max) {
-    return kind === 'subloop'
-      ? $localize`:@@loops.past-256-the-count-wraps:loops.past-256-the-count-wraps`
-      : $localize`:@@loops.a-loop-count-must-be:loops.a-loop-count-must-be`;
+    return $localize`:@@loops.past-255-a-subloop-breaks:loops.past-255-a-subloop-breaks`;
   }
 
   return null;
@@ -310,7 +317,7 @@ function nameView(
     ? null
     : {
         label,
-        // A `(!n)` takes slot n and a `(n)` takes slot n + 1 (`parser.ts:2210`,
+        // A `(!n)` takes slot n and a `(n)` takes slot n + 1 (`parser.ts:2268`,
         // `:2287`), so the allocator counts both kinds or walks into AMK0124.
         note: $localize`:@@loops.a-body-with-no-name:loops.a-body-with-no-name`,
       };
@@ -366,7 +373,7 @@ export function loopCountEdit(source: string, focus: LoopFocus, plays: number): 
  *
  * `parseLabelLoop` reads the number, sees the `[` hard against it and returns
  * with `loopLabel` set, which `parseLoopStart` then files in `loopPointers`
- * (`parser.ts:2484`) — so the label goes immediately in front of the bracket and
+ * (`parser.ts:2543`) — so the label goes immediately in front of the bracket and
  * nowhere else. Nothing between them: `labelBefore` and the parser's own
  * lookbehind both test adjacency.
  */

@@ -16,8 +16,8 @@
  *
  * Walking the bytes rather than the source is what makes it faithful. Two
  * behaviours make the point: `@29 o2a1b2c3` compiles to `$D8 $97 $98` on `#0`
- * but `$D8 $D8 $D8` on `#6` (`parser.ts:2748-2754`), and `@21`-`@29` emit no
- * `$DA` at all (`parser.ts:1930-1956`), so the instrument is only knowable by
+ * but `$D8 $D8 $D8` on `#6` (`parser.ts:2871-2877`), and `@21`-`@29` emit no
+ * `$DA` at all (`parser.ts:1987-2013`), so the instrument is only knowable by
  * following what the driver does with a `$D0` byte. A pass over the text would
  * have to re-derive both.
  *
@@ -72,6 +72,7 @@ import type {
 	NoteState,
 	PitchEnvelope,
 	ReadAheadHang,
+	ReadAheadMisread,
 	SongTimeline,
 	TempoChange,
 	Tremolo,
@@ -87,6 +88,7 @@ export type {
 	PitchEnvelope,
 	PitchSlide,
 	ReadAheadHang,
+	ReadAheadMisread,
 	SongTimeline,
 	TempoChange,
 	Tremolo,
@@ -202,11 +204,16 @@ interface ReadAhead {
 	tremolos: number[];
 }
 
+/** The length the driver's table gives `$E5`, and the one its four bytes take. */
+const TREMOLO_READ_AHEAD = READ_AHEAD_LENGTHS[VCMD.Tremolo - FIRST_VCMD];
+const TREMOLO_LENGTH = HEX_LENGTHS[VCMD.Tremolo - FIRST_VCMD];
+
 /**
  * What `ShouldSkipKeyOff`'s read-ahead (`main.asm:2964-3039`) stops at from `index`, reading past
- * durations and commands in a straight line as its loop gates leave it by default.
+ * durations and commands in a straight line as its loop gates leave it by default. `tremolo` is the
+ * length `$E5` is stepped by: the driver's 3, or its true 4 to see what the read-ahead should find.
  */
-function readAhead(song: Uint8Array, index: number): ReadAhead {
+function readAhead(song: Uint8Array, index: number, tremolo = TREMOLO_READ_AHEAD): ReadAhead {
 	const tremolos: number[] = [];
 	let crossed = false;
 	for (let at = index; at < song.length;) {
@@ -230,7 +237,11 @@ function readAhead(song: Uint8Array, index: number): ReadAhead {
 
 		// `$FB` and `$FA` have arms of their own (`main.asm:2988-3015`), which `vcmdLength` restates.
 		const length =
-			byte === VCMD.Arpeggio || byte === VCMD.Settings ? vcmdLength(song, at) : READ_AHEAD_LENGTHS[byte - FIRST_VCMD];
+			byte === VCMD.Arpeggio || byte === VCMD.Settings
+				? vcmdLength(song, at)
+				: byte === VCMD.Tremolo
+					? tremolo
+					: READ_AHEAD_LENGTHS[byte - FIRST_VCMD];
 		if (length === 0) {
 			return { next: 0, crossed, hang: at, tremolos };
 		}
@@ -261,7 +272,7 @@ interface Track {
 	drumFrom: number;
 	/**
 	 * Where the current note's frame began, or -1 when it begins at the note
-	 * byte itself. `emitNote` (`parser.ts:2839`) writes `[duration][q][note]`
+	 * byte itself. `emitNote` (`parser.ts:2966`) writes `[duration][q][note]`
 	 * and the note map records the offset *before* any of it, so a note that
 	 * carries a duration is addressed by that byte and not by its own.
 	 */
@@ -447,6 +458,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 	const tempoChanges: TempoChange[] = [];
 	const commands: WalkCommand[] = [];
 	const readAheadHangs: ReadAheadHang[] = [];
+	const readAheadMisreads: ReadAheadMisread[] = [];
 
 	/** Blob index of an ARAM address, or -1 when it does not land in the blob. */
 	const indexOf = (address: number): number => {
@@ -989,6 +1001,27 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			});
 		}
 
+		// A rest has nothing to key off, so only a note or a tie is judged.
+		const resting = byte >= REST_FIRST && byte < PERCUSSION_FIRST;
+		if (ahead.hang < 0 && ahead.tremolos.length > 0 && !resting) {
+			const truly = readAhead(song, track.at, TREMOLO_LENGTH);
+			const gated = ahead.crossed || truly.crossed;
+			const tie = ahead.next === NOTE_TIE_BYTE;
+			if (
+				truly.hang < 0 &&
+				tie !== (truly.next === NOTE_TIE_BYTE) &&
+				(!gated || shared.patches?.readaheadInLoops === false)
+			) {
+				readAheadMisreads.push({
+					tick: track.ticks,
+					channel,
+					from: aramAddress + track.at,
+					holds: tie,
+					stepped: ahead.tremolos.map((at) => aramAddress + at),
+				});
+			}
+		}
+
 		const frame = (note: number): ArpeggioEvent => ({
 			kind: "frame",
 			tick: track.ticks,
@@ -1374,7 +1407,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 				const count = arg(2);
 				if (target < 0) {
 					// `*` before any `[ ]` emits `$E9 FF FF n` on purpose
-					// (`parser.ts:2564-2573`, porting `Music.cpp:240, 1337-1341`), because
+					// (`parser.ts:2630-2640`, porting `Music.cpp:240, 1337-1341`), because
 					// AddmusicK builds it. A call to nowhere ends the channel here
 					// rather than throwing, so the other seven still draw.
 					problems.push(`Channel ${channel} calls a loop that was never defined.`);
@@ -1524,6 +1557,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		loops,
 		// The same cut again: a frame past the shortest channel never keys off.
 		readAheadHangs: readAheadHangs.filter((hang) => ticks === 0 || hang.tick < ticks),
+		readAheadMisreads: readAheadMisreads.filter((misread) => ticks === 0 || misread.tick < ticks),
 		channelTicks,
 		used,
 		unreachable,
@@ -1543,6 +1577,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			commands: [],
 			loops: [],
 			readAheadHangs: [],
+			readAheadMisreads: [],
 			channelTicks: new Array<number>(VOICES).fill(0),
 			used: new Array<boolean>(VOICES).fill(false),
 			unreachable: [],

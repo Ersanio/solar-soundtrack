@@ -579,7 +579,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		u8($localize`:@@inspector.param.delay:inspector.param.delay`, "index", {
 			max: 0x0f,
 			// main.asm:2606 plays the low four bits, and AddmusicK reserves ARAM by the whole byte
-			// (`parser.ts:3138-3141`); a delay past $0F is `SST0526`'s to say.
+			// (`parser.ts:3267-3270`); a delay past $0F is `SST0526`'s to say.
 			describe: (value) =>
 				$localize`:@@inspector.param.ms-kib-of-aram-reserved:inspector.param.ms-kib-of-aram-reserved ${(value & 0x0f) * 16}:ms: ${value * 2}:kib:`,
 		}),

@@ -65,7 +65,7 @@ function prependEntry(song: CompiledSong, open: Token, close: Token, entry: stri
 
 /**
  * AMK0089, AMK0132: the sample the parser had just read, added to `#samples`. AMK0132's span
- * covers the sample load's `(` and its string (`parser.ts:2115`), AMK0089's stands just after it.
+ * covers the sample load's `(` and its string (`parser.ts:2173`), AMK0089's stands just after it.
  */
 function missingSample({ diagnostic, context }: FixRequest): Fix[] {
   const song = context.compiled;

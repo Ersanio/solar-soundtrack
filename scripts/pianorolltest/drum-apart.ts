@@ -96,7 +96,7 @@ function rowsOf(source: string, channel: number): { kinds: string[]; agree: bool
 }
 
 for (const [name, source, channel, kinds] of [
-	// Only the first note after a drum `@` is remapped on `#0`-`#5` (`parser.ts:2743-2754`); the one
+	// Only the first note after a drum `@` is remapped on `#0`-`#5` (`parser.ts:2866-2877`); the one
 	// after it plays the drum's sample at the pitch written, and is a key.
 	["a pitched note after a drum", "#amk 2\n#0 @21 o4 c4 c4", 0, "drum key"],
 	["a drum written apart, then a pitched note", APART, 0, "key drum key"],

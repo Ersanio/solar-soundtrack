@@ -367,7 +367,7 @@ export interface LoopRun {
 	 *
 	 * A key into `CompileResult.commandMap` for a call site or either `$E6`
 	 * spelling. A `]n`'s `$E9` is the one `recordCommand` drops — the `]` moved
-	 * the channel out from under the offset (`parser.ts:508`) — so a run whose
+	 * the channel out from under the offset (`parser.ts:538`) — so a run whose
 	 * `from` maps to no command is the textual body playing at its own position,
 	 * and that absence is how a reader tells a declaration from a recall.
 	 */
@@ -399,6 +399,24 @@ export interface ReadAheadHang {
 	stepped: readonly number[];
 }
 
+/**
+ * A key-off read-ahead that comes to the wrong answer: stepping over `$E5` as
+ * three bytes, it reads on from the depth and judges the next event a tie
+ * where stepping four finds none, or the other way round. The note is then kept
+ * on past its end, or keyed off under the tie that should have held it.
+ */
+export interface ReadAheadMisread {
+	/** The tick of the frame whose key-off check runs it. */
+	tick: number;
+	channel: number;
+	/** ARAM address the read-ahead started from, just past the frame's note byte. */
+	from: number;
+	/** Whether the driver finds a tie that is not there, keeping the note on, rather than missing one. */
+	holds: boolean;
+	/** ARAM address of every byte it stepped over as `$E5` on the way, in order. */
+	stepped: readonly number[];
+}
+
 export interface SongTimeline {
 	/** Sorted by tick, then by channel. */
 	notes: readonly WalkNote[];
@@ -411,8 +429,8 @@ export interface SongTimeline {
 	 *
 	 * The compiler cannot produce this list, which is why it is here.
 	 * `estimateSeconds` is segment-wise over source text, so a `t` that executes
-	 * more than once has no place in it (`parser.ts:1806`) and a fade has no
-	 * segment at all (`parser.ts:1819`, porting `Music.cpp:809`) — either one
+	 * more than once has no place in it (`parser.ts:1857`) and a fade has no
+	 * segment at all (`parser.ts:1870`, porting `Music.cpp:809`) — either one
 	 * makes it abandon the whole song's length. Walking bytes has neither
 	 * problem: a `t` in a loop body appears once per iteration, at the tick that
 	 * iteration reaches, because that is what the driver does with it.
@@ -494,6 +512,8 @@ export interface SongTimeline {
 	 * plays on past one, where the driver does not.
 	 */
 	readAheadHangs: readonly ReadAheadHang[];
+	/** Every frame whose key-off read-ahead an `$E5` sends to the wrong answer, in walk order. */
+	readAheadMisreads: readonly ReadAheadMisread[];
 	/** Ticks walked per channel, to cross-check against `stats.channelTicks`. */
 	channelTicks: readonly number[];
 	/** Channels the song writes to. */

@@ -218,3 +218,8 @@ expectNoFix(
 	'#amk 2\n"flt=$F5 $7F $00 $00 $00 $00 $00 $00 $00"\n#0 @0 flt $F1 $04 $40 $00 o4 c4',
 	"SST0528",
 );
+
+section("a * with no loop before it is deleted with its count");
+expectFix("*", "#amk 4\n#0 @0 o4 c4 * d4", "SST0543", "#amk 4\n#0 @0 o4 c4 d4");
+expectFix("*3", "#amk 4\n#0 @0 o4 c4 *3 d4", "SST0543", "#amk 4\n#0 @0 o4 c4 d4");
+expectNoFix("a * a replacement wrote", '#amk 4\n"rep=*"\n#0 @0 o4 c4 rep d4', "SST0543");

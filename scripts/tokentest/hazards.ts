@@ -32,7 +32,7 @@ section("command hazards — bytes that compile clean and then break the song");
 		// keyed-off voice and is inaudible rather than fatal.
 		["a rest", "#amk 4\n#0 o4 r4 $DD $00 $18 $A4\n", "rides:48"],
 		// The tie is a frame of its own: `accumulateTiedLength` rewinds it out of the
-		// `$DD`'s way (`parser.ts:2813-2827`, Music.cpp:2224), so the peek gets 24
+		// `$DD`'s way (`parser.ts:2940-2954`, Music.cpp:2224), so the peek gets 24
 		// ticks and not the 72 the note is written as.
 		["a tied note", "#amk 4\n#0 o4 c4^8 $DD $00 $18 $A4\n", "rides:24"],
 		["a tie of one tick", "#amk 4\n#0 o4 c4^192 $DD $00 $18 $A4\n", "tooShort:1"],

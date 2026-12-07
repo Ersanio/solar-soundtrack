@@ -174,7 +174,7 @@ section("$DD takes a note as its last parameter");
 	check("but not on #6, where the remap survives its note", sfx("d") === "@21", sfx("d"));
 }
 
-// A remote call's wait is read with `getHex` (parser.ts:2356-2358, Music.cpp:1090-1094),
+// A remote call's wait is read with `getHex` (parser.ts:2414-2416, Music.cpp:1090-1094),
 // so any byte written there is an argument. One in `$DA`-`$FE` read as a VCMD
 // would open a command nobody wrote and take the next real `$XX` as its argument.
 section("a remote call's $ wait is an argument");

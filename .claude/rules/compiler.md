@@ -39,21 +39,27 @@ command hazards — `$F7`'s dead dispatch slot, a `$DD` no note's read-ahead can
 by the next note before it reaches its target or riding a rest (`SST0520`), `#am4`'s
 silent `$E4` offset, an arpeggio with more than one loop point (`SST0517`), and one that ends on a
 loop point (`SST0519`) — the value hazards — a vibrato or tremolo of rate 0 (`SST0521`), a fade
-over 0 ticks (`SST0522`), a `$F4` or `$FA` sub-command with no handler (`SST0523`), a pan past the
+over 0 ticks (`SST0522`), a `$F4` or `$FA` sub-command with no handler or a `$FA $7F` preset the driver lacks (`SST0523`), a pan past the
 driver's table (`SST0524`), `y`'s surround argument of 2 (`SST0525`), an echo delay past `$0F`
 (`SST0526`), a noise clock or pitch multiplier of 0 (`SST0527`), a raw `$DA` past either
-instrument table (`SST0531`) and an `@19` or `@20` (`SST0532`) — a `$F5` a later `$F1` loads over
+instrument table or the drum table (`SST0531`) and an `@19` or `@20` (`SST0532`) — a `$F5` a later `$F1` loads over
 (`SST0528`), a `$F5` the DSP's own sums can wrap on (`SST0529`), a remote call that points at no
-body (`SST0509`) or of no type, or whose body holds nothing (`SST0530`), and a note pitched past
+body (`SST0509`) or of no type, or whose body holds nothing (`SST0530`), or that runs a label loop's
+body (`SST0540`), and a note pitched past
 what its instrument can play or a vibrato, an arpeggio or a slide that takes one there
 (`SST0513`-`SST0515`, `SST0533`), a note an arpeggio never keys on (`SST0516`), one that keys off
-before its `$EC` brings it in (`SST0534`), one whose volume works out to 0 (`SST0535`), an `$E5` whose depth sends the key-off read-ahead round one byte forever (`SST0536`), and an `$FB` whose count disagrees with the notes
-written after it (`SST0518`, beside the AMK0151, AMK0152 or AMK0155 AddmusicK raises there without
-saying why) are `SST05xx`, which is
+before its `$EC` brings it in (`SST0534`), one whose volume works out to 0 (`SST0535`), an `$E5` whose depth sends the key-off read-ahead round one byte forever (`SST0536`) or that it reads as the next
+event (`SST0539`), a `[[ ]]` count AddmusicK writes wrong (`SST0537`), a tempo the driver stores as 0
+(`SST0538`), a sample only a raw `$DA` plays, which AddmusicK drops (`SST0541`), a drum a loop's end
+loses or revives (`SST0542`), a `*` with no loop before it (`SST0543`), a hex command still open at the
+end of the song (`SST0544`), `#halvetempo` below `#amk 4` (`SST0545`), and an `$FB` whose count
+disagrees with the notes written after it (`SST0518`, beside the AMK0151, AMK0152 or AMK0155
+AddmusicK raises there without saying why) are `SST05xx`, which is
 also where a finding goes when the reference does not
 _finish_ rather than not object: `SST0505` bounds a replacement that expands into itself, and
 AddmusicK grows its buffer forever on the same song, so there is no run to be faithful to and
-nothing to divide with `#path`. `SST0301` guards `compile()`'s own ARAM argument. A new diagnostic
+nothing to divide with `#path`, and `SST0546` refuses a raw `$DA` in an `#am4` song read while no
+custom instrument is defined, which crashes AddmusicK when sample optimisation is on. `SST0301` guards `compile()`'s own ARAM argument. A new diagnostic
 takes the prefix of the tool that found it. Spans are mapped back to the source the author wrote —
 `spanAt` is the single choke point, and anything that bypasses it will be wrong. Constructs this
 compiler does not implement are reported as errors, never silently mis-compiled.
@@ -87,3 +93,5 @@ entry goes there, with its line here, in the same change.
   `KEY_ON_SONG_SETTINGS`
 - **Judging the velocity table at the loop tick, as a setting every note reads** — `velocityCarry`,
   `$0211+x`
+- **Counting a raw `$DA`'s sample as used, on every target** — `SST0541`, `optimizeSamples`,
+  `EMPTY.brr`

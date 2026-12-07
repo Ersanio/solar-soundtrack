@@ -374,7 +374,7 @@ because two octaves stranded at the top of an empty box is the worse picture.
 `$D0`-`$D8`, one of the driver's own `@21`-`@29` (`placeOf` and `isDrum` in `percussion.ts`); its
 pitch comes from the percussion table rather than from the letter written, so the instrument is the
 whole of where it goes. On `#0`-`#5` only the first note after a drum `@` is remapped
-(`parser.ts:2743-2754`), so in `@29 c d e` the `d` and `e` are pitched bytes: they play the drum's
+(`parser.ts:2866-2877`), so in `@29 c d e` the `d` and `e` are pitched bytes: they play the drum's
 sample at the pitch written, which is not the table's, and they are on the keyboard at it. Their
 bar still carries the `@29` that loaded the sample (`WalkNote.drumFrom`), and the hover says only
 the first note after the `@` is the drum. On `#6` and `#7` every note is remapped, so the same text
@@ -479,7 +479,7 @@ new entry goes there, with its line here, in the same change.
 - **A percussion set the porter chooses** — `DEFAULT_PERCUSSION`, `parsePercussion`,
   `percussion-panel/`, `Settings.percussion`, `usedInstruments`, `rowOfPlaced`, `isDrum`
 - **A row chosen by the instrument in force, not by the byte** — `placeOf`, `rowOfItem`,
-  `drumFrom`, `remapFed`, `parser.ts:2753`
+  `drumFrom`, `remapFed`, `parser.ts:2876`
 - **The computer keyboard as a piano behind a Typing keys toggle** — `typingKeys`,
   `RollRecord.listening`, `keyOfCode`, `rollShortcut`
 - **The MIDI keyboard switch as a recording setting, with a fixed label** —

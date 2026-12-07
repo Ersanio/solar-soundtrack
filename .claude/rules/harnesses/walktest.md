@@ -264,6 +264,12 @@ patch that sends the read-ahead into it, which the walk does not follow. The run
 oracle: the `$FF` song stops ticking at the fifth note's key-off and never ticks again, as does the
 one through `v255`, where `$FE` plays on.
 
+And `SST0539`, a warning on the `$E5` whose depth the read-ahead reads as the next event where
+stepping all four bytes would answer the tie question the other way: `$90` before a `^` keys the
+note off, `$C6` before a rest holds it, a `[ ]2` once, recorded in `SongTimeline.readAheadMisreads`;
+not a depth below `$80`, one read as a note before a note, an `$E5` after a rest, a `$FF`, which is
+`SST0536`'s, or one past a call under the hot patch.
+
 ### `voice-volume.ts`
 
 The volume the note inspector says a note plays at on each side (`@amk/spc/volume`'s `sideVolumes`), held to

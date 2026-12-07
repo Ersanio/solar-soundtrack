@@ -32,7 +32,7 @@
  *   - `$DD`, which runs once on the note that reads it, and `$E6`/`$E9`, which
  *     are the shape of the music rather than a setting.
  *   - `l`, `o` and `h`, which the compiler resolves into note bytes; it writes a
- *     length byte on the first note after `/` (`parser.ts:1761`).
+ *     length byte on the first note after `/` (`parser.ts:1808`).
  *   - `$F4 $05`, `$F4 $07` and `$F9`, which talk to the game, not the speakers.
  *   - `$F6`, a raw DSP write that the driver's own copies overwrite, so nothing
  *     says what it leaves behind.
@@ -227,7 +227,7 @@ const START: Readonly<Record<CarriedSetting, readonly number[]>> = {
 	pitchEnvelope: [0, 0, 0, 0], // sign, delay, length ($0300+x, main.asm:2200), semitones
 	volumeMultiplier: [0], // main.asm:2196
 	// Not reset, and never needed: the compiler writes one at every channel's
-	// first note, since `updateQ` starts true (`parser.ts:216`).
+	// first note, since `updateQ` starts true (`parser.ts:221`).
 	quantization: [UNSET],
 	noise: [0, 0], // on (main.asm:2172), clock
 	arpeggio: [0], // count (main.asm:2149-2151, 2196-2199), type, length, notes

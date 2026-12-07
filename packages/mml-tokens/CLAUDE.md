@@ -18,7 +18,7 @@ app.
 | `command-hazards.ts`       | Bytes that compile clean and then break the song: `$F7`, a stranded or cut-off `$DD`, `$E4`, `$FB`'s loop points |
 | `value-hazards.ts`         | One command whose values do nothing or break the song: a rate of 0, a fade over 0, a dead `$F4`/`$FA`, and more  |
 | `fir-override.ts`          | Which `$F5`s a later `$F1` loads over, and whether a note plays first                                            |
-| `remote-hazards.ts`        | A remote call or `$FC` of no type, and a call whose body holds nothing                                           |
+| `remote-hazards.ts`        | A remote call or `$FC` of no type, a call whose body holds nothing, and one that runs a label loop's body        |
 | `arpeggio-count.ts`        | An `$FB` sequence whose count disagrees with the notes written after it, and the count that fits them            |
 | `commands/`                | What each argument _means_, in a form a panel can render and edit                                                |
 | `commands/availability.ts` | Which dialects will take a command, for a palette asking before the text exists                                  |
@@ -160,19 +160,19 @@ the length table entry at `Music.cpp:63` — so every instance is copied through
 upstream has an opinion to report. That is why the echo diagnostics are `SST05xx` and not `AMK`
 anything: the prefix is the claim that AddmusicK would say nothing here.
 
-That is the band less the parser's own `SST0505` and `SST0509` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
-`SST0500`/`SST0501`, `SST0506`-`SST0508` and `SST0517`-`SST0532` here, `SST0502` in `@amk/spc`, `SST0503` and
-`SST0510`-`SST0516` and `SST0533`-`SST0536` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Twenty of these thirty-five are `severe` because what
+That is the band less the parser's own `SST0505`, `SST0509`, `SST0537`, `SST0538` and `SST0541`-`SST0546` (`.claude/rules/compiler.md`), and what puts it under `SST` is that **`Music.cpp` produces none of them**:
+`SST0500`/`SST0501`, `SST0506`-`SST0508`, `SST0517`-`SST0532` and `SST0540` here, `SST0502` in `@amk/spc`, `SST0503`,
+`SST0510`-`SST0516`, `SST0533`-`SST0536` and `SST0539` in the app, and `SST0504` for a `#path` this editor deliberately ignores. Twenty-one of these thirty-seven are `severe` because what
 they report compiles cleanly and then misbehaves on playback, but the severity is a property of each
 rather than of the range — `SST0504` is `info`, since nothing about that song misbehaves anywhere,
-and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530`, `SST0532`, `SST0534` and `SST0535` are plain warnings, since a song a semitone out plays perfectly
+and `SST0508`, `SST0517`, `SST0518`, `SST0520`-`SST0522`, `SST0525`, `SST0526`, `SST0528`-`SST0530`, `SST0532`, `SST0534`, `SST0535` and `SST0539` are plain warnings, since a song a semitone out plays perfectly
 well, an arpeggio's earlier loop points are bytes the driver steps over, an `$FB` count that
 disagrees with its notes stands beside the error AddmusicK already raises there, saying why, a
 slide cut off by the next note still plays, only short of its target, and a vibrato that never moves,
 a fade that never runs, a `y` surround that compiles to another, an echo delay past `$0F`, a `$F5`
 a later `$F1` loads over, a filter that may crackle only on a loud echo, a remote call that runs
-nothing, an `@19` that changes no instrument and an `$EC` the key-off cuts short each play something
-the porter can hear and keep, and a note whose volume works out to 0 is as often a part silenced on
+nothing, an `@19` that changes no instrument, an `$EC` the key-off cuts short and a tremolo depth that
+keys one note off early or late each play something the porter can hear and keep, and a note whose volume works out to 0 is as often a part silenced on
 purpose as a mistake.
 
 There is one blind spot, left alone deliberately: a replacement collapses everything it expands to

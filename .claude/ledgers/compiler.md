@@ -73,3 +73,10 @@ and moved away from, with the reason. The rule carries one index line per entry.
   read its `q` at the loop start was quiet while `#0` played its whole loop at another velocity on
   the repeat. `velocityCarry` judges each `q` byte read in the loop in driver order, and a loop
   whose first note reads none against the velocity the pass ended on.
+- **Counting a raw `$DA`'s sample as used, on every target** — AddmusicK marks the sample an `@`
+  selects (`Music.cpp:888-890`) and no raw `$DA`'s (`#am4`'s `:1982` reads the wrong record), so
+  optimisation swaps a sample only a raw `$DA` plays for `EMPTY.brr`. Counting it here kept the
+  sample: the editor played the song right while the song AddmusicK built played the next sample's
+  data, so the one place a porter can hear the fault was the one place it did not happen. The drop
+  is reproduced, `SST0541` names it, and `optimizeSamples` keeps only the raw-only sample AddmusicK
+  keeps too, one no group lists.

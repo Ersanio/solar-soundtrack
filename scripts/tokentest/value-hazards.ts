@@ -1,4 +1,4 @@
-/** `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`). */
+/** `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`), `$FA $7F`'s presets among them. */
 
 import "../localize";
 import { tokenize } from "@amk/tokens";
@@ -106,6 +106,27 @@ section("a $F4 or $FA with no handler is SST0523");
 	check("$FA $07 is past the table", codesIn("#amk 4\n#0 $FA $07 $00 o4 c4\n") === "SST0523");
 	check("$FA $7F is a hot patch", codesIn("#amk 4\n#0 $FA $7F $00 o4 c4\n") === "");
 	check("and $FA $FE", codesIn("#amk 4\n#0 $FA $FE $01 o4 c4\n") === "");
+
+	// `HotPatchPresetVCMD` drops the high bit, its branch to user presets is commented out, and the
+	// table holds eight (`Commands.asm:684-700`, `:1044-1064`).
+	const pastPresets = only("$FA $7F $08 o4 c4");
+	check(
+		"$FA $7F $08 is severe, past the eight presets",
+		pastPresets.found?.code === "SST0523" &&
+			pastPresets.found.severity === "severe" &&
+			pastPresets.text === "$FA $7F $08" &&
+			pastPresets.found.message.startsWith("$FA $7F $08 is past the end of the driver's eight hot patch presets"),
+		pastPresets.said,
+	);
+	check("$FA $7F $88 is past them too", codesIn("#amk 4\n#0 $FA $7F $88 o4 c4\n") === "SST0523");
+	const user = only("$FA $7F $81 o4 c4");
+	check(
+		"$FA $7F $81 runs the built-in $01",
+		user.found?.code === "SST0523" && user.found.message.startsWith("$FA $7F $81 runs the built-in preset $01"),
+		user.said,
+	);
+	check("$FA $7F $07 is the last preset", codesIn("#amk 4\n#0 $FA $7F $07 o4 c4\n") === "");
+	check("and #amm refuses $FA", codesIn("#amm\n#0 $FA $7F $08 o4 c4\n") === "");
 	check("$FA $05 under #am4 reaches the empty slot", codesIn("#am4\n#0 $FA $05 $00 o4 c4\n") === "SST0523");
 	// `#amk 1` rewrites it as remote code, `#amk 2` and up refuse it (AMK0157), and `#amm` refuses `$FA`.
 	for (const target of ["#amk 1", "#amk 2", "#amk 4"]) {
@@ -133,7 +154,7 @@ section("a pan past the driver's table is SST0524");
 
 section("y's surround argument of 2 is SST0525");
 {
-	// `parser.ts:1716-1735`: a 2 on the left is shifted off the byte, and on the right it sets bit 7.
+	// `parser.ts:1763-1782`: a 2 on the left is shifted off the byte, and on the right it sets bit 7.
 	const left = only("y10,2,0 o4 c4");
 	check(
 		"on the left",
@@ -155,7 +176,7 @@ section("y's surround argument of 2 is SST0525");
 
 section("an echo delay past $0F is SST0526");
 {
-	// `main.asm:2606` keeps four bits; `parser.ts:3138-3141` reserves by the byte as written.
+	// `main.asm:2606` keeps four bits; `parser.ts:3267-3270` reserves by the byte as written.
 	const delay = only("$F1 $10 $40 $01 o4 c4");
 	check(
 		"a warning that names what plays and what is reserved",
@@ -229,6 +250,20 @@ section("a raw $DA past either instrument table is SST0531");
 	check("$DA $1D is too", codesIn("#amk 4\n#0 $DA $1D o4 c4\n") === "SST0531");
 	check("$DA $13 is the driver's own last entry", codesIn("#amk 4\n#0 $DA $13 o4 c4\n") === "");
 
+	// From $80 the byte less $CF indexes the nine drums (`Commands.asm:31-37`).
+	const drums = only("$DA $90 o4 c4");
+	check(
+		"$DA $90 is severe, outside the drum table",
+		drums.found?.code === "SST0531" &&
+			drums.found.severity === "severe" &&
+			drums.text === "$DA $90" &&
+			drums.found.message.startsWith("$DA $90 is outside the driver's drum table, which holds $CF to $D7"),
+		drums.said,
+	);
+	check("$DA $D8 is past it", codesIn("#amk 4\n#0 $DA $D8 o4 c4\n") === "SST0531");
+	check("$DA $CF is its first drum", codesIn("#amk 4\n#0 $DA $CF o4 c4\n") === "");
+	check("and $DA $D7 its last", codesIn("#amk 4\n#0 $DA $D7 o4 c4\n") === "");
+
 	const none = only("$DA $1E o4 c4");
 	check(
 		"$DA $1E with no #instruments",
@@ -245,9 +280,14 @@ section("a raw $DA past either instrument table is SST0531");
 		over.length === 1 && over[0].message.includes("defines them only up to @30"),
 		JSON.stringify(over),
 	);
-	// From $80 the byte is the percussion table (`Commands.asm:110-113`).
-	check("$DA $80 is a drum, not a custom instrument", codesIn("#amk 4\n#0 $DA $80 o4 c4\n") === "");
-	// `#am4` numbers custom instruments from $13 (`parser.ts:3155`).
+	// From $80 the byte is the percussion table (`Commands.asm:110-113`), and $80 lies before its drums.
+	const drumTable = only("$DA $80 o4 c4");
+	check(
+		"$DA $80 is the drum table, not a custom instrument",
+		drumTable.found?.code === "SST0531" && drumTable.found.message.includes("outside the driver's drum table"),
+		drumTable.said,
+	);
+	// `#am4` numbers custom instruments from $13 (`parser.ts:3287`).
 	check("#am4's $DA $13 is @30", only("$DA $13 o4 c4", "#am4").found?.message.includes("@30") === true);
 	check("#am4's $DA $12 is not", codesIn("#am4\n#0 $DA $12 o4 c4\n") === "");
 	check("an @ past the song's instruments is AMK0092's, not this", codesIn("#amk 4\n#0 @35 o4 c4\n") === "");
@@ -267,6 +307,6 @@ section("an @19 or @20 is SST0532");
 	check("@20 is too", codesIn("#amk 4\n#0 @20 o4 c4\n") === "SST0532");
 	check("@18 is an instrument", codesIn("#amk 4\n#0 @18 o4 c4\n") === "");
 	check("@21 is a drum", codesIn("#amk 4\n#0 @21 o4 c4\n") === "");
-	// The direct form is remapped to a custom instrument (`parser.ts:1937-1942`).
+	// The direct form is remapped to a custom instrument (`parser.ts:1994-1999`).
 	check("@@19 is not", codesIn("#amk 4\n#instruments\n{\n\t@0 $8F $E0 $00 $03 $00\n}\n#0 @@19 o4 c4\n") === "");
 }

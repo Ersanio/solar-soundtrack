@@ -120,12 +120,15 @@ section("optimizeSampleUsage does not silence the song");
 
 	check("and byte-for-byte identical, since only unplayed samples went", identical);
 
-	// A song reaching a sample only through raw `$DA` — the tracking hole AMK has.
-	const hexSelected = compiler.compile({
-		source: "#amk 4\n#0 t40 o4 v220 q7F $DA $01 l8 c d e f\n",
-		aramAddress: driver.manifest.localPos,
-		options: OPTIONS,
-	});
+	// A song reaching a sample only through raw `$DA`, which AddmusicK does not count as used: it
+	// plays only where the sample is marked important, and goes silent where it is not.
+	const viaRawDa = (important: readonly string[]) =>
+		compiler.compile({
+			source: "#amk 4\n#0 t40 o4 v220 q7F $DA $01 l8 c d e f\n",
+			aramAddress: driver.manifest.localPos,
+			options: { ...OPTIONS, importantSamples: important },
+		});
+	const hexSelected = viaRawDa([driver.samples[1].sampleName]);
 	// Pins that a resolver holds a slot for an unresolvable name: dropping it shifts
 	// every later SRCN down, so the song plays the wrong samples. The two lists
 	// must be the same length and the kept sample must stay at its own index.
@@ -147,18 +150,23 @@ section("optimizeSampleUsage does not silence the song");
 		withUnknown.map((s) => s.sampleName).join(", "),
 	);
 
-	const hexSamples = holding;
-	emu.loadSpc(
-		buildSpc({
-			songData: hexSelected.data!,
-			driver,
-			samples: hexSamples,
-			echoBufferSize: hexSelected.stats?.echoBufferSize,
-			date: new Date(2026, 6, 28),
-		}).spc,
-	);
-	emu.render(4000);
-	check("a sample selected by raw $DA survives optimisation", peak(emu.render(32000)) > 0.01);
+	const played = (result: typeof hexSelected) => {
+		emu.loadSpc(
+			buildSpc({
+				songData: result.data!,
+				driver,
+				samples: resolveSamples(result.sampleList ?? []),
+				echoBufferSize: result.stats?.echoBufferSize,
+				date: new Date(2026, 6, 28),
+			}).spc,
+		);
+		emu.render(4000);
+		return peak(emu.render(32000));
+	};
+
+	check("a marked sample selected by raw $DA survives optimisation", played(hexSelected) > 0.01);
+	const dropped = played(viaRawDa([]));
+	check("and an unmarked one is replaced, so the song is silent", dropped < 0.001, `peak ${dropped.toFixed(4)}`);
 }
 
 section("a .bnk sample bank plays through the emulator");

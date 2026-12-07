@@ -175,7 +175,7 @@ section("putting brackets round a selection");
 
 	// The label, which is the one piece of state a wrap has to read off the whole
 	// song. `parseLabelLoop` stores `n + 1` and `parseRemoteDefinition` stores `n`
-	// (`parser.ts:2210`, `:2287-2288`), so `(0)` and `(!1)` are one slot and
+	// (`parser.ts:2268`, `:2345-2346`), so `(0)` and `(!1)` are one slot and
 	// writing both is AMK0124 — which is exactly what an allocator that counted
 	// only its own kind would walk into.
 	{
@@ -213,7 +213,7 @@ section("putting brackets round a selection");
 	}
 
 	// A drum's `@21`-`@29` comes inside with its note: `[` copies the remap into
-	// slot 8 and the note there clears slot 8 alone (`parser.ts:2473`, `:2753`),
+	// slot 8 and the note there clears slot 8 alone (`parser.ts:2531`, `:2876`),
 	// so one left outside would still be standing when the loop ends.
 	{
 		const out = offers("a drum takes its own @ in with it", "#amk 4\n#0 @21 c4 d4\n", "c4", "loop", "loop");

@@ -116,7 +116,7 @@ which draws the walk's notes on the map's written pitch.
 
 It walks bytes rather than source because the bytes are the only place the answer is unambiguous.
 `@29 o2a1b2c3` is one drum and two pitched notes on `#0` but three drums on `#6`
-(`parser.ts:2748-2754`), and `@21`-`@29` emit no `$DA` at all, so the instrument a note plays on is
+(`parser.ts:2871-2877`), and `@21`-`@29` emit no `$DA` at all, so the instrument a note plays on is
 knowable only by following what the driver does with a `$D0` byte. A pass over the text would have to
 re-derive both rules; this gets them for free.
 
@@ -127,7 +127,7 @@ from the percussion table rather than from the letter written.
 
 `tempoChanges` is there for the same reason and answers to nobody else. The compiler's own length
 estimate is segment-wise over source text, so a `t` that executes more than once has no place in it
-(`parser.ts:1806`) and a `$E3` has no segment at all (`parser.ts:1819`) — AddmusicK abandons the
+(`parser.ts:1857`) and a `$E3` has no segment at all (`parser.ts:1870`) — AddmusicK abandons the
 song's whole length in either case, and this port reproduces that. Walking bytes has neither problem:
 a `t` in a loop body is recorded once per iteration, at the tick that iteration reaches, because that
 is what the driver does with it. Turning the list into seconds is not this package's job — a `$E3`
@@ -214,8 +214,10 @@ The read-ahead itself steps by `READ_AHEAD_LENGTHS`, the driver's own `CommandLe
 not by `vcmdLength`: the driver's table gives `$E5` three bytes of its four and `$FF` a length of 0. So after an `$E5` the read-ahead reads the depth as the next event, and where that lands it on
 a `$FF` it adds 0 to its pointer forever and the song stops. The walk records each such frame in
 `SongTimeline.readAheadHangs` and plays on, and the app names the `$E5` (`SST0536`,
-`web/src/app/state/read-ahead-hang.ts`). `walktest` holds the table to the image and the hang to
-the running driver.
+`web/src/app/state/read-ahead-hang.ts`). Where it does not hang, the walk reads the frame again with
+`$E5` at its full four bytes, and a frame whose tie answer differs goes in
+`SongTimeline.readAheadMisreads` (`SST0539`): the depth was read as a note before a tie, or as a tie
+before a rest. `walktest` holds the table to the image and the hang to the running driver.
 
 ## Where a pitch stops being the note
 

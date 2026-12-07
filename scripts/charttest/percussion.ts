@@ -69,7 +69,7 @@ section("the drum lanes are the driver's own drums");
 	check("a drum lane never widens the pitched range", drummed.usedDrums.join(",") === "29" && drummed.lowestKey === 36);
 	check("and the melodic note is the only thing in it", drummed.lowestKey === drummed.highestKey);
 
-	// A note after a drum is a pitched byte on `#0`-`#5` (`parser.ts:2743-2754`):
+	// A note after a drum is a pitched byte on `#0`-`#5` (`parser.ts:2866-2877`):
 	// it plays the drum's sample at the pitch written, so it is a key and not a
 	// second hit on the lane — and it claims its own key in the range.
 	const followed = rollShape([note(29, 0xd8), note(29, 0x97), note(0, 0xa4)], context());

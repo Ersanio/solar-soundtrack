@@ -38,7 +38,7 @@ const CODE_DEAD_VCMD = "SST0506";
 /** A `$DD` no note's read-ahead picks up, so the command loop reaches it. */
 const CODE_STRANDED_BEND = "SST0507";
 
-/** `#am4`'s silent `$E4` offset (`parser.ts:3086`, Music.cpp:1863). */
+/** `#am4`'s silent `$E4` offset (`parser.ts:3215`, Music.cpp:1863). */
 const CODE_AM4_TRANSPOSE = "SST0508";
 
 /** An `$FB` list with loop points before its last, which the driver steps over. */
@@ -256,7 +256,7 @@ function roomIn(frames: readonly number[]): number {
  * them was cut from.
  *
  * `accumulateTiedLength` folds a run into one note, but gives its last segment up as a note of its
- * own to a `$DD` written straight after it (`parser.ts:2813-2827`, Music.cpp:2224) — comments are
+ * own to a `$DD` written straight after it (`parser.ts:2940-2954`, Music.cpp:2224) — comments are
  * gone by then, and anything else in between keeps the run whole. `emitNote` then writes a length
  * of `$80` ticks or more in `$60`-tick pieces.
  */
@@ -339,7 +339,7 @@ function slideWindow(
 
 	let window = frame - arms;
 
-	// A target written as a note returns before its length is read (`parser.ts:2766-2770`), so the
+	// A target written as a note returns before its length is read (`parser.ts:2893-2897`), so the
 	// ties `gather` gave it are a tie of their own.
 	const target = command.noteTarget;
 	const targetNote = target && commands.find((other) => other.head.start === target.span.start && other.noteLength);
@@ -392,7 +392,7 @@ function channelItems(index: TokenIndex): Item[][] {
 		if (command.vcmd === VCMD.PitchBend) {
 			add(command, { kind: "bend", span: command.span, command });
 		} else if (segments !== undefined && targets.has(command.span.start)) {
-			// A target written as a note returns before its length is read (`parser.ts:2766-2770`),
+			// A target written as a note returns before its length is read (`parser.ts:2893-2897`),
 			// so the ties `gather` gave it are a tie of their own.
 			let at = tokenIndexAt(tokens, command.head.end);
 			while (at < tokens.length && tokens[at].kind !== "tie" && tokens[at].start < command.span.end) {
@@ -434,7 +434,7 @@ function channelItems(index: TokenIndex): Item[][] {
  *
  * The anchor is the **last frame** of the note, rest or tie in front of it rather
  * than the sum of its segments. `accumulateTiedLength` rewinds a tie out of a
- * `$DD`'s way (`parser.ts:2813-2827`, Music.cpp:2224), so `c4^8 $DD` emits the tie
+ * `$DD`'s way (`parser.ts:2940-2954`, Music.cpp:2224), so `c4^8 $DD` emits the tie
  * as its own `[24][$C6]` frame and `$70+x` is reloaded from it
  * (`main.asm:2440-2441`) — 24 ticks is what the peek gets, not 72. A segment of
  * `$80` ticks or more is `emitNote`'s `$60`-tick pieces, so `c1 $DD` arms in a
@@ -454,7 +454,7 @@ function channelItems(index: TokenIndex): Item[][] {
  *
  * Loops and calls are read in source order, as the rest of this file reads them.
  * Two limits, stated rather than modelled: `#halvetempo` halves every note and
- * every piece in the compiler (`parser.ts:2773`) and this package has no tempo
+ * every piece in the compiler (`parser.ts:2900`) and this package has no tempo
  * ratio, so a written two-tick note can be a one-tick emitted one —
  * `WalkNote.bend.frameTicks` is the authority there; and a pitch envelope
  * (`$EB`/`$EC`) loads `$90+x` at every key-on (`main.asm:465-469`), holding the

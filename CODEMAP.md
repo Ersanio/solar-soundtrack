@@ -31,30 +31,31 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `index.ts` — The compiler's entry point: `compiler.compile` parses and links one request and gathers its stats and diagnostics.
 - `link.ts` (300+ lines) — Turns the parser's per-channel byte vectors into the final relocated blob.
-- `parser.ts` (3000+ lines) — AddmusicK MML parser.
-  - `AddmusicKParser`:186 `parse`:311 `stripBOM`:351 `applyTarget`:366 `detectStartingChannel`:390 `scan`:403
-  - `recordCommand`:497 `terminateChannels`:528 `append`:544 `skipSpaces`:548 `getInt`:558
-  - `getIntWithNegative`:571 `getHex`:594 `getPitch`:623 `getNoteLength`:637 `getNoteLengthModifier`:664
-  - `divideByTempoRatio`:694 `multiplyByTempoRatio`:711 `parseReplacementDirective`:724 `doReplacement`:756
-  - `parseComment`:816 `parseQMark`:840 `parseHash`:848 `matchWord`:878 `matchPrefix`:889
-  - `parseSpecialDirective`:893 `parseOptionDirective`:966 `parsePath`:1054 `skipPastBlockEnd`:1076
-  - `parseBlock`:1087 `checkTempoRatio`:1103 `parsePadDefinition`:1122 `parseSampleDefinitions`:1147
-  - `addSampleByName`:1204 `pushSample`:1252 `parseInstrumentDefinitions`:1273 `readInstrumentSample`:1323
-  - `addSampleGroup`:1384 `parseSpcInfo`:1409 `parseLengthField`:1495 `truncateTag`:1519 `getQuotedString`:1536
-  - `parseDefaultLength`:1563 `parseGlobalVolume`:1591 `parseVolume`:1612 `parseFadeableValue`:1634
-  - `parseQuantization`:1672 `parsePan`:1691 `parseIntro`:1739 `parseT`:1773 `parseTempo`:1782
-  - `parseTuningDirective`:1833 `parseOctave`:1886 `parseRaiseOctave`:1900 `parseLowerOctave`:1909
-  - `parseInstrument`:1919 `parseTranspose`:1988 `parseNoise`:2002 `parseVibrato`:2013 `parseTripletOpen`:2074
-  - `parseTripletClose`:2083 `parsePitchSlide`:2092 `parseOpenParen`:2106 `parseSampleLoad`:2122
-  - `parseLabelLoop`:2184 `parseRemoteDefinition`:2277 `parseRemoteCall`:2308 `tryGetIntWithNegative`:2429
-  - `parseLoopStart`:2437 `parseLoopEnd`:2497 `parseStarLoop`:2571 `handleNormalLoopEnter`:2607
-  - `handleSuperLoopEnter`:2622 `handleNormalLoopExit`:2638 `handleSuperLoopExit`:2654
-  - `handleNormalLoopRemoteCall`:2667 `addNoteLength`:2675 `parseNote`:2693 `accumulateTiedLength`:2805
-  - `emitNote`:2846 `emitPendingQuantization`:2888 `parseHexCommand`:2911 `applyTempoRatioToHexArgument`:3242
-  - `parseHFDHex`:3318 `parseHFDInstrumentHack`:3442 `markEchoBufferAllocVCMD`:3473 `estimateSeconds`:3497
-  - `noteSampleUse`:3572 `requestedSampleList`:3591 `requestedSampleGroups`:3601 `resolveSampleList`:3610
-  - `isImportantName`:3630 `optimizeSamples`:3647 `spanAt`:3668 `lineOf`:3687 `originAt`:3714 `error`:3726
-  - `report`:3741 `errorAt`:3755 `warn`:3759 `info`:3764 `warnOnce`:3768 `lengths`:3786 `output`:3813
+- `parser.ts` (4000+ lines) — AddmusicK MML parser.
+  - `AddmusicKParser`:186 `parse`:322 `stripBOM`:374 `applyTarget`:389 `detectStartingChannel`:413 `scan`:426
+  - `recordCommand`:520 `terminateChannels`:551 `append`:567 `skipSpaces`:571 `getInt`:581
+  - `getIntWithNegative`:594 `getHex`:617 `getPitch`:646 `getNoteLength`:660 `getNoteLengthModifier`:687
+  - `warnRatioBelowAmk4`:721 `divideByTempoRatio`:728 `multiplyByTempoRatio`:745 `parseReplacementDirective`:758
+  - `doReplacement`:790 `parseComment`:850 `parseQMark`:874 `parseHash`:882 `matchWord`:912 `matchPrefix`:923
+  - `parseSpecialDirective`:927 `parseOptionDirective`:1002 `parsePath`:1094 `skipPastBlockEnd`:1116
+  - `parseBlock`:1127 `checkTempoRatio`:1143 `parsePadDefinition`:1162 `parseSampleDefinitions`:1187
+  - `addSampleByName`:1244 `pushSample`:1292 `parseInstrumentDefinitions`:1313 `readInstrumentSample`:1363
+  - `addSampleGroup`:1424 `parseSpcInfo`:1449 `parseLengthField`:1535 `truncateTag`:1559 `getQuotedString`:1576
+  - `parseDefaultLength`:1603 `parseGlobalVolume`:1631 `parseVolume`:1652 `parseFadeableValue`:1674
+  - `parseQuantization`:1712 `parsePan`:1731 `parseIntro`:1779 `parseT`:1813 `parseTempo`:1822
+  - `parseTuningDirective`:1883 `parseOctave`:1936 `parseRaiseOctave`:1950 `parseLowerOctave`:1959
+  - `parseInstrument`:1969 `parseTranspose`:2039 `parseNoise`:2053 `parseVibrato`:2064 `parseTripletOpen`:2125
+  - `parseTripletClose`:2134 `parsePitchSlide`:2143 `parseOpenParen`:2157 `parseSampleLoad`:2173
+  - `parseLabelLoop`:2235 `parseRemoteDefinition`:2328 `parseRemoteCall`:2359 `tryGetIntWithNegative`:2480
+  - `parseLoopStart`:2488 `parseLoopEnd`:2549 `parseStarLoop`:2630 `checkSubloopCount`:2678 `followLoopDrum`:2697
+  - `handleNormalLoopEnter`:2721 `handleSuperLoopEnter`:2736 `handleNormalLoopExit`:2752
+  - `handleSuperLoopExit`:2768 `handleNormalLoopRemoteCall`:2781 `addNoteLength`:2789 `parseNote`:2807
+  - `accumulateTiedLength`:2925 `emitNote`:2966 `emitPendingQuantization`:3008 `parseHexCommand`:3031
+  - `applyTempoRatioToHexArgument`:3391 `parseHFDHex`:3467 `parseHFDInstrumentHack`:3591
+  - `markEchoBufferAllocVCMD`:3622 `estimateSeconds`:3646 `noteSampleUse`:3721 `noteRawInstrumentUse`:3734
+  - `requestedSampleList`:3753 `requestedSampleGroups`:3763 `resolveSampleList`:3772 `reportDroppedSamples`:3799
+  - `isImportantName`:3821 `optimizeSamples`:3843 `spanAt`:3869 `lineOf`:3888 `originAt`:3915 `error`:3927
+  - `report`:3942 `errorAt`:3956 `warn`:3960 `info`:3965 `warnOnce`:3969 `lengths`:3987 `output`:4014
 - `preprocess.ts` (300+ lines) — Port of `preprocess()` (globals.cpp:735), which runs before the MML scanner.
 
 ## packages/mml-optimizer/src
@@ -80,7 +81,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `edits.ts` (300+ lines) — Rewriting a command in the source it was scanned from — the inverse of `gather`.
 - `fir-override.ts` — The `$F1`/`$F5` override: a `$F5` whose coefficients a later `$F1` loads over.
 - `index.ts` — The scanner.
-- `remote-hazards.ts` — The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, and a call whose body holds nothing.
+- `remote-hazards.ts` — The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, a call whose body holds nothing, and one that runs a label loop's body.
 - `tokens.ts` (2000+ lines) — A resumable scanner over MML source.
   - `TOKEN_TAGS`:67 `VCMD_NAMES`:105 `LETTER_NAMES`:146 `isFade`:189 `LETTER_KINDS`:199 `HEX_ARG_LETTERS`:214
   - `withReplacement`:229 `matchReplacement`:255 `DEFAULT_TARGET`:284 `startState`:458 `copyState`:485 `step`:557
@@ -90,7 +91,7 @@ something in the directory, which load by themselves when such a file is opened.
   - `noteLengthTicks`:1842 `resolveDefaultLength`:1855 `digitSpan`:1892 `gatherNoteLength`:1920
   - `startingChannel`:2017 `gather`:2034 `nameForNote`:2332 `numberValue`:2345 `vcmdName`:2362 `expectedArgs`:2413
   - `commandStartingAt`:2502 `commandAt`:2541
-- `value-hazards.ts` — The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table, and an `@19` or `@20`.
+- `value-hazards.ts` — The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a `$FA $7F` preset past the driver's eight or one of the user presets it never built, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table or the drum table, and an `@19` or `@20`.
 
 ## packages/mml-tokens/src/commands
 
@@ -205,8 +206,8 @@ something in the directory, which load by themselves when such a file is opened.
 - `slots.ts` — The slots of driver state a VCMD writes or clears, which is how the song walk names the command a note sounds under.
 - `song-walk-types.ts` (500+ lines) — The song walk's public model: the timeline `walkSong` returns, and the notes, commands, loops and state in it.
 - `song-walk.ts` (1500+ lines) — Reads a compiled song the way the driver reads it, and says what sounds when.
-  - `KEY_COUNT`:134 `vcmdLength`:154 `READ_AHEAD_LENGTHS`:189 `readAhead`:209 `remoteReach`:398 `walkSong`:444
-  - `listOf`:1628 `unreachableChannels`:1645
+  - `KEY_COUNT`:136 `vcmdLength`:156 `READ_AHEAD_LENGTHS`:191 `readAhead`:216 `remoteReach`:409 `walkSong`:455
+  - `listOf`:1663 `unreachableChannels`:1680
 - `volume.ts` — The driver's voice volume: the `VxVOL` pair a note is written at on each side, and the quietest volume that still writes one.
 - `wasm-host.ts` (500+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
 - `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
@@ -299,7 +300,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples.ts` — `fixtest`: a used sample added to `#samples`, `#default` put first, and a list written where there was none.
 - `support.ts` — What every `fixtest` section shares: a song compiled, walked and diagnosed as the editor does, and the checks on a fix.
 - `text.ts` — `fixtest`: a stray character deleted and upper-case note letters lowered, both to the same bytes.
-- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written `$FE`.
+- `values.ts` — `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, a tremolo depth that freezes the song written `$FE`, a tempo of 255 written 254, and a raw `$DA` written as its `@`.
 
 ## scripts/ittest
 
@@ -432,6 +433,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `notes-and-header.ts` — `selftest`: the minimal looping song byte for byte, how a note is encoded, and a long note split into ties.
 - `pad-and-warnings.ts` — `selftest`: `#pad` and the remaining warnings.
 - `parity.ts` — `selftest`: parity against AddmusicKsrc, a case per behaviour.
+- `playback-hazards.ts` — `selftest`: songs AddmusicK compiles without a word that the driver then plays wrong or not at all (`SST0537`, `SST0538`, `SST0541`-`SST0545`), and the `#am4` `$DA` it crashes on (`SST0546`).
 - `preprocessor-and-replacements.ts` — `selftest`: the preprocessor, near-miss directives, hex command validation, and replacements, one that expands into itself included.
 - `remote-code.ts` — `selftest`: remote code.
 - `sample-load.ts` — `selftest`: the sample load command.
@@ -455,11 +457,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `main.ts` — The MML source scanner.
 - `note-lengths.ts` — `tokentest`: note and rest lengths: ties, `l`, each segment's denominator and digits, dots by dialect, and triplets.
 - `pitch-slide-note.ts` — `tokentest`: `$DD`'s note target and `bendAnchor`, and a remote call's `$` wait read as an argument.
-- `remote-hazards.ts` — `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`).
+- `remote-hazards.ts` — `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`), and one that runs a label loop's body (`SST0540`).
 - `replacements.ts` — `tokentest`: replacements expanded at the use site: scope, longest match, arguments, transitivity, recursion and the edge cases.
 - `restartability.ts` — `tokentest`: restartability, that `copyState` copies, that the scanner always makes progress, and the empty document.
 - `support.ts` — What the `tokentest` sections share: `at`, `said`, `tokenAt`, `lengthOf` and `inForceAt`.
-- `value-hazards.ts` — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`).
+- `value-hazards.ts` (300+ lines) — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0521`-`SST0527`, `SST0531`, `SST0532`), `$FA $7F`'s presets among them.
 
 ## scripts/walktest
 
@@ -482,7 +484,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `notes-mapped.ts` — `walktest`: every note the walk finds is a note the compiler mapped.
 - `percussion.ts` — `walktest`: percussion follows the channel it is written on.
 - `pitch-range.ts` (500+ lines) — `walktest`: what a note's pitch depends on, the notes, vibratos, arpeggios and slides past what their instrument can play (`SST0513`-`SST0515`, `SST0533`), where a slide takes a note, and an `$EC` the key-off cuts short (`SST0534`).
-- `read-ahead-hang.ts` — `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`.
+- `read-ahead-hang.ts` — `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`; and one it reads as the next event, `SST0539`.
 - `repeat-settings.ts` (300+ lines) — `walktest`: a setting that carries over into the repeat is reported.
 - `repeat-tempo.ts` — `walktest`: a tempo that carries over into the repeat is reported.
 - `slide-read-ahead.ts` — `walktest`: the pitch slide a note reads ahead into.
@@ -1052,13 +1054,13 @@ something in the directory, which load by themselves when such a file is opened.
 - `fix-diff.ts` (300+ lines) — A fix's edits as the rows of a diff: whole lines removed and added, lines changed inside, a little unchanged text around each change, and the rest folded away.
 - `fix-text.ts` — What every family of fixes shares: building a {@link Fix}, finding tokens near a span, and taking a line out.
 - `fixes.ts` — The fixes the Problems list offers: for a diagnostic with one mechanical answer, the edits that make it.
-- `hazard-fixes.ts` (300+ lines) — Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads over it, and an arpeggio's earlier loop points deleted, and the ones it ends in.
+- `hazard-fixes.ts` (300+ lines) — Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads over it, an arpeggio's earlier loop points deleted, and the ones it ends in, and a `*` with no loop to repeat deleted.
 - `length-fixes.ts` — SST0502's two fixes, for a song that ends before some of its channels do: Pad lengthens every channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the song keeps its length.
 - `name-fixes.ts` — Fixes to a name AddmusicK could not find: a sample, a sample group or an `#spc` field whose only fault is letter case, or a sample missing its extension.
 - `repeat-fixes.ts` — Fixes for a setting that carries into the song's repeat (`SST0510`-`SST0512`): the first pass's setting written again where the loop starts, the remote code reset the message names written there, or a toggle switched back at the end of the song.
 - `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first where a stock instrument reaches past the list's end.
 - `text-fixes.ts` — Fixes that change spelling and nothing else: a stray character deleted, upper-case note letters lowered.
-- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written as `$FE`.
+- `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, a `$F5`'s last coefficient a step off `$80`, a tremolo depth that freezes the song written as `$FE`, a tempo of 255 written as 254, and a raw `$DA` written as the `@` AddmusicK counts its sample for.
 
 ## web/src/app/output/hex-dump
 
@@ -1197,7 +1199,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `draft-guard.ts` — The saved draft, and holding it back when the page froze on it, so a song that hangs the editor cannot lock its porter out.
 - `driver-store.ts` — The N-SPC driver and the ARAM layout that goes with it.
 - `editor-requests.ts` (300+ lines) — What a panel asks the editor to do, and what the view and the roll report back.
-- `editor-store.ts` (500+ lines) — The document and everything compiled from it: the debounced compile, diagnostics, stats, the budget, the walk, the SPC.
+- `editor-store.ts` (750+ lines) — The document and everything compiled from it: the debounced compile, diagnostics, stats, the budget, the walk, the SPC.
 - `live-tap.ts` — The newest voice capture from the audio thread, held for the live meters to read at frame rate.
 - `measure-clock.ts` — The song's clock as the driver actually keeps it, by running the emulator.
 - `midi-input.ts` — The connected MIDI keyboards, as a stream of keys.
@@ -1207,7 +1209,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `pitch-envelope-cut.ts` — `SST0534` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
 - `pitch-range.ts` — `SST0513`-`SST0515` and `SST0533` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
-- `read-ahead-hang.ts` — `SST0536` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song.
+- `read-ahead-hang.ts` — `SST0536` and `SST0539` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
 - `sample-song.ts` — The song a fresh editor opens on.

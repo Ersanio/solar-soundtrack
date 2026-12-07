@@ -40,11 +40,11 @@ section("optimizeSampleUsage");
 		`${kept(group)} of ${names(group).length}`,
 	);
 
-	// Every path that selects a sample has to mark it, or the pass silences it.
+	// Every path AddmusicK marks a sample on has to mark it, or the pass silences it. A raw $DA is
+	// not one, and `playback-hazards.ts` pins the drop and SST0541.
 	for (const [source, expected, label] of [
 		["#amk 4\n#0 o4 @0 c4\n", 1, "@n"],
 		["#amk 4\n#0 o4 $F3 $07 $02 c4\n", 1, "$F3"],
-		["#amk 4\n#0 o4 $DA $05 c4\n", 1, "raw $DA, which AMK itself misses"],
 		["#amk 4\n#samples { #default }\n#instruments { @9 $8F $E0 $00 $02 $B0 }\n#0 o4 @30 c4\n", 1, "@30"],
 		['#amk 4\n#samples { #default }\n#0 o4 ("' + STOCK[9] + '", $02) c4\n', 1, "a sample load"],
 		["#amk 4\n(!1)[$F3 $07 $02]\n#0 o4 (!1, -1) c4\n", 1, "$F3 inside remote code"],

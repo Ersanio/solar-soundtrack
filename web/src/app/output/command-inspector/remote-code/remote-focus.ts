@@ -127,7 +127,7 @@ function bodyChips(index: TokenIndex, body: LoopSpan): RemoteChip[] {
 
 /**
  * `(!!n)` writes type 0 for 0, 8 for -1 and 7 for anything else
- * (`parser.ts:2316-2321`), so its three choices are those three events.
+ * (`parser.ts:2374-2379`), so its three choices are those three events.
  */
 function resetView(reset: RemoteReset): RemoteResetView {
   const other = reset.which === 0 || reset.which === -1 ? 1 : reset.which;

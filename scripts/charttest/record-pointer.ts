@@ -20,6 +20,7 @@ section("the record pointer");
 		commands: [],
 		loops: [],
 		readAheadHangs: [],
+		readAheadMisreads: [],
 		channelTicks: [ticks, 0, 0, 0, 0, 0, 0, 0],
 		used: [true, false, false, false, false, false, false, false],
 		unreachable: [],

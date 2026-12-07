@@ -2,7 +2,8 @@
  * Fixes to the bytes that compile clean and break the song: a runaway echo's feedback lowered, a
  * dead `$F7` and a `$F4` or `$FA` with no handler deleted, a `$DD` moved back against the note it
  * was written to ride on and one cut off shortened to fit, a `$F5` moved after the `$F1` that loads
- * over it, and an arpeggio's earlier loop points deleted, and the ones it ends in.
+ * over it, an arpeggio's earlier loop points deleted, and the ones it ends in, and a `*` with no
+ * loop to repeat deleted.
  */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
@@ -60,6 +61,21 @@ function deadCommand(request: FixRequest): Fix[] {
 
   return [
     makeFix(song.text, $localize`:@@output.fix.remove-f7:output.fix.remove-f7`, [
+      spliceOut(song.text, command.span),
+    ]),
+  ];
+}
+
+/** SST0543: the `*` and its count, a call that returns at once and plays nothing. */
+function emptyRepeat(request: FixRequest): Fix[] {
+  const song = request.context.compiled;
+  const command = song === null ? null : commandOf(song, request);
+  if (song === null || command?.kind !== '*' || !commandRewritable(command)) {
+    return [];
+  }
+
+  return [
+    makeFix(song.text, $localize`:@@output.fix.remove-star:output.fix.remove-star`, [
       spliceOut(song.text, command.span),
     ]),
   ];
@@ -347,6 +363,7 @@ export const hazardFixes = {
     'SST0520',
     'SST0523',
     'SST0528',
+    'SST0543',
   ]),
   fixes(request: FixRequest): readonly Fix[] {
     switch (request.diagnostic.code) {
@@ -364,6 +381,8 @@ export const hazardFixes = {
         return deadSubcommandFix(request);
       case 'SST0528':
         return heardFir(request);
+      case 'SST0543':
+        return emptyRepeat(request);
       default:
         return runawayEcho(request);
     }

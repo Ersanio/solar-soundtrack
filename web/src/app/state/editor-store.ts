@@ -29,7 +29,7 @@ import { ClockMeasurer, tempoDiagnostic } from './clock-measurer';
 import { pitchEnvelopeCuts } from './pitch-envelope-cut';
 import { pitchRange } from './pitch-range';
 import { silentArpeggioNotes } from './silent-arpeggio';
-import { readAheadHangs } from './read-ahead-hang';
+import { readAheadHangs, readAheadMisreads } from './read-ahead-hang';
 import { silentNotes } from './silent-notes';
 import { repeatSettings, repeatTempo } from './repeat-carry';
 import { caretPosition, downloadBlob, errorMessage } from '../util/format';
@@ -155,7 +155,7 @@ export class EditorStore {
 
   /**
    * What the compiler divided every note length by (`#halvetempo`, `#option dividetempo`).
-   * `divideByTempoRatio` (`parser.ts:691`) does nothing below `#amk 4`, whatever the directives say.
+   * `divideByTempoRatio` (`parser.ts:721`) does nothing below `#amk 4`, whatever the directives say.
    */
   readonly tempoRatio = computed(() =>
     songTarget(this.tokens()).amkVersion >= 4 ? (this.result()?.stats?.tempoRatio ?? 1) : 1,
@@ -228,6 +228,7 @@ export class EditorStore {
       ...(timeline ? pitchEnvelopeCuts(timeline, this.result()?.noteMap ?? []) : []), // Notes that key off before an $EC brings them in
       ...(timeline ? silentNotes(timeline, this.result()?.noteMap ?? []) : []), // Notes whose volume works out to 0
       ...(timeline && compiled ? readAheadHangs(timeline, compiled) : []), // A tremolo depth that freezes the song
+      ...(timeline && compiled ? readAheadMisreads(timeline, compiled) : []), // One that keys a note off at the wrong time
       // The driver cannot keep up with the tempo. It stands on the last
       // measurement rather than only on one taken from the current bytes, which
       // is what stops it blinking out on every keystroke; the span comes from

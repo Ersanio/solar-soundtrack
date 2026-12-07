@@ -12,7 +12,7 @@ import { echoHazards } from "@amk/tokens/echo-hazards";
 import { remoteHazards } from "@amk/tokens/remote-hazards";
 import { applied } from "../../web/src/app/output/diagnostics-list/fixes/fix-diff";
 import { type Fix, type FixContext, fixesFor } from "../../web/src/app/output/diagnostics-list/fixes/fixes";
-import { readAheadHangs } from "../../web/src/app/state/read-ahead-hang";
+import { readAheadHangs, readAheadMisreads } from "../../web/src/app/state/read-ahead-hang";
 import { repeatSettings, repeatTempo } from "../../web/src/app/state/repeat-carry";
 import { check, stubFetch } from "../harness";
 
@@ -24,6 +24,8 @@ export const ARAM = driver.manifest.localPos;
 /** The stock samples, and two of a porter's own. */
 export const LIBRARY = [...driver.samples.map((sample) => sample.sampleName), "kick.brr", "snare.bnk"];
 export const GROUPS = driver.manifest.sampleGroups;
+/** The samples the editor keeps whether the song plays them or not, as it arrives: the group file's `!` names. */
+const IMPORTANT = driver.manifest.importantSamples ?? [];
 
 export interface Song {
 	text: string;
@@ -39,7 +41,7 @@ export function song(text: string): Song {
 	const result = compiler.compile({
 		source: text,
 		aramAddress: ARAM,
-		options: { sampleNames: LIBRARY, sampleGroups: GROUPS },
+		options: { sampleNames: LIBRARY, sampleGroups: GROUPS, importantSamples: IMPORTANT },
 	});
 	const index = tokenize(text);
 	const timeline = result.data ? walkSong(result.data, ARAM) : null;
@@ -53,6 +55,7 @@ export function song(text: string): Song {
 		...(timeline ? repeatTempo(timeline, result.commandMap ?? []) : []),
 		...(timeline ? repeatSettings(timeline, { result, text }) : []),
 		...(timeline ? readAheadHangs(timeline, { result, aramAddress: ARAM }) : []),
+		...(timeline ? readAheadMisreads(timeline, { result, aramAddress: ARAM }) : []),
 	];
 	return {
 		text,

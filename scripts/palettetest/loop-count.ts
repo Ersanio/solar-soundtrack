@@ -197,7 +197,7 @@ section("reading a loop's count, and writing it back");
 		);
 
 		// A label the parser carries: `(n)[` sets `loopLabel`, a `[[` met next leaves
-		// it standing and the next `[` files it (`parser.ts:2479-2485`), so the
+		// it standing and the next `[` files it (`parser.ts:2537-2544`), so the
 		// second loop here is `(5)` and the call below plays `e4`. The reading has to
 		// say so too, or the panel calls a compiling song's call undeclared and
 		// offers the body a second name that would orphan the first.

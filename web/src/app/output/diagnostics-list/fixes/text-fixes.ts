@@ -4,7 +4,7 @@ import { spliceOut, spliceRange } from '@amk/tokens/edits';
 import type { Fix, FixRequest } from './fixes';
 import { makeFix, textOf, tokenAt } from './fix-text';
 
-/** AMK0100: the character `scan` warns about and steps over (`parser.ts:464`). */
+/** AMK0100: the character `scan` warns about and steps over (`parser.ts:494`). */
 function strayCharacter({ diagnostic, context }: FixRequest): Fix[] {
   const song = context.compiled;
   const { span } = diagnostic;
@@ -27,7 +27,7 @@ function strayCharacter({ diagnostic, context }: FixRequest): Fix[] {
 
 /**
  * AMK0216: every note and rest letter written in upper case, lowered. `parseNote` lowers it
- * itself (`parser.ts:2695`), so the bytes are the same; AddmusicK 1.0.8 and lower did not.
+ * itself (`parser.ts:2816`), so the bytes are the same; AddmusicK 1.0.8 and lower did not.
  */
 function upperCaseNotes({ context }: FixRequest): Fix[] {
   const song = context.compiled;

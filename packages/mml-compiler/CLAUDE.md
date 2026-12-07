@@ -82,7 +82,7 @@ the AddmusicK line it ports, and its words are under the entry's ID (`amk.0058`)
 `web/src/locale/messages.en.json`. Comparing a message's wording with `Music.cpp` means reading
 that; comparing when it is raised means reading the call site, which carries its own citation.
 
-`SST0505` is the one place a code covers a song AddmusicK cannot finish rather than one it rejects.
+`SST0505` is one of two places a code covers a song AddmusicK cannot finish rather than one it rejects.
 `Music.cpp:135` counts nested expansion at a single position — that is `AMK0023` here — and so sees
 `"1=1 1"` and not `"1=[q7F @0 a1]"`, whose value starts with `[`: the recursion there runs between
 calls, `getInt` expanding the `a1` that the last expansion delivered, and the buffer outgrows `pos`
@@ -90,6 +90,12 @@ forever. `MAX_EXPANSION_GROWTH` bounds the growth, because growth is what diverg
 at least one character per dispatch, so a bounded buffer terminates. Scanning the values for their
 own keys instead would refuse `"F=$E7 $0F"`, which contains `F` and terminates, since `getHex` offers
 only the first character of its argument for replacement.
+
+`SST0546` is the other. In an `#am4` song with sample optimisation on, `Music.cpp:1982` reads
+`instrumentData` for every raw `$DA`, and while no custom instrument is defined that vector has never
+allocated, so the read goes through a null pointer and AddmusicK crashes. The port has nothing to
+read and would compile on, so it reports an error, as AddmusicK stops; `optimizeSampleUsage: false`
+is `-u`, and builds the song in both.
 
 Both recursion guards latch and stop the scan, which is what `Music.cpp:139`'s fatal `printError`
 does. A diagnostic already filed for the same code, span and message is not filed again: `pos`

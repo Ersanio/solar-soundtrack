@@ -99,6 +99,11 @@ export const SST = {
 		$localize`:@@sst.0523.empty:sst.0523.empty ${command}:command: ${sub}:sub:`,
 	"0523.past": (command: string, sub: string, last: string) =>
 		$localize`:@@sst.0523.past:sst.0523.past ${command}:command: ${sub}:sub: ${last}:last:`,
+	// Commands.asm:684-700: `asl` drops the preset's high bit, the user branch is commented out, and
+	// :1018-1066 holds eight presets with nothing past them.
+	"0523.preset-past": (preset: string) => $localize`:@@sst.0523.preset-past:sst.0523.preset-past ${preset}:preset:`,
+	"0523.preset-user": (preset: string, runs: string) =>
+		$localize`:@@sst.0523.preset-user:sst.0523.preset-user ${preset}:preset: ${runs}:runs:`,
 	// main.asm:3486: `PanValues` has 21 entries, and the pan indexes it unchecked.
 	"0524.pan": (pan: string) => $localize`:@@sst.0524.pan:sst.0524.pan ${pan}:pan:`,
 	"0524.fade": (pan: string) => $localize`:@@sst.0524.fade:sst.0524.fade ${pan}:pan:`,
@@ -132,7 +137,9 @@ export const SST = {
 		$localize`:@@sst.0531.undefined:sst.0531.undefined ${byte}:byte: ${instrument}:instrument: ${highest}:highest:`,
 	"0531.undefined-none": (byte: string, instrument: number) =>
 		$localize`:@@sst.0531.undefined-none:sst.0531.undefined-none ${byte}:byte: ${instrument}:instrument:`,
-	// parser.ts:1937 emits a `$DA` only for @0-@18, `@@n` and @30 up; :1978 records the instrument anyway.
+	// Commands.asm:31-37: a byte of `$80` up indexes `PercussionTable` at the byte less `$CF`, nine entries.
+	"0531.past-drums": (byte: string) => $localize`:@@sst.0531.past-drums:sst.0531.past-drums ${byte}:byte:`,
+	// parser.ts:1994 emits a `$DA` only for @0-@18, `@@n` and @30 up; :1978 records the instrument anyway.
 	"0532": (instrument: number) => $localize`:@@sst.0532:sst.0532 ${instrument}:instrument:`,
 	// main.asm:2719-2764: a slide's target is seven bits of `$02b1`, which `SetPitch` places as it does a note.
 	"0533.wraps": (command: string, pitch: string, instrument: string, heard: string) =>
@@ -148,4 +155,39 @@ export const SST = {
 
 	"0536.depth": () => $localize`:@@sst.0536.depth:sst.0536.depth`,
 	"0536.lands": (depth: string) => $localize`:@@sst.0536.lands:sst.0536.lands ${depth}:depth:`,
+	// Music.cpp:1272-1288 writes the count less one through a byte, with no bound and the test for 0
+	// commented out; Commands.asm:376-381 reloads a counter of `$FF` on every pass.
+	"0537.endless": () => $localize`:@@sst.0537.endless:sst.0537.endless`,
+	"0537.restarts": (count: number) => $localize`:@@sst.0537.restarts:sst.0537.restarts ${count}:count:`,
+	"0537.wraps": (count: number, plays: number) =>
+		$localize`:@@sst.0537.wraps:sst.0537.wraps ${count}:count: ${plays}:plays:`,
+	// Commands.asm:320, :330: the dispatcher's `asl` leaves the carry set, so `adc` stores the tempo plus
+	// one, and main.asm:220-236 never carries a tick at a tempo of 0.
+	"0538.tempo": () => $localize`:@@sst.0538.tempo:sst.0538.tempo`,
+	"0538.fade": () => $localize`:@@sst.0538.fade:sst.0538.fade`,
+	// main.asm:3034: the read-ahead steps `$E5` by the table's 3 bytes and reads its depth as the next event.
+	"0539.breaks-tie": (depth: string) => $localize`:@@sst.0539.breaks-tie:sst.0539.breaks-tie ${depth}:depth:`,
+	"0539.holds": (depth: string) => $localize`:@@sst.0539.holds:sst.0539.holds ${depth}:depth:`,
+	// Music.cpp:1140 numbers a remote body by its label and :1156 a label loop by its label plus one, in
+	// the one `loopPointers` array that :1119-1120 reads a call from.
+	"0540": (remote: number, loop: number) => $localize`:@@sst.0540:sst.0540 ${remote}:remote: ${loop}:loop:`,
+	// Music.cpp:888-890 counts the sample an `@` selects and nothing counts a raw `$DA`'s (#am4's :1982
+	// misses it), so :3083-3085 swaps it for the empty `EMPTY.brr` unless it was marked important.
+	"0541.at": (byte: string, instrument: number) =>
+		$localize`:@@sst.0541.at:sst.0541.at ${byte}:byte: ${instrument}:instrument:`,
+	"0541.marked": (byte: string, instrument: number) =>
+		$localize`:@@sst.0541.marked:sst.0541.marked ${byte}:byte: ${instrument}:instrument:`,
+	// Music.cpp:1239 copies the channel's instrument into a loop, and :1301 does not copy it back out.
+	"0542.lost": (instrument: number) => $localize`:@@sst.0542.lost:sst.0542.lost ${instrument}:instrument:`,
+	"0542.revived": (instrument: number) => $localize`:@@sst.0542.revived:sst.0542.revived ${instrument}:instrument:`,
+	// Music.cpp:1316-1341: `*` calls `prevLoop` without testing that a loop was ever written.
+	"0543": () => $localize`:@@sst.0543:sst.0543`,
+	// Music.cpp:431 tests an unfinished hex command only before the next character, and nothing is
+	// read after the last one before :3053-3059 appends each channel's `$00`.
+	"0544": (command: string) => $localize`:@@sst.0544:sst.0544 ${command}:command:`,
+	// Music.cpp:3664 returns before dividing anything below `#amk 4`; :3686 multiplies whatever the version.
+	"0545": (directive: string) => $localize`:@@sst.0545:sst.0545 ${directive}:directive:`,
+	// Music.cpp:1981-1982 reads `instrumentData` for every #am4 `$DA` while optimisation is on, and
+	// before :2632 or :1448 has pushed anything the vector has no storage to read.
+	"0546": (byte: string) => $localize`:@@sst.0546:sst.0546 ${byte}:byte:`,
 };

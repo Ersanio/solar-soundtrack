@@ -9,7 +9,7 @@ import { spliceRange } from '@amk/tokens/edits';
 import type { CompiledSong, Fix, FixRequest } from './fixes';
 import { makeFix, quoted, textOf, tokenBefore } from './fix-text';
 
-/** The fields `parseSpcInfo` knows (`parser.ts:1402`). */
+/** The fields `parseSpcInfo` knows (`parser.ts:1449`). */
 const SPC_FIELDS = ['#title', '#game', '#author', '#comment', '#length'];
 
 /** The last token of `kind` before `offset` with nothing but whitespace after it. */
@@ -56,7 +56,7 @@ function sampleName({ diagnostic, context }: FixRequest): Fix[] {
   return found === null ? [] : rename(song, token, `"${name}"`, `"${found}"`);
 }
 
-/** AMK0059: the `#group` the parser had just read (`parser.ts:1377`). */
+/** AMK0059: the `#group` the parser had just read (`parser.ts:1424`). */
 function groupName({ diagnostic, context }: FixRequest): Fix[] {
   const song = context.compiled;
   const token = song && justBefore(song, diagnostic.span.start, 'directive');

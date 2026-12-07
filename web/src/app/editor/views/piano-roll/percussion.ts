@@ -6,7 +6,7 @@
  * whose pitch comes from its percussion table and not from the letter written,
  * so its row is the instrument. The byte decides and not the instrument in
  * force. On `#0`-`#5` only the first note after a drum `@` is remapped
- * (`parser.ts:2743-2754`), and the ones after it are pitched bytes that play the
+ * (`parser.ts:2866-2877`), and the ones after it are pitched bytes that play the
  * drum's sample at the pitch they were written at, so they are on the keyboard.
  * That is also how `roll-strip.ts` knows a drum, so a bar is drawn on the row a
  * press finds it on. Every other instrument's pitch is heard too, `@10` and a

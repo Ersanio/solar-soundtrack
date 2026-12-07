@@ -1,4 +1,4 @@
-/** The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table, and an `@19` or `@20`. */
+/** The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a `$FA $7F` preset past the driver's eight or one of the user presets it never built, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table or the drum table, and an `@19` or `@20`. */
 
 import type { Diagnostic, Severity, Span } from "@amk/core/types";
 import { FIRST_CUSTOM_INSTRUMENT, FIRST_PERCUSSION_INSTRUMENT, VCMD } from "@amk/core/hardcoded-tables";
@@ -23,6 +23,10 @@ const FA_EMPTY = 0x05;
 
 /** The hot patches `cmdFA` branches to before it reads its table (`Commands.asm:672-675`). */
 const FA_HOT_PATCHES = new Set([0x7f, 0xfe]);
+
+/** `$FA $7F`'s sub-command, and the eight presets `HotPatchPresetTable` holds (`Commands.asm:1044-1064`). */
+const HOT_PATCH_PRESET = 0x7f;
+const PRESETS = 8;
 
 /**
  * The fades whose counter is tested before it is decremented, so a duration of 0 skips the block:
@@ -100,7 +104,7 @@ export function deadSubcommand(command: Command): "empty" | "past" | null {
 
 /**
  * The value `y`'s two surround arguments compile to, from AddmusicK's own arithmetic: a 2 on the
- * left is shifted off the byte, and a 2 on the right lands on the left's bit (`parser.ts:1716-1735`).
+ * left is shifted off the byte, and a 2 on the right lands on the left's bit (`parser.ts:1763-1782`).
  */
 export function surroundAsCompiled(left: number, right: number): { left: number; right: number } {
 	const bits = ((left << 7) | (right << 6)) & 0xff;
@@ -109,6 +113,14 @@ export function surroundAsCompiled(left: number, right: number): { left: number;
 
 /** `$DA` from here up is the percussion table, not a custom instrument (`Commands.asm:110-113`). */
 const FIRST_PERCUSSION_BYTE = 0x80;
+
+/**
+ * The bytes that land in `PercussionTable`: `SetupPercInstrument` indexes it at the byte less `$CF`,
+ * and it holds nine entries (`Commands.asm:31-37`). Stated here, since this package cannot reach
+ * `@amk/spc/instruments`.
+ */
+const FIRST_DRUM_BYTE = 0xcf;
+const DRUMS = 9;
 
 /** The noise clock `ModifyNoise` keeps (`main.asm:2554-2555`). */
 function noiseClock(value: number): number {
@@ -162,6 +174,23 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 					: SST["0523.past"](name, sub, dollarHex(command.vcmd === VCMD.Toggles ? F4_TABLE - 1 : FA_LAST)),
 				span,
 			);
+		}
+
+		// `HotPatchPresetVCMD`'s `asl` drops the high bit, and the branch to user presets above it is
+		// commented out (`Commands.asm:684-700`).
+		if (
+			command.vcmd === VCMD.Settings &&
+			command.target.program !== 2 &&
+			args[0].value === HOT_PATCH_PRESET &&
+			args.length >= 2
+		) {
+			const preset = args[1].value;
+			const slot = preset & 0x7f;
+			if (slot >= PRESETS) {
+				raise("severe", "SST0523", SST["0523.preset-past"](dollarHex(preset)), span);
+			} else if (preset !== slot) {
+				raise("severe", "SST0523", SST["0523.preset-user"](dollarHex(preset), dollarHex(slot)), span);
+			}
 		}
 
 		if (command.vcmd === VCMD.Pan && (args[0].value & 0x1f) > LAST_PAN) {
@@ -221,6 +250,11 @@ export function valueHazards(index: TokenIndex): Diagnostic[] {
 						: SST["0531.undefined"](byte, emitted, FIRST_CUSTOM_INSTRUMENT + defined - 1),
 					span,
 				);
+			} else if (
+				emitted >= FIRST_PERCUSSION_BYTE &&
+				(emitted < FIRST_DRUM_BYTE || emitted >= FIRST_DRUM_BYTE + DRUMS)
+			) {
+				raise("severe", "SST0531", SST["0531.past-drums"](byte), span);
 			}
 		}
 

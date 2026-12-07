@@ -12,6 +12,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '7 December 2026',
     items: [
       'Add warning for a tremolo depth that freezes the song, with a fix (SST0536, can be suppressed)',
+      'Add warnings for songs AddmusicK compiles but plays wrong: endless subloops, stalled tempos, dropped samples, lost drums and more, some with a fix (SST0537–SST0545, can be suppressed)',
+      'Add error for a raw $DA that crashes AddmusicK in #am4 songs (SST0546)',
     ],
   },
   {

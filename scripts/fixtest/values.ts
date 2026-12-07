@@ -1,4 +1,4 @@
-/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, and a tremolo depth that freezes the song written `$FE`. */
+/** `fixtest`: a still vibrato's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as it compiles, an echo delay masked to what the driver plays, a `$F5`'s last coefficient a step off `$80`, a tremolo depth that freezes the song written `$FE`, a tempo of 255 written 254, and a raw `$DA` written as its `@`. */
 
 import { check, section } from "../harness";
 import { expectFix, expectNoFix, sameBytes, song } from "./support";
@@ -61,3 +61,32 @@ expectFix(
 	"#amk 2\n#0 @0 o4 a8 $E5 $00 $12 $FE v255 a8",
 );
 expectNoFix("a depth a replacement wrote", '#amk 2\n"dep=$FF"\n#0 @0 o4 a8 $E5 $00 $12 dep a8', "SST0536");
+
+section("a tempo the driver stores as 0 is written 254, in the spelling it was written in");
+expectFix("t", "#amk 4\n#0 @0 t255 o4 c4", "SST0538", "#amk 4\n#0 @0 t254 o4 c4");
+expectFix("$E2", "#amk 4\n#0 @0 $E2 $FF o4 c4", "SST0538", "#amk 4\n#0 @0 $E2 $FE o4 c4");
+expectFix("a t fade's target", "#amk 4\n#0 @0 o4 c4 t60,255 c1", "SST0538", "#amk 4\n#0 @0 o4 c4 t60,254 c1");
+expectFix("$E3's target", "#amk 4\n#0 @0 o4 c4 $E3 $30 $FF c1", "SST0538", "#amk 4\n#0 @0 o4 c4 $E3 $30 $FE c1");
+expectNoFix("a tempo a replacement wrote", '#amk 4\n"fast=$FF"\n#0 @0 $E2 fast o4 c4', "SST0538");
+
+section("a raw $DA whose sample AddmusicK drops is written as its @, and plays the same");
+{
+	const before = "#amk 4\n#0 o4 $DA $0E c2";
+	const after = expectFix("$DA $0E", before, "SST0541", "#amk 4\n#0 o4 @14 c2");
+	check("$DA $0E: the same bytes", sameBytes(song(before), after));
+	// On #0 the first note after @21 folds it and clears it, so the @ replaces nothing.
+	const cleared = "#amk 4\n#0 o4 @21 c4 $DA $0E d2";
+	check(
+		"after a drum a note has cleared: the same bytes",
+		sameBytes(song(cleared), expectFix("after a cleared drum", cleared, "SST0541", "#amk 4\n#0 o4 @21 c4 @14 d2")),
+	);
+}
+
+expectNoFix("under #amm, where an @ also clears h", "#amm\n#0 o4 $DA $0E c2", "SST0541");
+expectNoFix("a $DA a replacement wrote", '#amk 4\n"ins=$DA $0E"\n#0 o4 ins c2', "SST0541");
+expectNoFix(
+	"where the next note folds into a drum, which an @ would clear",
+	"#amk 4\n#6 o4 @21 c4 $DA $0E d2",
+	"SST0541",
+);
+expectNoFix("nor where a ] brings the drum back from before the [", "#amk 4\n#6 o4 @21 $DA $0E [@0 c4]2 d4", "SST0541");

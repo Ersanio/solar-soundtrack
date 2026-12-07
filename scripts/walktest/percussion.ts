@@ -8,7 +8,7 @@ import { build } from "./support";
 section("percussion follows the channel it is written on");
 // ---------------------------------------------------------------------------
 {
-	// `parser.ts:2748-2754` clears the instrument after the first remapped note,
+	// `parser.ts:2871-2877` clears the instrument after the first remapped note,
 	// except on the SFX channels. So the same three notes are one drum and two
 	// pitched notes on #0, and three drums on #6 — which is the behaviour a
 	// source-level pass would have to re-derive and this one gets for free.

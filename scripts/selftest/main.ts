@@ -29,5 +29,6 @@ await runSections([
 	["remote-code", () => import("./remote-code")],
 	["pad-and-warnings", () => import("./pad-and-warnings")],
 	["sample-usage", () => import("./sample-usage")],
+	["playback-hazards", () => import("./playback-hazards")],
 	["audit", () => import("./audit")],
 ]);

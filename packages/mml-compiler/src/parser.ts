@@ -214,6 +214,12 @@ export class AddmusicKParser {
 	private inPitchSlide = false;
 	private nextNoteIsForDD = false;
 	private readonly instrument = new Array<number>(9).fill(0);
+	/**
+	 * {@link instrument} as it would stand if a loop's end copied the loop's
+	 * instrument back to the channel, which Music.cpp:1301 does not. Where the
+	 * two disagree on a note's drum, the note is SST0542.
+	 */
+	private readonly flowInstrument = new Array<number>(9).fill(0);
 	private readonly q = new Array<number>(9).fill(0x7f);
 	private readonly updateQ = new Array<boolean>(9).fill(true);
 	private readonly transposeMap = new Array<number>(256).fill(0);
@@ -225,6 +231,9 @@ export class AddmusicKParser {
 	// --- hex state machine ---------------------------------------------------
 	private hexLeft = 0;
 	private currentHex = 0;
+	/** Where {@link currentHex}'s own `$xx` was written, for findings about the whole command. */
+	private currentHexAt = 0;
+	private currentHexEnd = 0;
 	private currentHexSub = 0;
 	private nextHexIsArpeggioNoteLength = false;
 	private readonly usingFC = new Array<boolean>(9).fill(false);
@@ -267,6 +276,8 @@ export class AddmusicKParser {
 	private readonly sampleImportant: boolean[] = [];
 	private readonly sampleGroupOf: (string | null)[] = [];
 	private readonly usedSamples = new Array<boolean>(256).fill(false);
+	/** The first raw `$DA` of a driver instrument to select each sample, which {@link usedSamples} leaves out. */
+	private readonly rawInstrumentUse = new Map<number, { start: number; end: number; instrument: number }>();
 	private inRemoteDefinition = false;
 	private minSize = 0;
 	private readonly tags: SongTags = {};
@@ -342,6 +353,18 @@ export class AddmusicKParser {
 			this.ignoreTuning.fill(this.songTargetProgram === 1);
 			this.expansionCeiling = this.text.length + MAX_EXPANSION_GROWTH;
 			this.scan();
+			// SST0544 — Music.cpp:431 tests an unfinished hex command only when the
+			// next character arrives, so one still open here takes the `$00` that
+			// :3053-3059 ends its channel with as an argument.
+			if (this.hexLeft !== 0 && !this.replacementRunaway) {
+				this.report(
+					"severe",
+					this.currentHexAt,
+					this.currentHexEnd,
+					"SST0544",
+					SST["0544"](`$${hex2(this.currentHex)}`),
+				);
+			}
 		}
 
 		this.terminateChannels();
@@ -690,6 +713,17 @@ export class AddmusicKParser {
 		return ticks;
 	}
 
+	/**
+	 * SST0545 — below `#amk 4`, Music.cpp:3664 returns before dividing a tempo
+	 * or a length, and :3686 multiplies a vibrato or tremolo rate anyway, so the
+	 * directive speeds up only the rates.
+	 */
+	private warnRatioBelowAmk4(start: number, directive: string): void {
+		if (this.targetAMKVersion < 4) {
+			this.warn(start, this.pos, "SST0545", SST["0545"](directive));
+		}
+	}
+
 	/** Music.cpp:3662 — the tempo ratio only applies from #amk 4. */
 	private divideByTempoRatio(value: number, fractionIsError: boolean): number {
 		if (this.targetAMKVersion < 4 || this.tempoRatio === 1) {
@@ -911,6 +945,8 @@ export class AddmusicKParser {
 			if (!this.checkTempoRatio(start)) {
 				return;
 			}
+
+			this.warnRatioBelowAmk4(start, "#halvetempo");
 		} else if (this.matchWord("option")) {
 			this.pos += 6;
 			this.parseOptionDirective();
@@ -1020,6 +1056,10 @@ export class AddmusicKParser {
 			this.tempoRatio = n;
 			if (!this.checkTempoRatio(start)) {
 				return;
+			}
+
+			if (n > 1) {
+				this.warnRatioBelowAmk4(start, "#option dividetempo");
 			}
 		} else if (this.targetAMKVersion >= 4 && this.matchWord("amk109hotpatch")) {
 			this.pos += 14;
@@ -1780,12 +1820,14 @@ export class AddmusicKParser {
 	}
 
 	private parseTempo(): void {
+		const start = this.pos - 1;
 		let duration = -1;
 		let value = this.getInt();
 		if (value === -1) {
 			return this.error("AMK0077", AMK["0077"]());
 		}
 
+		let end = this.pos;
 		if (this.targetAMKVersion >= 3) {
 			this.skipSpaces();
 			if (this.text[this.pos] === ",") {
@@ -1796,6 +1838,8 @@ export class AddmusicKParser {
 				if (value === -1) {
 					return this.error("AMK0077", AMK["0077"]());
 				}
+
+				end = this.pos;
 			}
 		}
 
@@ -1827,6 +1871,12 @@ export class AddmusicKParser {
 			this.append(0xe3);
 			this.append(this.divideByTempoRatio(duration, false));
 			this.append(this.tempo);
+		}
+
+		// SST0538 — `cmdE2` and `cmdE3` add one to the byte (Commands.asm:320,
+		// :330), so `$FF` is a tempo of 0, at which main.asm:220-236 never ticks.
+		if (this.tempo === 0xff) {
+			this.report("severe", start, end, "SST0538", duration === -1 ? SST["0538.tempo"]() : SST["0538.fade"]());
 		}
 	}
 
@@ -1976,6 +2026,7 @@ export class AddmusicKParser {
 		}
 
 		this.instrument[this.channel] = n;
+		this.flowInstrument[this.channel] = n;
 
 		// Music.cpp:910 — AddmusicM resets tuning when a stock instrument is set.
 		if (this.songTargetProgram === 2 && n < 19) {
@@ -2478,6 +2529,7 @@ export class AddmusicKParser {
 		this.channel = 8;
 		this.prevNoteLength = -1;
 		this.instrument[8] = this.instrument[this.prevChannel];
+		this.flowInstrument[8] = this.flowInstrument[this.prevChannel];
 		// Music.cpp:1240 — the loop block inherits the channel's tuning state.
 		if (this.songTargetProgram === 1) {
 			this.ignoreTuning[8] = this.ignoreTuning[this.prevChannel];
@@ -2495,6 +2547,7 @@ export class AddmusicKParser {
 	}
 
 	private parseLoopEnd(): void {
+		const start = this.pos;
 		this.pos++;
 		if (this.channel < 8) {
 			this.updateQ[this.channel] = true;
@@ -2526,6 +2579,7 @@ export class AddmusicKParser {
 			this.handleSuperLoopExit(count);
 			this.append(0xe6);
 			this.append(count - 1);
+			this.checkSubloopCount(start, count);
 			return;
 		}
 
@@ -2551,6 +2605,11 @@ export class AddmusicKParser {
 		this.append(0);
 		this.channel = this.prevChannel;
 		this.handleNormalLoopExit(count);
+		// A remote body is run by an event, not in line, so in the driver too it
+		// leaves the channel's instrument as it was.
+		if (!this.inRemoteDefinition) {
+			this.flowInstrument[this.channel] = this.flowInstrument[8];
+		}
 
 		// The one structural difference between a label loop and a remote
 		// definition: an ordinary loop emits the `$E9` call that runs it here and
@@ -2569,6 +2628,7 @@ export class AddmusicKParser {
 	}
 
 	private parseStarLoop(): void {
+		const start = this.pos;
 		this.pos++;
 		if (this.channel === 8) {
 			return this.error("AMK0112", AMK["0112"]());
@@ -2576,9 +2636,11 @@ export class AddmusicKParser {
 
 		// No check that there *is* a previous loop, because Music.cpp:1321 has
 		// none. `prevLoop` is an `unsigned int` initialised to -1 (Music.cpp:240),
-		// so `*` before any `[ ]` emits `$E9 FF FF <count>` and relocation turns
-		// those two bytes into a pointer to nowhere. Rejecting it would be the
-		// kinder thing to do and would reject a song AddmusicK builds.
+		// so `*` before any `[ ]` emits `$E9 FF FF <count>`, and relocation turns
+		// those two bytes into a call to the byte before the loop area: the last
+		// channel's closing `$00`, which returns at once. Rejecting it would be the
+		// kinder thing to do and would reject a song AddmusicK builds, so it is
+		// SST0543 instead.
 		this.updateQ[this.channel] = true;
 		this.updateQ[8] = true;
 		this.prevNoteLength = -1;
@@ -2594,12 +2656,64 @@ export class AddmusicKParser {
 			return this.error("AMK0116", AMK["0116"]());
 		}
 
+		if (this.prevLoop === -1) {
+			this.warn(start, this.pos, "SST0543", SST["0543"]());
+		}
+
 		this.handleNormalLoopRemoteCall(count);
 		this.append(0xe9);
 		this.loopLocations[this.channel].push(this.data[this.channel].length);
 		this.append(this.prevLoop & 0xff);
 		this.append(this.prevLoop >> 8);
 		this.append(count);
+	}
+
+	/**
+	 * SST0537 — a subloop count AddmusicK writes wrong. Music.cpp:1287-1288
+	 * writes the count less one into a byte with no upper bound, and the test
+	 * for 0 is commented out (:1279-1280). `cmdE6` (Commands.asm:376-381) takes a
+	 * counter of `$FF` for a first pass every time round, so it never ends, and
+	 * `$E6 $00` is a subloop's start, not its end.
+	 */
+	private checkSubloopCount(start: number, count: number): void {
+		const byte = (count - 1) & 0xff;
+		if (byte === 0xff) {
+			this.report("severe", start, this.pos, "SST0537", SST["0537.endless"]());
+		} else if (byte === 0) {
+			this.report("severe", start, this.pos, "SST0537", SST["0537.restarts"](count));
+		} else if (count > 256) {
+			this.report("severe", start, this.pos, "SST0537", SST["0537.wraps"](count, byte + 1));
+		}
+	}
+
+	/**
+	 * SST0542 — a note written by an instrument the loop before it changed.
+	 * Music.cpp:1239 copies the channel's instrument into a loop and :1301 does
+	 * not copy it back, so after the loop the note is written as the instrument
+	 * before it says: a drum set inside the loop is lost, and one the loop used
+	 * up or replaced is written again. {@link flowInstrument} is the instrument
+	 * as the loop left it; one finding per disagreement, then the two agree.
+	 */
+	private followLoopDrum(start: number, written: number): void {
+		const channel = this.channel;
+		const flow = this.flowInstrument[channel];
+		const isDrum = (n: number): boolean => n >= FIRST_PERCUSSION_INSTRUMENT && n < FIRST_CUSTOM_INSTRUMENT;
+		if (written === flow) {
+			this.flowInstrument[channel] = this.instrument[channel];
+			return;
+		}
+
+		if (!isDrum(written) && !isDrum(flow)) {
+			return;
+		}
+
+		if (isDrum(flow) && !isDrum(written)) {
+			this.warn(start, this.pos, "SST0542", SST["0542.lost"](flow));
+		} else {
+			this.warn(start, this.pos, "SST0542", SST["0542.revived"](written));
+		}
+
+		this.flowInstrument[channel] = this.instrument[channel];
 	}
 
 	// --- tick accounting (Music.cpp:3552-3660) --------------------------------
@@ -2737,6 +2851,8 @@ export class AddmusicKParser {
 				note -= this.transposeMap[this.instrument[this.channel]];
 			}
 
+			const drumBefore = this.instrument[this.channel];
+			const inRange = note >= NOTE_MIN && note < NOTE_MAX;
 			if (note < NOTE_MIN) {
 				// Older songs shipped with out-of-range notes and still "worked".
 				if (this.songTargetProgram === 0 && this.targetAMKVersion < 4) {
@@ -2759,6 +2875,10 @@ export class AddmusicKParser {
 				if (this.songTargetProgram !== 0 || !isSfxChannel) {
 					this.instrument[this.channel] = 0xff;
 				}
+			}
+
+			if (inRange) {
+				this.followLoopDrum(start, drumBefore);
 			}
 		}
 
@@ -2918,6 +3038,8 @@ export class AddmusicKParser {
 
 		if (this.hexLeft === 0) {
 			this.currentHex = i;
+			this.currentHexAt = start;
+			this.currentHexEnd = this.pos;
 
 			if (i > 0xf2 && this.songTargetProgram === 1) {
 				this.warnOnce("nonNativeHex", "AMK0207", AMK["0207.am4"]());
@@ -3140,35 +3262,49 @@ export class AddmusicKParser {
 				this.hasEchoBufferCommand = true;
 			}
 
-			// Beyond the reference, and deliberately. AMK tracks `$DA` sample usage
-			// only on the am4 path (Music.cpp:1976), so a plain AddmusicK song
-			// written with raw `$DA $05` instead of `@5` has that sample judged
-			// unused and replaced with `EMPTY.brr` — it goes silent. Tracking every
-			// target keeps a sample AMK would discard, which is the safe direction
-			// to differ in, and it is what makes the optimisation trustworthy.
+			// A raw `$DA` of a driver instrument marks no sample as used: only `@`
+			// does (Music.cpp:888-890, :906), and the one `$DA` path that marks
+			// anything is #am4's, below, which never reaches the instrument's own
+			// sample. So optimisation replaces a sample only a raw `$DA` plays with
+			// `EMPTY.brr`, and the instrument plays the next sample's data; SST0541
+			// says so, and `optimizeSamples` keeps the one kind AddmusicK keeps
+			// anyway. A custom instrument's sample is counted where `#instruments`
+			// defines it (:2634).
+			//
+			// Under #am4 with optimisation on, :1982 reads `instrumentData` for
+			// every `$DA`. While no custom instrument is defined the vector has
+			// never allocated, so the read goes through a null pointer whatever the
+			// subscript, and AddmusicK crashes: SST0546. It never gets as far as
+			// dropping a sample, so that `$DA` is not recorded for SST0541.
+			const crashes =
+				this.currentHex === 0xda &&
+				this.songTargetProgram === 1 &&
+				this.options?.optimizeSampleUsage !== false &&
+				this.instrumentData.length === 0;
 			if (this.hexLeft === 0 && this.currentHex === 0xda) {
-				if (i < FIRST_CUSTOM_INSTRUMENT) {
-					this.noteSampleUse(INSTRUMENT_TO_SAMPLE[i]);
-				} else {
-					const custom = (i - 30) * 6;
-					if (custom < this.instrumentData.length) {
-						this.noteSampleUse(this.instrumentData[custom]);
-					}
+				const stock = this.songTargetProgram === 1 ? i < 0x13 : i < FIRST_CUSTOM_INSTRUMENT;
+				if (stock && !crashes) {
+					this.noteRawInstrumentUse(INSTRUMENT_TO_SAMPLE[i], i);
 				}
 			}
 
 			// Music.cpp:1976 — Addmusic 4.05 numbered custom instruments from $13.
 			if (this.currentHex === 0xda && this.songTargetProgram === 1) {
+				if (crashes) {
+					this.errorAt(this.currentHexAt, this.pos, "SST0546", SST["0546"](`$${hex2(i)}`));
+				}
+
 				if (i >= 0x13) {
 					i = i - 0x13 + FIRST_CUSTOM_INSTRUMENT;
 				}
 
-				// Two deliberate deviations from Music.cpp:1981. AMK indexes
-				// `instrumentData[(i - 30) * 5]` unconditionally, so a `$DA` below
-				// $13 reaches it with a negative subscript; and the stride is 5
-				// where entries are 6 bytes, so it reads the wrong instrument's
-				// sample. Both are guarded here rather than reproduced.
-				const entry = (i - 30) * 6;
+				// Music.cpp:1982 marks `instrumentData[(i - 30) * 5]`: a stride of 5
+				// against six-byte entries, so it marks a byte of the wrong
+				// instrument as a used sample, and that decides what optimisation
+				// keeps, so it is reproduced. Below $13 the subscript is negative, and
+				// past the table it runs off the end; either reads memory with no
+				// value to reproduce, so nothing is marked.
+				const entry = (i - 30) * 5;
 				if (i >= FIRST_CUSTOM_INSTRUMENT && entry < this.instrumentData.length) {
 					this.noteSampleUse(this.instrumentData[entry]);
 				}
@@ -3189,6 +3325,7 @@ export class AddmusicKParser {
 
 					this.inE6Loop = false;
 					this.handleSuperLoopExit(i + 1);
+					this.checkSubloopCount(this.currentHexAt, i + 1);
 				}
 			}
 
@@ -3233,6 +3370,18 @@ export class AddmusicKParser {
 
 		if (i < 0 || i > 255) {
 			return this.error("AMK0162", AMK["0162"]());
+		}
+
+		// SST0538 — the byte as written, after the tempo ratio: `cmdE2` and
+		// `cmdE3` add one to it (Commands.asm:320, :330), and `$FF` wraps to 0.
+		if (this.hexLeft === 0 && i === 0xff && (this.currentHex === 0xe2 || this.currentHex === 0xe3)) {
+			this.report(
+				"severe",
+				this.currentHexAt,
+				this.pos,
+				"SST0538",
+				this.currentHex === 0xe2 ? SST["0538.tempo"]() : SST["0538.fade"](),
+			);
 		}
 
 		this.append(i);
@@ -3576,6 +3725,19 @@ export class AddmusicKParser {
 	}
 
 	/**
+	 * A sample a raw `$DA` of a driver instrument selects, which AddmusicK does
+	 * not count as used (see the `$DA` note in `parseHexCommand`). The first
+	 * `$DA` to select it is kept for SST0541 and {@link optimizeSamples}. Past the
+	 * driver's 20 instruments (`InstrumentData.asm:13-33`) the `$DA` plays no
+	 * sample of the list at all, and SST0531 says so.
+	 */
+	private noteRawInstrumentUse(srcn: number, instrument: number): void {
+		if (srcn >= 0 && srcn < this.usedSamples.length && instrument < 20 && !this.rawInstrumentUse.has(srcn)) {
+			this.rawInstrumentUse.set(srcn, { start: this.currentHexAt, end: this.pos, instrument });
+		}
+	}
+
+	/**
 	 * The song's sample set, in SRCN order.
 	 *
 	 * A song with no `#samples` gets the `#default` group, which is what
@@ -3624,7 +3786,36 @@ export class AddmusicKParser {
 			return names;
 		}
 
-		return this.optimizeSamples([...names], important);
+		const optimized = this.optimizeSamples([...names], important);
+		this.reportDroppedSamples(names, optimized);
+		return optimized;
+	}
+
+	/**
+	 * SST0541 — a sample a raw `$DA` selects that optimisation replaced with
+	 * `EMPTY.brr` (Music.cpp:3083-3085), so the instrument plays the next
+	 * sample's data: reported exactly where {@link optimizeSamples} replaced it.
+	 */
+	private reportDroppedSamples(names: readonly string[], optimized: readonly string[]): void {
+		for (const [srcn, use] of this.rawInstrumentUse) {
+			if (srcn >= names.length || optimized[srcn] === names[srcn]) {
+				continue;
+			}
+
+			const byte = `$${hex2(use.instrument)}`;
+			this.report(
+				"severe",
+				use.start,
+				use.end,
+				"SST0541",
+				// An @ is the way out only on #amk: under #am4 it also turns the
+				// channel's tuning on (Music.cpp:895-898, :2157), and under #amm one
+				// below 19 clears `h` (:913-917).
+				use.instrument < 19 && this.songTargetProgram === 0
+					? SST["0541.at"](byte, use.instrument)
+					: SST["0541.marked"](byte, use.instrument),
+			);
+		}
 	}
 
 	private isImportantName(name: string): boolean {
@@ -3640,12 +3831,22 @@ export class AddmusicKParser {
 	 * the same zero-length sample, `buildSpc` writes it once and points the rest
 	 * at that one entry.
 	 *
-	 * This is only safe if usage tracking is complete, since a sample wrongly
-	 * judged unused becomes silence. See the `$DA` note in `parseHexCommand` for
-	 * the one hole in the reference's tracking that is deliberately plugged here.
+	 * Usage is tracked as AddmusicK tracks it, so a sample only a raw `$DA`
+	 * selects goes too (see the `$DA` note in `parseHexCommand`), unless
+	 * AddmusicK would keep it anyway. It marks a name written out in `#samples`
+	 * important (Music.cpp:2726) and every bank slot (globals.cpp:614), and only a
+	 * group member takes the group file's `!` instead, however it was listed
+	 * (globals.cpp:503-514). A member's `!` is the host's mark, which `important`
+	 * holds; a non-member the host has not marked is kept where a raw `$DA`
+	 * selects it, because AddmusicK keeps it and the song plays it.
 	 */
 	private optimizeSamples(names: string[], important: readonly boolean[]): readonly string[] {
-		return names.map((name, srcn) => (this.usedSamples[srcn] || important[srcn] ? name : EMPTY_SAMPLE_NAME));
+		const members = new Set(Object.values(this.options?.sampleGroups ?? {}).flat());
+		return names.map((name, srcn) =>
+			this.usedSamples[srcn] || important[srcn] || (this.rawInstrumentUse.has(srcn) && !members.has(name))
+				? name
+				: EMPTY_SAMPLE_NAME,
+		);
 	}
 
 	// =========================================================================

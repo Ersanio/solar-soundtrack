@@ -1,4 +1,4 @@
-/** `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`. */
+/** `walktest`: the key-off read-ahead stepping by the driver's own length table, an `$E5` depth that sends it round one byte forever, held to the running driver, and `SST0536`; and one it reads as the next event, `SST0539`. */
 
 import "../localize";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { createTickPhase, sawTick, seedTickPhase, TICK_POLL_HZ } from "@amk/spc/
 import { buildSpc } from "@amk/spc/export";
 import { READ_AHEAD_LENGTHS } from "@amk/spc/song-walk";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
-import { readAheadHangs } from "../../web/src/app/state/read-ahead-hang";
+import { readAheadHangs, readAheadMisreads } from "../../web/src/app/state/read-ahead-hang";
 import { SPC_ASSETS, check, section } from "../harness";
 import { ARAM, BY_NAME, build, driver } from "./support";
 
@@ -72,6 +72,56 @@ section("an $E5 depth the read-ahead lands on a $FF through hangs the driver");
 		"nor one past a call, under the hot patch that sends the read-ahead into it",
 		hangs("$FA $7F $01 a8 [a8]2 $E5 $00 $12 $FF a8") === "" &&
 			hangs("a8 [a8]2 $E5 $00 $12 $FF a8") === "severe SST0536@$E5 $00 $12 $FF",
+	);
+}
+
+// ---------------------------------------------------------------------------
+section("an $E5 depth the read-ahead reads as the next event is SST0539");
+// ---------------------------------------------------------------------------
+{
+	// It steps $E5 as three bytes (`READ_AHEAD_LENGTHS`), so the depth is the event it tests for a tie.
+	const misreads = (body: string) => {
+		const source = `#amk 2
+#0 @0 o4 ${body}
+`;
+		const { result, timeline } = build(source);
+		const all = readAheadMisreads(timeline, { result, aramAddress: ARAM });
+		return {
+			timeline,
+			all,
+			said: all.map((d) => `${d.severity} ${d.code}@${source.slice(d.span.start, d.span.end)}`).join(" "),
+		};
+	};
+
+	const tie = misreads("a8 $E5 $00 $12 $90 ^8 a8");
+	check(
+		"a depth of $90 before a tie is read as a note, and cuts off the tie",
+		tie.said === "warning SST0539@$E5 $00 $12 $90" &&
+			tie.timeline.readAheadMisreads.length === 1 &&
+			!tie.timeline.readAheadMisreads[0].holds &&
+			tie.all[0].message.startsWith("This tremolo's depth of $90 cuts off the tie after it"),
+		tie.said,
+	);
+	const hold = misreads("a8 $E5 $00 $12 $C6 r8 a8");
+	check(
+		"a depth of $C6 before a rest is read as a tie, and holds the note through it",
+		hold.said === "warning SST0539@$E5 $00 $12 $C6" && hold.timeline.readAheadMisreads[0]?.holds === true,
+		hold.said,
+	);
+	check("a [ ]2 is one finding", misreads("[a8 $E5 $00 $12 $90 ^8]2 a8").said === "warning SST0539@$E5 $00 $12 $90");
+
+	check("not a depth below $80, which it skips as a length", misreads("a8 $E5 $00 $12 $10 ^8 a8").all.length === 0);
+	check("nor one read as a note before a note", misreads("a8 $E5 $00 $12 $90 a8 a8").all.length === 0);
+	check("nor an $E5 after a rest, which nothing keys off", misreads("r8 $E5 $00 $12 $90 ^8 a8").all.length === 0);
+	check(
+		"nor a depth of $FF, which is SST0536's",
+		misreads("a8 $E5 $00 $12 $FF ^8 a8").all.length === 0 &&
+			misreads("a8 $E5 $00 $12 $FF ^8 a8").timeline.readAheadHangs.length === 1,
+	);
+	check(
+		"nor one past a call, under the hot patch that sends the read-ahead into it",
+		misreads("$FA $7F $01 a8 [a8]2 $E5 $00 $12 $90 ^8 a8").all.length === 0 &&
+			misreads("a8 [a8]2 $E5 $00 $12 $90 ^8 a8").all.length === 1,
 	);
 }
 

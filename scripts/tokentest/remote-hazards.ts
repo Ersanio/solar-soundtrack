@@ -1,4 +1,4 @@
-/** `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`). */
+/** `tokentest`: remote code hazards, a call or a raw `$FC` of no type and a call whose body holds nothing (`SST0530`), and one that runs a label loop's body (`SST0540`). */
 
 import "../localize";
 import { tokenize } from "@amk/tokens";
@@ -61,4 +61,34 @@ section("a call whose body holds nothing is SST0530");
 		"nor a call with no body",
 		remoteHazards("#amk 2\n#0 @0 (!2, 3) o4 c4\n", tokenize("#amk 2\n#0 @0 (!2, 3) o4 c4\n")).length === 0,
 	);
+}
+
+section("a call into a label loop's slot is SST0540");
+{
+	// A label loop files its body at its label plus one (Music.cpp:1156), in the array a remote call
+	// reads (:1119-1120), so (!1) with no body of its own runs (0)'s notes.
+	const source = "#amk 2\n#0 @0 o4 (0)[c8 d8] (!1, -1) c4\n";
+	const all = remoteHazards(source, tokenize(source));
+	const call = source.indexOf("(!1, -1)");
+	check(
+		"(!1, -1) after (0)[c8 d8] is severe on the call",
+		all.length === 1 &&
+			all[0].code === "SST0540" &&
+			all[0].severity === "severe" &&
+			all[0].span.start === call &&
+			all[0].span.end === call + "(!1, -1)".length &&
+			all[0].message.startsWith("No remote code (!1) is defined, but label loop (0) is stored in the same slot"),
+		JSON.stringify(all),
+	);
+	const codes = (text: string): string =>
+		remoteHazards(text, tokenize(text))
+			.map((d) => d.code)
+			.join();
+	check("(!2) after (1)[ ] too", codes("#amk 2\n#0 @0 o4 (1)[c8] (!2, 3) c4\n") === "SST0540");
+	check("not (!1) after (1)[ ], a slot away", codes("#amk 2\n#0 @0 o4 (1)[c8] (!1, 3) c4\n") === "");
+	// Types 0, 7 and 8 discard the address (`Commands.asm:1247-1258`).
+	check("nor a type that runs no code", codes("#amk 2\n#0 @0 o4 (0)[c8 d8] (!1, 0) c4\n") === "");
+	// The pointer is read when the call is parsed, so a loop below it is SST0509's.
+	check("nor a call above the loop", codes("#amk 2\n#0 @0 o4 (!1, -1) c4 (0)[c8 d8]\n") === "");
+	check("nor a call to a real remote body", found(" v200 ", "(!1, -1)").all.length === 0);
 }

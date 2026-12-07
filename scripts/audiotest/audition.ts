@@ -25,7 +25,7 @@ section("one note, auditioned where the song is playing");
 	const NOTE = 0xa4; // o4 c, and what `@0` leaves alone
 
 	// The frames the driver is handed, against what `emitNote` writes for a note
-	// of the same length (`parser.ts:2839`, Music.cpp:2254).
+	// of the same length (`parser.ts:2966`, Music.cpp:2254).
 	const long = auditionFrames(NOTE, 192);
 	check(
 		"192 ticks is a $60 note and a tie",

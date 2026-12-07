@@ -65,7 +65,7 @@ export function repeatTempo(
  * runs only the tempo changes marked `repeats`. A `$E3` counts as its target.
  *
  * `text` is what `commandMap`'s spans index, for {@link RepeatFinding.first}; without it that is
- * `null`. `tempoRatio` is what a written `t` is divided by (`parser.ts:691`), so a byte can be
+ * `null`. `tempoRatio` is what a written `t` is divided by (`parser.ts:721`), so a byte can be
  * written back as a `t` only at 1.
  */
 export function repeatTempoFindings(
@@ -153,7 +153,7 @@ function remoteMessage(
     return null;
   }
 
-  // `(!!n)` from `#amk 3` (`parser.ts:2302-2323`): -1 cancels the key-on slot and
+  // `(!!n)` from `#amk 3` (`parser.ts:2360-2381`): -1 cancels the key-on slot and
   // any other non-zero number the other one.
   const keyOn = carry.setting === 'remoteKeyOn';
   const reset =

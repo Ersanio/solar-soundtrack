@@ -87,7 +87,7 @@ entry goes there, with its line here, in the same change.
   `availability`, `entryBlocked`, `placeAvailability`
 - **Reading the brackets for that wrap off the walk, or off a parse trace** — `channel`, `inE6Loop`,
   `@amk/tokens/commands/loops`, `parseLoopStart`
-- **Starting a wrap's brackets at the first selected note** — `parser.ts:2473`, `unitStartBefore`,
+- **Starting a wrap's brackets at the first selected note** — `parser.ts:2531`, `unitStartBefore`,
   `main.asm:L_10E4`
 - **A repeat count on the loop box, or a wheel over its edge to step it**
 - **A loop's Repeats field as a `LETTER_PARAMS` row on `]`** — `ParamDescriptor`, `commandAt`,
@@ -111,7 +111,7 @@ entry goes there, with its line here, in the same change.
 - **The loop join guarded by `holdsCommands` over the text between the two calls** —
   `strip.commands`, `gather`, `Command`, `tokens.ts:839`, `prefixCommandsOf`, `loopTick`,
   `pianorolltest`, `loopsWhereItDid`
-- **A `REFUSE_*` where the joined count passes 255** — `roll-edit.ts`, `parser.ts:2247`,
+- **A `REFUSE_*` where the joined count passes 255** — `roll-edit.ts`, `parser.ts:2305`,
   `closeBefore`, `REFUSE_LOOP_LEAD_ROOM`
 - **The joined count read off `passesAt().before`, or off the digits** — `loop-focus.ts`,
   `LoopRun.passes.length`, `walkSong`, `notes`
