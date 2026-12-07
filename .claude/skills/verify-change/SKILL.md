@@ -21,7 +21,7 @@ One harness on its own is `npm run <name>`; a passing run prints one line,
 
 - `HARNESS_ONLY=<section>[,<section>]` runs only those sections of a harness split into section
   files, named as the files under its `scripts/<name>/` are (`selftest`, `tokentest`,
-  `palettetest`, `audiotest`, `walktest`, `charttest`, `pianorolltest`, `fixtest`, `miditest`,
+  `palettetest`, `audiotest`, `walktest`, `charttest`, `pianorolltest`, `trackertest`, `fixtest`, `miditest`,
   `modtest`, `s3mtest`, `xmtest`, `ittest` and `optimizetest` are split).
   PowerShell:
   `$env:HARNESS_ONLY='loop-resize'; npm run pianorolltest; Remove-Item Env:HARNESS_ONLY`. Bash:

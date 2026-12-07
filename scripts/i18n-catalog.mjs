@@ -24,6 +24,7 @@ const GROUPS = new Set([
   'loops',
   'palette',
   'roll',
+  'tracker',
   'editor',
   'source',
   'samples',

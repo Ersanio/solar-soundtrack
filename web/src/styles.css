@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* The tracker's pattern font, Furnace's own (SIL OFL 1.1). Regular, latin only. */
+@import '@fontsource/ibm-plex-mono/latin-400.css';
 
 /**
  * Tailwind v4 theme. Everything is declared here as CSS variables — v4 has no
@@ -207,6 +209,7 @@
   --color-ch-7: #feb9b5;
 
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --font-pattern: 'IBM Plex Mono', var(--font-mono);
 }
 
 /*

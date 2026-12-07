@@ -1,0 +1,197 @@
+<div
+  #scroller
+  class="bg-lane font-pattern relative min-h-0 flex-1 overflow-auto text-[13px] leading-none select-none"
+  (wheel)="wheeled.emit()"
+>
+  <div class="inline-block min-w-full">
+    <div
+      class="border-edge bg-surface sticky top-0 z-20 flex border-b"
+      [style.height.px]="headerHeight"
+    >
+      <div class="bg-surface sticky left-0 z-10 w-[4ch] shrink-0"></div>
+      @for (column of columns(); track column.channel) {
+        <div class="border-edge flex shrink-0 border-l" [style.width]="column.width">
+          <!-- Flat and the column's width, as Furnace's classic header. -->
+          <button
+            type="button"
+            class="h-full w-full cursor-pointer leading-none"
+            [class]="column.chip"
+            [title]="column.title"
+            (click)="pressChannel(column.channel, $event)"
+          >
+            {{ column.label }}
+          </button>
+        </div>
+      }
+    </div>
+
+    <div #body>
+      @for (row of rows(); track row.row) {
+        <div
+          class="flex"
+          [style.height.px]="rowHeight"
+          [class]="row.row === playRow() ? playTint : row.tint"
+        >
+          <!-- The row number is the seek: press, drag, and let go where play should start. -->
+          <div
+            class="bg-surface sticky left-0 z-10 flex w-[4ch] shrink-0 cursor-ns-resize items-center justify-end pr-[0.5ch]"
+            i18n-title="@@tracker.press-or-drag-to.title"
+            title="tracker.press-or-drag-to.title"
+            [class]="row.row === cursor()?.row ? 'text-accent' : row.labelClass"
+            (pointerdown)="seekDown(row, $event)"
+            (pointermove)="seekMove($event)"
+            (pointerup)="seekUp($event)"
+            (pointercancel)="seekUp($event)"
+          >
+            {{ row.label }}
+          </div>
+          @for (cell of row.cells; track cell.channel) {
+            @let column = columns()[cell.channel];
+            @let here = cursor()?.row === row.row && cursor()?.channel === cell.channel;
+            <div
+              class="border-edge flex h-full shrink-0 cursor-pointer items-center gap-[0.5ch] border-l px-[0.5ch]"
+              [style.width]="column.width"
+              [title]="cell.title ?? ''"
+              (click)="pressCell(row, cell)"
+              (dblclick)="pressCell(row, cell, true)"
+            >
+              @if (column.gutter > 0) {
+                <span class="-ml-[0.5ch] flex h-full shrink-0">
+                  @for (lane of cell.lanes; track $index) {
+                    <span
+                      class="h-full w-1.5 shrink-0"
+                      [class]="lane.class"
+                      (click)="inspectLoop(lane.pass, $event)"
+                    ></span>
+                  }
+                </span>
+                <span class="text-ink-muted w-[4ch] shrink-0 truncate">
+                  @if (cell.tag; as tag) {
+                    <span
+                      class="hover:text-ink inline-flex cursor-pointer items-start"
+                      [title]="tag.title"
+                      (click)="inspectLoop(tag.pass, $event)"
+                      >{{ tag.text }}
+                      @if (tag.repeat) {
+                        <sup class="top-0 text-[9px] leading-none">{{ tag.repeat }}</sup>
+                      }
+                    </span>
+                  }
+                </span>
+              }
+
+              <!-- The cursor is the note field filled, as Furnace draws it. -->
+              <span
+                class="relative flex h-full w-[3ch] shrink-0 items-center"
+                [class]="here ? `${cell.nameClass} bg-accent/40` : cell.nameClass"
+              >
+                @if (cell.sustain; as bar) {
+                  <span class="absolute top-0 bottom-0 -left-[0.25ch] w-0.5" [class]="bar"></span>
+                }
+                {{ cell.name }}
+                @if (cell.crowded; as crowded) {
+                  <span class="text-warn absolute top-0 -right-[0.5ch] text-[8px] leading-none">{{
+                    crowded
+                  }}</span>
+                }
+                @if (cell.offset) {
+                  <span class="text-accent absolute -right-[0.5ch] bottom-0 text-[9px] leading-none"
+                    >›</span
+                  >
+                }
+              </span>
+
+              @for (field of cell.fields; track $index) {
+                @if (field.effect; as effect) {
+                  <span
+                    class="hover:bg-raised w-[2ch] shrink-0 cursor-pointer"
+                    [class]="field.class"
+                    [title]="effect.title"
+                    (click)="inspectCommand(row, effect, $event)"
+                    (dblclick)="inspectCommand(row, effect, $event, true)"
+                    >{{ field.text }}</span
+                  >
+                } @else {
+                  <span class="w-[2ch] shrink-0" [class]="field.class">{{ field.text }}</span>
+                }
+              }
+
+              @for (slot of cell.slots; track $index) {
+                @if (slot) {
+                  @if (asText() || !slot.glyph) {
+                    <span
+                      class="hover:bg-raised shrink-0 cursor-pointer truncate"
+                      [class]="slot.tint"
+                      [style.width]="column.slot"
+                      [title]="slot.title"
+                      (click)="inspectCommand(row, slot, $event)"
+                      (dblclick)="inspectCommand(row, slot, $event, true)"
+                      >{{ slot.text }}</span
+                    >
+                  } @else {
+                    <span
+                      class="hover:bg-raised flex h-full shrink-0 cursor-pointer items-center justify-center"
+                      [style.width]="column.slot"
+                      [title]="slot.title"
+                      (click)="inspectCommand(row, slot, $event)"
+                      (dblclick)="inspectCommand(row, slot, $event, true)"
+                    >
+                      <svg
+                        amk-glyph
+                        width="12"
+                        height="12"
+                        [class]="slot.tint"
+                        [name]="slot.glyph"
+                      ></svg>
+                    </span>
+                  }
+                } @else {
+                  <span class="text-ink-muted/60 shrink-0" [style.width]="column.slot">..</span>
+                }
+              }
+              @if (cell.more; as more) {
+                <!-- The list is chrome, in the app's own type; the chip stays in the row's. -->
+                <amk-popover
+                  compact
+                  class="font-sans text-sm leading-normal"
+                  [heading]="more.heading"
+                  [title]="more.title"
+                  (click)="$event.stopPropagation()"
+                >
+                  <span class="font-pattern" popoverIcon>{{ more.label }}</span>
+                  <ul class="flex flex-col gap-0.5">
+                    @for (effect of more.all; track $index) {
+                      <li>
+                        <button
+                          type="button"
+                          class="hover:bg-inset flex w-full cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-left"
+                          [title]="effect.title"
+                          (click)="inspectCommand(row, effect, $event)"
+                        >
+                          @if (effect.glyph; as glyph) {
+                            <svg
+                              amk-glyph
+                              class="shrink-0"
+                              width="14"
+                              height="14"
+                              [class]="effect.tint"
+                              [name]="glyph"
+                            ></svg>
+                          }
+                          <span class="font-pattern shrink-0 text-xs" [class]="effect.tint">{{
+                            effect.text
+                          }}</span>
+                          <span class="text-ink-muted truncate text-xs">{{ effect.label }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </amk-popover>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

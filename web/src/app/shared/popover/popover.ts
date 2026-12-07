@@ -1,4 +1,13 @@
-import { Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  booleanAttribute,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { Button } from '../button/button';
 import { IconClose } from '../icons/icon-close';
@@ -8,7 +17,9 @@ import { IconClose } from '../icons/icon-close';
  *
  * Three projection slots: `[popoverIcon]` is the glyph on the trigger, the
  * default slot is the panel's scrolling body, and `[popoverFooter]` is a row
- * under the body that hides itself when nothing is projected into it.
+ * under the body that hides itself when nothing is projected into it. With
+ * `compact`, the trigger is a small text chip rather than an icon button, and
+ * the panel opens to its right.
  *
  * Projected content is instantiated eagerly even though the panel is under
  * `@if`: projection creates the nodes at the consumer's site and the `@if`
@@ -25,7 +36,7 @@ import { IconClose } from '../icons/icon-close';
  */
 @Component({
   selector: 'amk-popover',
-  imports: [Button, IconClose],
+  imports: [Button, IconClose, NgTemplateOutlet],
   host: {
     class: 'relative',
     // A static `title="…"` on the element lands on the host as well as on the
@@ -50,6 +61,8 @@ export class Popover {
   readonly heading = input.required<string>();
   /** The trigger's tooltip. */
   readonly title = input.required<string>();
+  /** A small text chip for the trigger, for a popover opened from inside a row of text. */
+  readonly compact = input(false, { transform: booleanAttribute });
 
   protected readonly open = signal(false);
 

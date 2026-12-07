@@ -1,0 +1,40 @@
+<div
+  class="border-edge bg-surface sticky top-0 z-10 flex shrink-0 items-center border-b"
+  [style.height.px]="headerHeight"
+>
+  <span class="text-ink-muted w-[5ch] shrink-0 pl-1">##</span>
+  @for (each of channels; track each.channel) {
+    <span class="w-[4ch] shrink-0 text-center" [class]="each.class">{{ each.channel }}</span>
+  }
+</div>
+
+@for (row of rows(); track row.index) {
+  <div
+    class="hover:bg-raised flex shrink-0 cursor-pointer items-center"
+    [style.height.px]="rowHeight"
+    [class]="row.index === shown() ? 'bg-accent/15' : ''"
+    [title]="row.title ?? ''"
+    (click)="press(row.index, null, $event)"
+  >
+    <span class="flex w-[5ch] shrink-0 items-center gap-0.5 pl-1">
+      <span class="text-accent w-[1ch]">{{ row.index === playing() ? '▶' : row.marker }}</span>
+      <span
+        [class.text-ink]="row.index === shown()"
+        [class.text-ink-muted]="row.index !== shown()"
+        >{{ row.label }}</span
+      >
+    </span>
+    @for (cell of row.cells; track $index) {
+      <span
+        class="flex w-[4ch] shrink-0 items-start justify-center overflow-hidden"
+        [class]="cell.class"
+        [title]="cell.title ?? ''"
+        (click)="press(row.index, $index, $event)"
+        >{{ cell.text }}
+        @if (cell.repeat) {
+          <sup class="top-0 text-[9px] leading-none">{{ cell.repeat }}</sup>
+        }
+      </span>
+    }
+  </div>
+}

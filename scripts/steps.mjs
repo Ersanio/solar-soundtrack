@@ -36,6 +36,7 @@ export const HARNESSES = [
   'optimizetest',
   'charttest',
   'pianorolltest',
+  'trackertest',
   'fixtest',
 ];
 

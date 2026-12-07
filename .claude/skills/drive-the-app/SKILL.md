@@ -36,13 +36,16 @@ kilobytes, so prefer `--out` and read the fields you need):
 - `roll` — `markCount`, `marksPerChannel`, `marks` (channel, `x`/`y`/`width`/`height`/`gate` in
   the roll's coordinates, `label`, `client` box in page pixels, `inPane`, `selected`),
   `loopBoxes` (`channel`, `body`, `tick`, `ticks`), `laneGlyphs`, `warnings`, `settings`.
+- `tracker` — null unless the Tracker tab is showing: `headers` (each channel chip's `label` and
+  `title`), `rows` (each row of the pattern on show as its number and then one text per cell),
+  `patterns` (the matrix, a text per pattern), the toolbar's `message`, and `settings`.
 - `consoleErrors`, `pageErrors`, `failedRequests` — all three should be empty.
 
-Other flags (`--help` lists them): `--url <url>` for a server already up, `--view source|roll|samples`,
-`--channel <n|none>`, `--zoom`, `--row-height`, `--screenshot <png>`, `--audio` (playback without a
-user gesture), `--headed`, `--timeout`, `--marks <n>`, and `--ids` for a run against
-`npm run start:ids`, where every text field holds a message ID instead of English. With no `--song`
-the app opens on its own sample song.
+Other flags (`--help` lists them): `--url <url>` for a server already up,
+`--view source|roll|tracker|samples`, `--channel <n|none>`, `--zoom`, `--row-height`,
+`--screenshot <png>`, `--audio` (playback without a user gesture), `--headed`, `--timeout`,
+`--marks <n>`, and `--ids` for a run against `npm run start:ids`, where every text field holds a
+message ID instead of English. With no `--song` the app opens on its own sample song.
 
 **Interaction is a steps file**, run before the snapshot and the screenshot:
 

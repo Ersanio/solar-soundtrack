@@ -1,6 +1,6 @@
 // Drives the built editor in headless Edge and prints what it shows as one JSON snapshot.
 // Usage: node scripts/drive/drive.mjs [--dist [dir] | --url <url>] [--song <file.mml>] [--snapshot]
-//          [--steps <file.mjs>] [--screenshot <png>] [--out <json>] [--view source|roll|samples]
+//          [--steps <file.mjs>] [--screenshot <png>] [--out <json>] [--view source|roll|tracker|samples]
 //          [--channel <0-7|none>] [--zoom <n>] [--row-height <n>] [--marks <n>] [--viewport WxH]
 //          [--timeout <ms>] [--audio] [--ids] [--headed]
 //
@@ -37,7 +37,7 @@ const USAGE = `usage: node scripts/drive/drive.mjs [options]
   --dist [dir]        serve a build and drive it (default: web/dist/solar-soundtrack/browser)
   --url <url>         drive a server that is already running instead
   --song <file.mml>   seed this file as the draft (default: the app's own sample song)
-  --view <name>       source | roll | samples (default: roll)
+  --view <name>       source | roll | tracker | samples (default: roll)
   --channel <n|none>  the channel the roll edits, 0-7 (default: 0)
   --zoom <n>          0.5 | 1 | 2 | 4 | 8 (default: 2)
   --row-height <n>    6 | 9 | 13 | 18 | 26 | 36 (default: 26, the least that draws names and glyphs)
@@ -323,6 +323,31 @@ function readPage({ selectors, classes, channelPattern, markLimit }) {
     };
   }
 
+  // The tracker's headers, the rows on show, the matrix and the toolbar's message.
+  const readTracker = () => {
+    if (!one(selectors.tracker)) {
+      return null;
+    }
+
+    let settings = null;
+    try {
+      settings = JSON.parse(localStorage.getItem('solar-soundtrack.tracker') ?? 'null');
+    } catch {
+      // Not JSON.
+    }
+
+    return {
+      headers: all(selectors.trackerHeaders).map((chip) => ({
+        label: text(chip),
+        title: chip.title,
+      })),
+      rows: all(selectors.trackerRows).map((row) => [...row.children].map((cell) => text(cell))),
+      patterns: all(selectors.trackerPatterns).map(text),
+      message: text(one(selectors.trackerMessage)),
+      settings,
+    };
+  };
+
   return {
     source: view ? view.state.doc.toString() : stored,
     caret: view ? view.state.selection.main.head : null,
@@ -334,6 +359,7 @@ function readPage({ selectors, classes, channelPattern, markLimit }) {
       canRedo: history[1] ? !history[1].disabled : null,
     },
     roll,
+    tracker: readTracker(),
     workers: { ...(window.__driveWorkers ?? {}) },
     errorOverlay: one(selectors.errorOverlay) !== null,
   };
@@ -356,6 +382,7 @@ function readPulse({ selectors, classes }) {
       document.querySelector(selectors.clock)?.textContent,
       document.querySelectorAll(selectors.diagnosticRows).length,
       document.querySelectorAll(selectors.marks).length,
+      document.querySelectorAll(selectors.trackerRows).length,
       document.querySelector(selectors.rollSvg)?.getAttribute('viewBox'),
       traffic.posted,
       traffic.replied,
@@ -536,8 +563,8 @@ async function main() {
   }
 
   const view = options.view ?? 'roll';
-  if (!['source', 'roll', 'samples'].includes(view)) {
-    throw new Error(`--view is source, roll or samples, not ${view}`);
+  if (!['source', 'roll', 'tracker', 'samples'].includes(view)) {
+    throw new Error(`--view is source, roll, tracker or samples, not ${view}`);
   }
 
   const editChannel = options.channel === 'none' ? null : Number(options.channel ?? 0);
@@ -549,7 +576,7 @@ async function main() {
   }
 
   // The stored shapes are the app's own: the draft is the MML as text, the view a bare word and
-  // not JSON, and the roll's settings the JSON `readSettings` checks field by field.
+  // not JSON, and the roll's and the tracker's settings the JSON their readers check field by field.
   const storage = {
     'solar-soundtrack.view': view,
     'solar-soundtrack.pianoroll': JSON.stringify({
@@ -559,6 +586,7 @@ async function main() {
       allOctaves: false,
       editChannel,
     }),
+    'solar-soundtrack.tracker': JSON.stringify({ follow: false }),
   };
   if (options.song) {
     storage['solar-soundtrack.draft'] = readFileSync(resolve(options.song), 'utf8');

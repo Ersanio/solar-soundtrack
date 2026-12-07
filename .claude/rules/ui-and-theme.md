@@ -140,6 +140,13 @@ gives up.
 The one thing outside CSS is `<meta name="theme-color">` in `index.html`, which the store keeps in
 step; the manifest's copy is baked into an installed app and cannot follow.
 
+## Type
+
+The app is `system-ui` and code is `--font-mono`, the system's own monospace. The one bundled face
+is `--font-pattern`, IBM Plex Mono Regular in its latin subset (`@fontsource/ibm-plex-mono`,
+imported at the top of `styles.css`): Furnace's pattern font, for the tracker's grid and pattern
+list only, falling back to `--font-mono` for a glyph outside the subset.
+
 ## The controls' material
 
 Every button and toggle is drawn from `@utility` blocks in `styles.css`, in the mould of FL

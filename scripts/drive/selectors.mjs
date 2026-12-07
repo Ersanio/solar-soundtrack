@@ -49,7 +49,7 @@ export const SELECTORS = {
 
   // --- Editor pane ----------------------------------------------------------
 
-  /** The view tabs, in template order: Source, Piano roll, then Samples after the divider. */
+  /** The view tabs, in template order: Source, Piano roll, Tracker, then the aside tabs after the divider. */
   tabs: 'amk-editor-pane amk-tabs button',
   /** Undo and redo, in that order. Two toolbars carry a pair and the source view's is hidden behind the roll, so filter to the visible one. */
   historyButtons: 'amk-history-buttons button',
@@ -84,6 +84,19 @@ export const SELECTORS = {
   laneGlyphs: 'amk-roll-command-lane g.group',
   /** The eight channel chips in the corner over the key column. */
   channelChips: 'amk-roll-channels button',
+
+  // --- Tracker --------------------------------------------------------------
+
+  /** The tracker component; absent while another tab is showing. */
+  tracker: 'amk-tracker',
+  /** The grid's eight channel chips, in channel order, over the rows. */
+  trackerHeaders: 'amk-tracker-grid > div > div > div:first-child > div > button',
+  /** One per row of the pattern on show. Its first child is the row number, then one cell per channel. */
+  trackerRows: 'amk-tracker-grid > div > div > div:nth-child(2) > div',
+  /** The pattern matrix's rows, one per pattern, after its header. */
+  trackerPatterns: 'amk-tracker-patterns > div:nth-child(n + 2)',
+  /** The toolbar's message line: crowded rows and refusals. */
+  trackerMessage: 'amk-tracker-toolbar > amk-toolbar > div:last-child',
 
   // --- Dev server -----------------------------------------------------------
 

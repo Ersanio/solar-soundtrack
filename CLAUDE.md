@@ -214,6 +214,7 @@ ledger beside the others and a row here. A ledger file has no frontmatter, and n
 | `piano-roll-view.md`         | the roll's camera, scrub and overview bars, grid, cursor, hover, pointer handling, selection and toolbar                                                 |
 | `piano-roll-editing.md`      | how a roll gesture becomes text: `roll-edit.ts`, `roll-write/`, `roll-strip.ts`, `roll-gesture.ts`, rests, padding, drums, opening a channel             |
 | `piano-roll-octaves.md`      | `roll-octave.ts`, or anything that writes or removes an `o`, `<` or `>`                                                                                  |
+| `tracker.md`                 | the Tracker tab: patterns and rows, cells and effect slots, the loop gutter and pattern matrix, its keys, `tracker-edit.ts`                              |
 | `loops.md`                   | loop boxes, wrap, join and split, `roll-loops/`, the loop inspector and `loop-focus.ts`, `(n)m` and `*`                                                  |
 | `commands-in-the-roll.md`    | command glyphs on bars, the command lane, `commands-in-force.ts`, `command-timeline.ts`, `song-walk.ts`'s slots                                          |
 | `inspector-and-palette.md`   | the command inspector, a note's Length row, the instrument picker, the command palette, the `$DD` and `q` readouts, the bend graph, the FIR designer     |

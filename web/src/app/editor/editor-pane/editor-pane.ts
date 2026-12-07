@@ -5,6 +5,7 @@ import { IconRoll } from '../../shared/icons/icon-roll';
 import { IconSamples } from '../../shared/icons/icon-samples';
 import { IconScope } from '../../shared/icons/icon-scope';
 import { IconSource } from '../../shared/icons/icon-source';
+import { IconTracker } from '../../shared/icons/icon-tracker';
 import { type TabDef, Tabs } from '../../shared/tabs/tabs';
 import { ChannelMixer } from '../channel-mixer/channel-mixer';
 import { EditorRequests } from '../../state/editor-requests';
@@ -13,9 +14,10 @@ import { PianoRoll } from '../views/piano-roll/piano-roll';
 import { SampleBrowser } from '../views/sample-browser/sample-browser';
 import { SongInspector } from '../views/song-inspector/song-inspector';
 import { SourceView } from '../views/source-view/source-view';
+import { Tracker } from '../views/tracker/tracker';
 import { readStored, writeStored } from '../../util/storage';
 
-type ViewId = 'source' | 'samples' | 'roll' | 'inspector' | 'visualization';
+type ViewId = 'source' | 'samples' | 'roll' | 'tracker' | 'inspector' | 'visualization';
 
 const VIEW_KEY = 'solar-soundtrack.view';
 
@@ -25,6 +27,11 @@ const VIEWS: readonly TabDef<ViewId>[] = [
     id: 'roll',
     label: $localize`:@@editor.tab.roll:editor.tab.roll`,
     icon: IconRoll,
+  },
+  {
+    id: 'tracker',
+    label: $localize`:@@editor.tab.tracker:editor.tab.tracker`,
+    icon: IconTracker,
   },
   {
     id: 'inspector',
@@ -74,6 +81,7 @@ function readView(): ViewId {
     SourceView,
     SampleBrowser,
     PianoRoll,
+    Tracker,
     SongInspector,
     AudioVisualization,
   ],

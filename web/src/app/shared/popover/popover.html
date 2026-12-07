@@ -1,19 +1,38 @@
-<button
-  #trigger
-  amk-button
-  variant="ghost"
-  size="md"
-  icon
-  [title]="title()"
-  (click)="toggle()"
-  (keydown)="onKeydown($event)"
->
-  <ng-content select="[popoverIcon]" />
-</button>
+<!-- One projection slot for both triggers, since content projects into one place. -->
+<ng-template #glyph><ng-content select="[popoverIcon]" /></ng-template>
+
+@if (compact()) {
+  <!-- Small enough to sit in a row of text, in that row's type; the panel it opens is the same one. -->
+  <button
+    #trigger
+    type="button"
+    class="bg-raised text-ink-muted hover:text-ink h-3.5 cursor-pointer rounded-[3px] px-1 text-[10px] leading-none"
+    [title]="title()"
+    (click)="toggle()"
+    (keydown)="onKeydown($event)"
+  >
+    <ng-container [ngTemplateOutlet]="glyph" />
+  </button>
+} @else {
+  <button
+    #trigger
+    amk-button
+    variant="ghost"
+    size="md"
+    icon
+    [title]="title()"
+    (click)="toggle()"
+    (keydown)="onKeydown($event)"
+  >
+    <ng-container [ngTemplateOutlet]="glyph" />
+  </button>
+}
 
 @if (open()) {
   <div
-    class="border-edge bg-raised text-ink absolute top-full right-0 z-20 mt-2 flex max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] flex-col rounded-md border shadow-lg"
+    class="border-edge bg-raised text-ink absolute top-full z-20 mt-2 flex max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] flex-col rounded-md border shadow-lg"
+    [class.right-0]="!compact()"
+    [class.left-0]="compact()"
     (keydown)="onKeydown($event)"
   >
     <div

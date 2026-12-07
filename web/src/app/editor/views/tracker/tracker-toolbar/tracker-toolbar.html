@@ -1,0 +1,159 @@
+<amk-toolbar>
+  <amk-history-buttons />
+
+  <span class="bg-edge h-5 w-px shrink-0"></span>
+
+  <div
+    class="flex items-center gap-1"
+    i18n-title="@@tracker.how-long-one-row.title"
+    title="tracker.how-long-one-row.title"
+  >
+    <span i18n="@@tracker.row" class="text-ink-muted text-xs">tracker.row</span>
+    <select
+      [class]="field"
+      [value]="settings().rowTicks"
+      (change)="
+        pick(
+          'rowTicks',
+          rowLengths.map((each) => each.ticks),
+          $event
+        )
+      "
+    >
+      @for (length of rowLengths; track length.ticks) {
+        <option [value]="length.ticks" [selected]="length.ticks === settings().rowTicks">
+          {{ length.label }}
+        </option>
+      }
+    </select>
+  </div>
+
+  <div
+    class="flex items-center gap-1"
+    i18n-title="@@tracker.how-many-rows-a.title"
+    title="tracker.how-many-rows-a.title"
+  >
+    <span i18n="@@tracker.pattern" class="text-ink-muted text-xs">tracker.pattern</span>
+    <select
+      [class]="field"
+      [value]="settings().patternRows"
+      (change)="pick('patternRows', patternRows, $event)"
+    >
+      @for (rows of patternRows; track rows) {
+        <option [value]="rows" [selected]="rows === settings().patternRows">{{ rows }}</option>
+      }
+    </select>
+  </div>
+
+  <span class="bg-edge h-5 w-px shrink-0"></span>
+
+  <button
+    i18n="@@tracker.follow-playback"
+    amk-toggle
+    i18n-title="@@tracker.keep-the-playing-row.title"
+    title="tracker.keep-the-playing-row.title"
+    [pressed]="settings().follow"
+    (click)="flip('follow')"
+  >
+    tracker.follow-playback
+  </button>
+  <button
+    i18n="@@tracker.commands-as-text"
+    amk-toggle
+    i18n-title="@@tracker.show-each-command-as.title"
+    title="tracker.show-each-command-as.title"
+    [pressed]="settings().commandsAsText"
+    (click)="flip('commandsAsText')"
+  >
+    tracker.commands-as-text
+  </button>
+  <button
+    i18n="@@tracker.patterns"
+    amk-toggle
+    i18n-title="@@tracker.the-list-of-patterns.title"
+    title="tracker.the-list-of-patterns.title"
+    [pressed]="settings().showPatterns"
+    (click)="flip('showPatterns')"
+  >
+    tracker.patterns
+  </button>
+
+  <span class="bg-edge h-5 w-px shrink-0"></span>
+
+  <div
+    class="flex items-center gap-1"
+    i18n-title="@@tracker.the-octave-the-z.title"
+    title="tracker.the-octave-the-z.title"
+  >
+    <span i18n="@@tracker.octave" class="text-ink-muted text-xs">tracker.octave</span>
+    <select [class]="field" [value]="settings().octave" (change)="pick('octave', octaves, $event)">
+      @for (each of octaveLabels; track each.octave) {
+        <option [value]="each.octave" [selected]="each.octave === settings().octave">
+          {{ each.label }}
+        </option>
+      }
+    </select>
+  </div>
+
+  <div
+    class="flex items-center gap-1"
+    i18n-title="@@tracker.how-many-rows-the.title"
+    title="tracker.how-many-rows-the.title"
+  >
+    <span i18n="@@tracker.step" class="text-ink-muted text-xs">tracker.step</span>
+    <select [class]="field" [value]="settings().step" (change)="pick('step', steps, $event)">
+      @for (step of steps; track step) {
+        <option [value]="step" [selected]="step === settings().step">{{ step }}</option>
+      }
+    </select>
+  </div>
+
+  <button
+    i18n="@@tracker.key-sounds"
+    amk-toggle
+    i18n-title="@@tracker.sound-each-note-as.title"
+    title="tracker.sound-each-note-as.title"
+    [pressed]="settings().keySounds"
+    (click)="flip('keySounds')"
+  >
+    tracker.key-sounds
+  </button>
+
+  <!-- A line of its own, kept even when empty, so a message never moves the grid. -->
+  <div
+    class="flex h-4 basis-full items-center justify-end gap-3 overflow-hidden font-mono text-xs whitespace-nowrap"
+  >
+    @if (crowded()) {
+      <span i18n="@@tracker.some-rows-start-more" class="text-ink-muted truncate"
+        >tracker.some-rows-start-more</span
+      >
+    }
+    @if (editRefusal(); as reason) {
+      <span
+        i18n="@@tracker.cannot-edit"
+        class="text-warn truncate"
+        title="tracker.cannot-edit.title {{
+          reason // i18n(ph='reason')
+        }}"
+        i18n-title="@@tracker.cannot-edit.title"
+        >tracker.cannot-edit
+        {{
+          reason // i18n(ph='reason')
+        }}</span
+      >
+    } @else if (keyRefusal(); as reason) {
+      <span
+        i18n="@@tracker.refused"
+        class="text-warn truncate"
+        title="tracker.refused.title {{
+          reason // i18n(ph='reason')
+        }}"
+        i18n-title="@@tracker.refused.title"
+        >tracker.refused
+        {{
+          reason // i18n(ph='reason')
+        }}</span
+      >
+    }
+  </div>
+</amk-toolbar>

@@ -463,6 +463,17 @@ something in the directory, which load by themselves when such a file is opened.
 - `support.ts` — What the `tokentest` sections share: `at`, `said`, `tokenAt`, `lengthOf` and `inForceAt`.
 - `value-hazards.ts` (300+ lines) — `tokentest`: value hazards, the commands whose values compile clean and then do nothing or break the song (`SST0601`, `SST0610`-`SST0614`, `SST0634`, `SST0701`, `SST0704`), `$FA $7F`'s presets among them.
 
+## scripts/trackertest
+
+**Rules:** `harnesses/*.md`
+
+- `cells.ts` — `trackertest`: what each cell of a channel shows — the note, its sustain, a note-off, the instrument and volume columns and the commands that take effect there.
+- `edits.ts` — `trackertest`: each key the tracker writes, held to the walk of the text it wrote.
+- `loops.ts` — `trackertest`: every pass a channel plays of a loop, joined to the text that wrote it, and the pattern matrix's cells.
+- `main.ts` — The tracker: `tracker-rows.ts`, `tracker-loops.ts` and `tracker-edit.ts`, read and driven the way the tracker view reads and drives them.
+- `patterns.ts` — `trackertest`: a song cut into patterns, and moving through their rows.
+- `support.ts` — What every `trackertest` section shares: a compiled song read as the tracker reads it, and a key written through the roll's planner and read back off the walk.
+
 ## scripts/walktest
 
 **Rules:** `harnesses/*.md`
@@ -843,6 +854,36 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `source-view.ts` (500+ lines) — The MML source, as a CodeMirror view.
 
+## web/src/app/editor/views/tracker
+
+**Rules:** `tracker.md`
+
+- `tracker-camera.ts` — Where the tracker's cursor is left between visits: the tab is rebuilt on every switch, and these outlive it.
+- `tracker-edit.ts` — A key pressed in the tracker, as one of the roll's gestures on the cursor channel's strip, planned by the roll's own planner.
+- `tracker-loops.ts` — The tracker's loops: every pass a channel plays of a body, joined back to the construct that wrote it, and what the pattern matrix names.
+- `tracker-rows.ts` (300+ lines) — The tracker's rows: one pass of the song cut into patterns of rows, and what each channel does on each row.
+- `tracker-settings.ts` — The tracker's own settings — row length, pattern length and its toggles — kept in storage and checked field by field.
+- `tracker-view.ts` (300+ lines) — The tracker as view models — the grid's columns and rows and the pattern matrix — with every class and tooltip resolved, so no template calls a method per row.
+- `tracker.ts` (500+ lines) — The song as a tracker: rows down, the eight channels across, one pattern at a time.
+
+## web/src/app/editor/views/tracker/tracker-grid
+
+**Rules:** `tracker.md`
+
+- `tracker-grid.ts` — One pattern's rows under the eight channels' headers.
+
+## web/src/app/editor/views/tracker/tracker-patterns
+
+**Rules:** `tracker.md`
+
+- `tracker-patterns.ts` — The song's patterns, one row each, in FamiTracker's manner: which pattern is on show and which is playing, where the song loops back to, and on each channel the loop playing at the pattern's start or a dot where it only plays notes.
+
+## web/src/app/editor/views/tracker/tracker-toolbar
+
+**Rules:** `tracker.md`
+
+- `tracker-toolbar.ts` — The tracker's own controls.
+
 ## web/src/app/held-song-banner
 
 **Rules:** `state-and-editor.md`
@@ -1122,7 +1163,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `ui-and-theme.md`
 
-- 29 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `minus`, `palette`, `pause`, `play`, `plus`, `record`, `recording`, `redo`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `undo`, `unlock`, `volume`, `wrap`
+- 30 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `minus`, `palette`, `pause`, `play`, `plus`, `record`, `recording`, `redo`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `tracker`, `undo`, `unlock`, `volume`, `wrap`
 
 ## web/src/app/shared/menu
 
