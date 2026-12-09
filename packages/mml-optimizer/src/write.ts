@@ -39,6 +39,33 @@ export function signatureOf(n: Node): string | null {
 	}
 }
 
+const TIMED = new Set<Item["kind"]>(["note", "rest", "tie", "call"]);
+
+/**
+ * Whether the last note or rest of `nodes` plays transposed, or null where they hold none. The `$FA $02 $00`
+ * after it is then never read: the phrase ends on that tick at the first channel's `$00` (`L_0C01`, `main.asm:2283-2326`).
+ */
+function endsTransposed(nodes: readonly Node[], shift = 0): boolean | null {
+	for (let i = nodes.length - 1; i >= 0; i--) {
+		const n = nodes[i];
+		const ends =
+			n.kind === "item"
+				? TIMED.has(n.item.kind)
+					? shift !== 0
+					: null
+				: n.kind === "use"
+					? endsTransposed(n.label.body, n.shift !== 0 ? n.shift : shift)
+					: n.kind === "super"
+						? endsTransposed(n.body, shift)
+						: shift !== 0;
+		if (ends !== null) {
+			return ends;
+		}
+	}
+
+	return null;
+}
+
 /** Writes `plan` for `song`. */
 export function writePlan(song: SongItems, plan: Plan): Written {
 	// The compiler's octave and default length run on in text order from channel to channel.
@@ -74,7 +101,9 @@ export function writePlan(song: SongItems, plan: Plan): Written {
 		channelStarts.push(text.length);
 		text += song.channels[c].header + "\n";
 		lineStart = text.length;
-		let tune = 0;
+		// A channel whose pass ends transposed states its tune again where the repeat starts, after `/` or at its start.
+		const restate = endsTransposed(plan.channels[c]) === true;
+		let tune: number | null = restate && !song.channels[c].items.some((it) => it.kind === "barrier") ? null : 0;
 
 		const toOctave = (target: number) => {
 			if (octave === target) {
@@ -121,6 +150,10 @@ export function writePlan(song: SongItems, plan: Plan): Written {
 				if (it.kind === "note" && it.written !== undefined) {
 					notes.push({ offset: text.length - words.length, written: it.written });
 				}
+			}
+
+			if (it.kind === "barrier" && restate) {
+				tune = null;
 			}
 
 			if (it.restore && it.leaves) {

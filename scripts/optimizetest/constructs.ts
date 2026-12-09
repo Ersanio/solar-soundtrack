@@ -1,7 +1,7 @@
 /** `optimizetest`: each move on a song written for it — a label loop, a call from another channel, a transposed call, a superloop, and a long rest looped only when finalizing. */
 
 import { check, section } from "../harness";
-import { optimize, refusedChannels, sameNotes } from "./support";
+import { carries, optimize, refusedChannels, sameNotes } from "./support";
 
 const PHRASE = "o4 c8 d8 e8 f8 g4 e4 c2";
 
@@ -47,6 +47,30 @@ section("constructs: a riff played at another pitch is the same body under $FA $
 	const text = holds("transposed", `#amk 4\n#0 @0 ${[0, 2, 5, 7].map(riff).join(" r4 ")} r4\n`);
 	check("a call is moved up", /\$FA \$02 \$0[1-9A-F]/.test(text), text);
 	check("and the tune is put back after", text.includes("$FA $02 $00"), text);
+}
+
+section("constructs: a channel that ends on a transposed call starts its repeat untransposed");
+{
+	// `#0` reads its `$00` first and ends the phrase, so `#1`'s trailing `$FA $02 $00` is never read.
+	const riffs = [0, 2, 5, 7].map(riff).join(" r4 ");
+	// As long as `#1`: four 144-tick riffs and three quarter rests.
+	const plain = `o4 ${"c4 ".repeat(15)}`;
+	for (const mode of ["import", "finalize"] as const) {
+		for (const [where, loop] of [
+			["with a /", "/ "],
+			["without one", ""],
+		]) {
+			const name = `${mode}, ${where}`;
+			const source = `#amk 4\n#0 @0 ${loop}${plain}\n#1 @0 ${loop}${riffs}\n`;
+			const text = holds(`ends transposed, ${name}`, source, mode);
+			check(
+				`${name}: the last riff is still a call moved up`,
+				/\$FA \$02 \$0[1-9A-F] \(\d+\)\s*\$FA \$02 \$00\s*$/.test(text),
+				text,
+			);
+			check(`${name}: the repeat carries nothing`, carries(text).length === 0, `${carries(text).join("; ")}\n${text}`);
+		}
+	}
 }
 
 section("constructs: a note struck over and over is a superloop");

@@ -63,6 +63,16 @@ export function played(text: string, extra: readonly string[] = []): string[] | 
 	);
 }
 
+/** The settings the song's repeat starts under that its first pass did not, as `setting #channel`. */
+export function carries(text: string, extra: readonly string[] = []): string[] {
+	const result = compile(text, extra);
+	if (!result.data) {
+		return ["does not compile"];
+	}
+
+	return walkSong(result.data, ARAM).carries.map((c) => `${c.setting} #${c.channel ?? "song"}`);
+}
+
 /** Whether `a` and `b` play the same notes; the first difference otherwise. */
 export function sameNotes(a: string, b: string, extra: readonly string[] = []): string | null {
 	const pa = played(a, extra);

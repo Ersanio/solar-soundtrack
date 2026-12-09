@@ -1,4 +1,4 @@
-/** Whether two compiled songs play alike: their walks compared note by note and command by command, loops and `$FA $02` aside. */
+/** Whether two compiled songs play alike: their walks compared note by note and command by command, loops and `$FA $02` aside, and what their repeats start under. */
 
 import { type SongTimeline, type WalkNote, vcmdLength, walkSong } from "@amk/spc/song-walk";
 
@@ -119,6 +119,13 @@ export function compareSongs(a: Uint8Array, aramA: number, b: Uint8Array, aramB:
 		if (ta.channelTicks[channel] !== tb.channelTicks[channel] || ta.used[channel] !== tb.used[channel]) {
 			return { channel, address: null, what: "channel" };
 		}
+	}
+
+	// The walk plays one pass; the repeat starts under whatever that pass ended on.
+	const carried = new Set(ta.carries.map((c) => `${c.setting}:${c.channel}`));
+	const added = tb.carries.find((c) => !carried.has(`${c.setting}:${c.channel}`));
+	if (added) {
+		return { channel: added.channel, address: added.repeat.address, what: "repeat", detail: added.setting };
 	}
 
 	// `unreachable` is not compared: it counts addresses past the pass, and a body played out has more.

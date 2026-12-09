@@ -62,7 +62,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `optimizer.md`
 
-- `equivalence.ts` — Whether two compiled songs play alike: their walks compared note by note and command by command, loops and `$FA $02` aside.
+- `equivalence.ts` — Whether two compiled songs play alike: their walks compared note by note and command by command, loops and `$FA $02` aside, and what their repeats start under.
 - `optimize.ts` (300+ lines) — Rewriting a song to compile smaller and play exactly as it did: planned, written, compiled, and proven against the original's walk, a move that fails barred and the rest tried again.
 - `plan.ts` (750+ lines) — The passes: repeated runs made label loops, transposed or not, then superloops, then long rests looped, each checked against what the compiler would make of it.
 - `read.ts` (500+ lines) — A compiled song read into per-channel items: each note, rest, tie and command with the bytes it compiled to, and everything else kept as fixed text.

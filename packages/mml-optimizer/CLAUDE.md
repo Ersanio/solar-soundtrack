@@ -38,10 +38,12 @@ it. It takes the caller's compile, so the sample names and groups are the editor
    channel, then over the bodies not called inside one, and in `finalize` rest loops.
 4. **Write** (`writePlan`): each label defined at its first use in text order, numbered above every
    label and remote slot the song uses; a transposed call wrapped in `$FA $02 $xx … $FA $02 $00`.
+   A channel whose last note plays transposed never reads that `$00`, since the phrase ends on its
+   tick, so it states its tune again after `/`, or at its start where it has none (`endsTransposed`).
 5. **Prove.** The written notes must name the bytes they did (`misreadNote`); the compile must
    raise no error and no diagnostic the original did not (`newDiagnostic`); the compiler instrument
    each tuned note compiles through must match (`instrumentBlame`); and the walks must agree
-   (`compareSongs`). A failure is mapped to the move written around it, which is barred, and the plan
+   (`compareSongs`), the settings the repeat starts under (`SongTimeline.carries`) included. A failure is mapped to the move written around it, which is barred, and the plan
    runs again, twelve times at most. A result no smaller than the input is the input.
 
 `existingLoops: "redo"` first plays the song's own loops out (`unrollLoops`), and uses that only

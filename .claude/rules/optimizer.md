@@ -32,7 +32,9 @@ must stay true.
 - **A transposed call** needs a body with no drum, `$DD` (whose target ignores `$FA $02` unless
   hot patch bit 0.3 is set), `$FA $02`, `$E4` or `$F3`, on a channel that writes no `$FA $02` itself.
   The roll draws the body's notes at their written pitch under every call, with the transpose in the
-  tooltip; that trade-off is the porter's choice, made for both modes.
+  tooltip; that trade-off is the porter's choice, made for both modes. A channel whose last note
+  plays transposed never reads the `$FA $02 $00` after it, so it writes its tune again after `/`
+  (or at its start), and `compareSongs` bars any setting a pass newly carries into the repeat.
 - **Rest loops are `finalize` only**: a looped silence is a loop box a note cannot be drawn into.
 - **Labels** are numbered above every label the song uses and every remote slot (`(!k)` is label
   `k - 1`), defined at the first use in text order (AMK0115), counted to 255 at most.
