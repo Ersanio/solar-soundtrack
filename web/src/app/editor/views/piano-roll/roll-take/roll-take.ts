@@ -1,6 +1,6 @@
 import { Component, input } from '@angular/core';
 
-import type { TakeBar } from '../roll-record';
+import type { TakeBar } from '../roll-take';
 
 /** One spark off the end of a held note: where it flies to, in pixels, and when. */
 interface Spark {

@@ -61,7 +61,7 @@ once the compile that includes it lands; `Suppressions`, which injects nothing a
 diagnostic codes the porter has suppressed, which `EditorStore.diagnostics` leaves out of
 everything it feeds (`.claude/rules/problems.md`); `MidiInput`, which injects nothing and holds the Web
 MIDI connection the top bar's MIDI switch asks for — every input plugged in, as one stream of
-keys with one listener slot, which the piano roll takes while it is open
+keys with one listener slot, which the piano roll or the tracker takes while it is open
 (`.claude/rules/piano-roll-architecture.md`, Recording from a MIDI keyboard); `SongAnalyzer`,
 which reads `EditorStore` and `Mixer` and plays the song on a worker for the Song Inspector while
 that tab is open (`.claude/rules/song-inspector.md`); and `WavExport`, which reads `EditorStore` and
@@ -155,7 +155,8 @@ pane it sits in. Four signals on `EditorRequests` are how a sibling panel asks:
 - `reveal` — select a span, set when a diagnostic or a piano roll bar is clicked.
 - `replace` — apply a batch of splices, set when a panel edits a command in place or the roll
   commits a gesture.
-- `insertion` — type a snippet in at the caret, set when a palette button is clicked.
+- `insertion` — type a snippet in at the caret, set when a palette button is clicked with no note
+  selected. A palette aimed at a note writes in front of it through `applyAll` instead.
 - `history` — undo or redo, set by the two toolbars that carry the buttons, with `undoDepth` and
   `redoDepth` travelling the other way so a button can tell whether there is anything to do.
   `notesKept` travels that way too: the view counts each batch it applied that left a channel's
@@ -163,14 +164,16 @@ pane it sits in. Four signals on `EditorRequests` are how a sibling panel asks:
 
 Three more carry what only the roll knows, since the caret names text and the roll is pointing at
 something the text says twice: `inspecting`, which pass of a note a bar click was about;
-`selectedRun`, the stretch of music a whole group of bars covers; and `inspectingLoop`, which of a
+`selectedRun`, the stretch of music a whole group of bars or the tracker's selected rows cover; and `inspectingLoop`, which of a
 body's constructs a press on a loop box's edge took hold of — a `(1)3`'s ghost and the `(1)[ … ]2` it
 repeats leave the caret in the same place, so the press is the only thing that can tell them apart.
 `inspecting` and `inspectingLoop` retire themselves as the caret moves off what they name, and
-`selectedRun` follows the roll's own selection. `selectedRun` and `inspectingLoop` go back to `null`
-when the roll does; `inspecting` goes back when `Escape` lets the note go, and a click in the
+`selectedRun` follows the roll's or the tracker's own selection. `selectedRun` and `inspectingLoop`
+go back to `null` when that view does; `inspecting` goes back when `Escape` lets the note go, and a click in the
 command lane points it at the note the command is heard on, so a value committed from the panel has
-a note to replay.
+a note to replay. One more is `midNote`: the tracker's cursor inside a held note, or the roll's
+command-lane marker, which the palette writes at in place of the note's head, and which goes back
+to `null` with the view that set it.
 
 One pair runs between the roll and the transport: `recording`, which the roll holds true while a
 keyboard recording is armed or in flight, and `stopRecording()`, which the transport's Stop button

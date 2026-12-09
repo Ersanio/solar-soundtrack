@@ -112,8 +112,8 @@ Loops), for emphasis short of being on — a primary
 button's tint, a slider's fill, the open tab's rule; `--color-lit`, FL Studio's amber, which a
 toggle that is on glows in; and `--color-led`, FL's lime, for the small
 lights — the mixer's channel lights and a kept sample's lock. None of them is `--color-accent`,
-which means _this is where the music is_: the playhead, a lit key, the caret, the focus ring, and
-the transport's pause glyph while the song runs. One token for both would make a neutral chrome
+which means _this is where the music is_: the playhead, a lit key with no channel to name, the
+caret, the focus ring, and the transport's pause glyph while the song runs. One token for both would make a neutral chrome
 cost a neutral playhead. By default the accent and `--color-lit` are both warm, so orange alone no
 longer says "the music": a lit control is a whole plate and the accent never is, and a porter who
 wants them apart moves either one. And `--color-syn-*` is the source view's colouring, one token per tag in

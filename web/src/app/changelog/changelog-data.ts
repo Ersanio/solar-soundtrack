@@ -10,11 +10,22 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
     date: '9 December 2026',
-    items: ['Export .zip: the MML, the .spc and the samples the song uses'],
-  },
-  {
-    date: '8 December 2026',
-    items: ['Tracker view, beside the piano roll'],
+    items: [
+      'Command palette always shown, in the piano roll and the Tracker too',
+      'Commands in the middle of a held note in the Tracker, such as vibrato or a pitch bend halfway through',
+      'Commands in the middle of a note in the Piano roll, from a click in the command lane',
+      'Several pitch bends chained in one held note',
+      'Export .zip: the MML, the .spc and the samples the song uses',
+      'Tracker view, beside the piano roll',
+      'Record notes in the Tracker from a MIDI keyboard or the computer keyboard',
+      'Piano keys in the Tracker, played on the selected channel',
+      'Piano keys light up in the colour of the channel playing them',
+      'Instruments list in the Tracker: pick one to place notes with it',
+      'Shift+click to select a range of notes in the piano roll',
+      'Select rows in the Tracker with Shift+click, Shift+arrows or Ctrl+A',
+      'Copy, cut and paste notes in the piano roll and the Tracker',
+      'Loop the selected rows in the Tracker, or notes in the piano roll, with Ctrl+L',
+    ],
   },
   {
     date: '7 December 2026',

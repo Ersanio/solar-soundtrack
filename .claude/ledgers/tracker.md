@@ -43,3 +43,23 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **`===` for a note-off** — the spelling FamiTracker and the first tracker grid used. In Furnace
   `===` is a note release, an envelope let go, which the driver has no counterpart for; what a rest
   after a note does is Furnace's note-off, `OFF`.
+- **Instrument and volume columns** — Furnace's two hex fields after the note: the last `@` or
+  `$DA` on a row, and the last `v` or `$E7` that set the volume outright (`splitRow`, `columnOf`,
+  `hexValue`), with a fade and the rest left in the slots. Taken out at the porter's request: the
+  columns showed only where a row wrote one, so they read as empty down most of a pattern while
+  widening every channel by five characters, and the instrument in force is the Instruments list's
+  to show. Both are commands in the slots like any other.
+- **A toggle for the piano keys** — a Keys button on the toolbar (`showKeys`, stored with the other
+  settings) that hid the key column. Taken out at the porter's request: the column is what a press
+  auditions on and what lights for held and playing keys, so it is always shown.
+- **A toolbar toggle for key sounds** — a Key sounds button on the toolbar that silenced each note as it
+  was typed. Taken out at the porter's request: a typed note always sounds. `keySounds` stays, as
+  the Record dialog's Key sounds, which the roll shares and which governs a recording's keys only.
+- **Refusing any cut inside the frame a `$DD` follows** — a command or a second bend on a row
+  inside the tie piece a `$DD` followed was refused (`bendFollows`), since splitting that piece
+  as any other segment is split would put the command between the note and its `$DD` and the
+  driver would dispatch the `$DD` as a command. Writing bends one after another then worked only
+  where each landed on a piece boundary, and the writer gave each bend the longest piece it
+  could, so most rows after a bend were refused. The slide starts at the start of that frame and
+  needs only two ticks of it, so `carrierCut` shortens the frame at the same start instead, and
+  `bendAnchors` confirms the slide still starts on its tick (`MidNote.bend`).

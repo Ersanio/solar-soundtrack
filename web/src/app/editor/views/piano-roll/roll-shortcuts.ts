@@ -42,6 +42,11 @@ export interface ShortcutTarget {
   clearSelection(): void;
   selectAll(): void;
   run(gesture: Gesture): void;
+  /** The selection onto the clipboard, and the clipboard written at the playhead. */
+  copy(): void;
+  paste(): void;
+  /** The selection wrapped in a loop. */
+  wrapLoop(): void;
 
   /** What a gesture would land on. */
   editChannel(): number | null;
@@ -188,7 +193,35 @@ export function rollShortcut(event: KeyboardEvent, roll: ShortcutTarget): void {
     return;
   }
 
+  if (control && !event.altKey && pressed === 'v') {
+    event.preventDefault();
+    if (!event.repeat) {
+      roll.paste();
+    }
+
+    return;
+  }
+
   if (chosen.length === 0) {
+    return;
+  }
+
+  if (control && !event.altKey && (pressed === 'c' || pressed === 'x')) {
+    event.preventDefault();
+    roll.copy();
+    if (pressed === 'x' && !event.repeat) {
+      roll.run({ kind: 'delete', items: chosen });
+    }
+
+    return;
+  }
+
+  if (control && !event.altKey && !event.shiftKey && pressed === 'l') {
+    event.preventDefault();
+    if (!event.repeat) {
+      roll.wrapLoop();
+    }
+
     return;
   }
 

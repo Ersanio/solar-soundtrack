@@ -1,7 +1,7 @@
 /** A note being created, written into the gap it lands in: alone, or as a run laid over a window that carries the commands written there. */
 
 import { VCMD } from '@amk/core/hardcoded-tables';
-import { octaveFor, spellDuration, spellOctave, spellRest } from '@amk/core/mml-text';
+import { octaveFor, spellDuration, spellOctave, spellTied } from '@amk/core/mml-text';
 import type { Span } from '@amk/core/types';
 import { commandScope, isPercussionInstrument } from '@amk/tokens/commands/in-force';
 import { commandRewritable, type Edit, insertAt } from '@amk/tokens/edits';
@@ -94,7 +94,7 @@ function spawnRun(
 
     const end = at + ticks;
     while (splits(end)) {
-      const piece = spellRest(marks[next].tick - at, targetAMKVersion);
+      const piece = spellTied(marks[next].tick - at, targetAMKVersion);
       if (piece === null) {
         return false;
       }
@@ -104,7 +104,7 @@ function spawnRun(
       mark();
     }
 
-    const last = spellRest(end - at, targetAMKVersion);
+    const last = spellTied(end - at, targetAMKVersion);
     if (last === null) {
       return false;
     }

@@ -41,6 +41,12 @@ export interface NotePlay {
    */
   slide?: PitchSlide | null;
   /**
+   * The instrument to hear the note on rather than the one the song has in
+   * force there: what the note will be written with. A drum needs none, its
+   * `$D0`-`$D8` byte being the drum.
+   */
+  instrument?: number | null;
+  /**
    * Say nothing about a note that did not sound — out of the driver's range, or
    * on a channel the mixer has silenced. For a caller that asks on every row of
    * a drag, where the alternative is the status line answering a question nobody
@@ -371,6 +377,7 @@ export class Audition {
         note,
         ticks: request.ticks ?? AUDITION_TICKS,
         slide: request.slide ?? null,
+        instrument: request.instrument ?? null,
         scratchAt,
         // Read here rather than taken from the caller, so nothing can route a
         // preview around the mixer. The target's own bit is never set — a
@@ -667,7 +674,13 @@ export class Audition {
 
     const timeline = this.editor.timeline();
     const offset = timeline
-      ? transposeAt(timeline.notes, this.editor.notesByAddress(), request.channel, request.tick)
+      ? transposeAt(
+          timeline.notes,
+          this.editor.notesByAddress(),
+          request.channel,
+          request.tick,
+          request.instrument ?? null,
+        )
       : 0;
 
     const note = request.note + offset;
@@ -681,7 +694,7 @@ export class Audition {
     }
 
     if (this.image?.result !== result) {
-      const spc = this.editor.assembleSpc();
+      const spc = this.editor.auditionSpc();
       this.image = spc ? { result, spc, song: ++this.songs } : null;
     }
 

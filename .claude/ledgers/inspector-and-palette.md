@@ -200,3 +200,26 @@ considered there and moved away from, with the reason. The rule carries one inde
   target, the attack and the volume and nothing more; a release cut short keeps its lines, having
   played the note true first. A slide's `misplaced` reading had no case to reach: seven bits of
   target stop at o11 g, which `SetPitch` places nowhere.
+- **A second palette in the note inspector, hiding what the note already defines, and a switch to
+  hide the source's** — the source view carried a Commands toggle (`solar-soundtrack.palette`)
+  over a palette that typed at the caret, and the note inspector carried an `amk-note-palette` of
+  its own (`NotePalette`, folded under `solar-soundtrack.note-palette`) that wrote in front of the
+  inspected note and left out every button whose command the note already put in force
+  (`definedKeys`, and `hasBend` for `$DD`). A button that is not there cannot say why, the strip
+  changed shape from one note to the next, the roll and the tracker had no palette but that one in
+  the sidebar, and two components held one catalogue's policy twice. It is one palette under each
+  writing view's toolbar, aimed at the inspected note, greying a duplicate with its reason; only the
+  source's (`atCaret`) falls back to the caret when no note is selected.
+- **A lit rim on the buttons that can go mid-note** — with the tracker's cursor inside a held note,
+  every button `midNoteEffect` offered there had its `--plate-rim` set to `--color-lit`, so the
+  commands that land mid-note stood out. Every other button is already disabled there with its
+  reason on the readout line, so the rim said again what the enabled state says, and it lit two
+  dozen buttons at once. Inside a held note the palette is its plain self with the rest greyed.
+
+- **`$DD` refused mid-note as breaking the note** — `midNoteEffect` once classed a bend with the
+  commands that break a held note, since the mid-note landing writes between the note and its `^`,
+  and a `$DD` there is dispatched into its `$0000` slot. That left a bend from partway through a
+  note, which the tracker importer writes all the time, impossible to place by hand. A bend has a
+  place of its own, after a tie piece starting on the row (`MidNote.bend`), which the driver arms
+  in that piece's frame (`main.asm:3256-3287`); it is checked with `bendAnchor`, the test behind
+  `SST0602`, rather than by restating the driver's rules.

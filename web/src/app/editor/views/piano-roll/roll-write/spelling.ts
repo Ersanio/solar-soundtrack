@@ -116,7 +116,8 @@ export function noteText(
     return null;
   }
 
-  return `${lead ? `${lead} ` : ''}${head}${length}${exit}`;
+  const instrument = note.instrument === undefined ? '' : `@${note.instrument} `;
+  return `${instrument}${lead ? `${lead} ` : ''}${head}${length}${exit}`;
 }
 
 /**

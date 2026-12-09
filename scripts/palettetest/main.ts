@@ -76,4 +76,5 @@ await runSections([
 	["loop-wrap", () => import("./loop-wrap")],
 	["loop-count", () => import("./loop-count")],
 	["remote-call", () => import("./remote-call")],
+	["mid-note", () => import("./mid-note")],
 ]);

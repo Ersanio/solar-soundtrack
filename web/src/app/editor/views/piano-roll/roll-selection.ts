@@ -62,6 +62,39 @@ export function anchorsFor(
   return anchors;
 }
 
+/** The run of text some strip items cover, from the first unit's head to the last one's end, by span rather than index. */
+export function spanOfItems(
+  strip: Strip,
+  items: Iterable<number>,
+): { start: number; end: number } | null {
+  let start = Number.POSITIVE_INFINITY;
+  let end = Number.NEGATIVE_INFINITY;
+  for (const index of items) {
+    const item = strip.items[index];
+    if (item) {
+      start = Math.min(start, item.unitSpan.start);
+      end = Math.max(end, item.unitSpan.end);
+    }
+  }
+
+  return start <= end ? { start, end } : null;
+}
+
+/** The notes the plans create, as anchors: what a paste selects once its strip is built. */
+export function bornAnchors(strip: Strip, parts: readonly FramePlan[]): readonly NoteAnchor[] {
+  const anchors: NoteAnchor[] = [];
+  for (const part of parts) {
+    const frame = strip.frames.indexOf(part.frame);
+    part.plan.notes.forEach((note, ordinal) => {
+      if (frame >= 0 && note.from < 0) {
+        anchors.push({ frame, ordinal, written: note.written, drum: note.drum });
+      }
+    });
+  }
+
+  return anchors;
+}
+
 /**
  * The anchored notes as indices into the strip that has arrived.
  *
@@ -108,4 +141,23 @@ export function notesAtAnchors(strip: Strip, anchors: readonly NoteAnchor[]): Re
  */
 function isNote(written: number, drum: number | null, anchor: NoteAnchor): boolean {
   return anchor.drum === null ? drum === null && written === anchor.written : drum === anchor.drum;
+}
+
+/**
+ * Every note of the strip with a pass starting between two song ticks, either
+ * way round and both ends included: a body's note is in it if any pass is.
+ */
+export function notesInRange(strip: Strip, from: number, to: number): Set<number> {
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  const found = new Set<number>();
+  strip.items.forEach((item, index) => {
+    if (
+      item.kind === 'note' &&
+      item.instances.some((pass) => pass.tick >= low && pass.tick <= high)
+    ) {
+      found.add(index);
+    }
+  });
+  return found;
 }

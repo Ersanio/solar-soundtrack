@@ -200,16 +200,19 @@ export function spellDuration(ticks: number, targetAMKVersion: number): string |
 	return parts.join("^");
 }
 
-/** The lengths a rest is tied from: a whole note down to a 64th, plain and dotted. */
-const TIED_PIECES = [192, 144, 96, 72, 48, 36, 24, 18, 12, 9, 6, 3];
+/** The lengths {@link spellTied} ties from: a whole note down to a 64th, plain and dotted, longest first. */
+export const TIED_PIECES: readonly number[] = [192, 144, 96, 72, 48, 36, 24, 18, 12, 9, 6, 3];
 
 /**
- * {@link spellDuration} for a rest, which reads better as the lengths it adds up
- * to than as a tick count: 60 ticks is `4^16` rather than `=60`. Tied from up to
- * three common lengths, largest first, and `=ticks` only where they cannot reach
- * it. Rests only — a note's `=ticks` is what the roll's length bubble promises.
+ * {@link spellDuration} as the lengths it adds up to rather than a tick count:
+ * 60 ticks is `4^16` rather than `=60`. Tied from up to three common lengths,
+ * largest first, and `=ticks` only where they cannot reach it.
+ *
+ * For a length nothing promised a spelling of: a rest, and the two halves of a
+ * note split for a command. A note the porter sized keeps its `=ticks`, which is
+ * what the roll's length bubble promises.
  */
-export function spellRest(ticks: number, targetAMKVersion: number): string | null {
+export function spellTied(ticks: number, targetAMKVersion: number): string | null {
 	const plain = spellDuration(ticks, targetAMKVersion);
 	if (!plain?.includes("=")) {
 		return plain;

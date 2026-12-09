@@ -1,5 +1,6 @@
 /** The tracker's own settings — row length, pattern length and its toggles — kept in storage and checked field by field. */
 
+import { CHANNELS } from '../../../state/transport-view';
 import { readStored, writeStored } from '../../../util/storage';
 
 const STORAGE_KEY = 'solar-soundtrack.tracker';
@@ -26,10 +27,14 @@ export interface TrackerSettings {
   /** Commands drawn as the text they are written as, rather than as glyphs. */
   commandsAsText: boolean;
   follow: boolean;
-  showPatterns: boolean;
   octave: number;
   step: number;
+  /** Sound a recording's keys, the Record dialog's Key sounds; a typed note always sounds. */
   keySounds: boolean;
+  /** Play the song under a recording rather than running its pointer in silence. */
+  playSong: boolean;
+  /** The channels besides the cursor's that a chord played into a recording spreads over. */
+  chordChannels: readonly number[];
 }
 
 type Stored = Partial<Record<keyof TrackerSettings, unknown>>;
@@ -42,10 +47,11 @@ export function readTrackerSettings(): TrackerSettings {
     patternRows: 64,
     commandsAsText: false,
     follow: true,
-    showPatterns: true,
     octave: 4,
     step: 1,
     keySounds: true,
+    playSong: false,
+    chordChannels: [],
   };
 
   let stored: Stored | null;
@@ -68,7 +74,7 @@ export function readTrackerSettings(): TrackerSettings {
     settings.patternRows = stored.patternRows as number;
   }
 
-  for (const flag of ['commandsAsText', 'follow', 'showPatterns', 'keySounds'] as const) {
+  for (const flag of ['commandsAsText', 'follow', 'keySounds', 'playSong'] as const) {
     if (typeof stored[flag] === 'boolean') {
       settings[flag] = stored[flag];
     }
@@ -80,6 +86,12 @@ export function readTrackerSettings(): TrackerSettings {
 
   if (isWhole(stored.step, 0, STEP_MAX)) {
     settings.step = stored.step;
+  }
+
+  // A list holding anything but channels is not read in part, as the roll's is not.
+  const chord: unknown = stored.chordChannels;
+  if (Array.isArray(chord) && chord.every((channel) => isWhole(channel, 0, CHANNELS - 1))) {
+    settings.chordChannels = [...new Set(chord)].sort((a, b) => a - b);
   }
 
   return settings;

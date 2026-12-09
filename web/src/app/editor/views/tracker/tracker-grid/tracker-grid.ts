@@ -58,7 +58,10 @@ export class TrackerGrid {
   readonly follow = input.required<boolean>();
   readonly asText = input.required<boolean>();
 
-  readonly moved = output<{ channel: number; tick: number }>();
+  /** The selected rows, as song ticks `[from, end)` on one channel. */
+  readonly picked = input<{ channel: number; from: number; end: number } | null>(null);
+  /** A press on a cell; `extend` with `Shift`, which runs the selection out to it. */
+  readonly moved = output<{ channel: number; tick: number; extend: boolean }>();
   readonly channelPicked = output<number>();
   readonly channelIsolated = output<number>();
   /** The porter scrolled by hand. */
@@ -114,8 +117,8 @@ export class TrackerGrid {
   }
 
   /** A press on a cell: the cursor goes there, and the note heard on the row is inspected. */
-  protected pressCell(row: RowView, cell: CellView, show = false): void {
-    this.moved.emit({ channel: cell.channel, tick: row.tick });
+  protected pressCell(row: RowView, cell: CellView, event: MouseEvent, show = false): void {
+    this.moved.emit({ channel: cell.channel, tick: row.tick, extend: event.shiftKey && !show });
     this.inspectNote(cell.heard, show);
   }
 
@@ -134,7 +137,7 @@ export class TrackerGrid {
   /** A command's own text, and the note it is heard on, which `roll-command-lane.ts` answers the same way. */
   protected inspectCommand(row: RowView, chip: EffectView, event: Event, show = false): void {
     event.stopPropagation();
-    this.moved.emit({ channel: chip.channel, tick: row.tick });
+    this.moved.emit({ channel: chip.channel, tick: row.tick, extend: false });
     if (!this.inSync()) {
       return;
     }

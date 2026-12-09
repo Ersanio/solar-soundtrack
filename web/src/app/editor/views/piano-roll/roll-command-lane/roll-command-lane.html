@@ -5,7 +5,10 @@
   [style.width.px]="width()"
   [style.cursor]="carried() ? 'grabbing' : ''"
   (wheel)="onWheel($event)"
+  (pointerdown)="onLaneDown($event)"
+  (click)="onLaneClick($event)"
   (pointermove)="onLaneMove($event)"
+  (pointerleave)="onLaneLeave()"
   (pointerup)="onLaneUp($event)"
   (pointercancel)="onLaneCancel()"
 >
@@ -49,6 +52,36 @@
         [loopX]="loopX()"
         [endX]="endX()"
       />
+
+      <!-- Where a click would put the marker, at the roll's Snap. -->
+      @if (hoverX(); as x) {
+        <!-- Wider than a grid rule, so it never reads as one. -->
+        <rect
+          y="0"
+          width="4"
+          class="fill-ink-muted pointer-events-none"
+          fill-opacity="0.45"
+          [attr.x]="x - 2"
+          [attr.height]="laneHeight()"
+        />
+      }
+
+      <!-- The tick a palette command is written at, which a click on the lane's
+           background puts here. Under the glyphs, so it never hides one. -->
+      @if (mark(); as mark) {
+        <g class="pointer-events-none">
+          <line
+            y1="0"
+            class="stroke-ink"
+            stroke-width="1.5"
+            stroke-dasharray="3 2"
+            [attr.x1]="mark.x"
+            [attr.x2]="mark.x"
+            [attr.y2]="laneHeight()"
+          />
+          <path class="fill-ink" [attr.d]="mark.cap" />
+        </g>
+      }
 
       <g [attr.transform]="stack()">
         <!-- The lane leaves out whatever the pointer has taken over, or the

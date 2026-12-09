@@ -98,6 +98,10 @@ export class RollCommandLane {
    * rung, it being one command wherever the driver reads it.
    */
   readonly inspected = input.required<Command | null>();
+  /** The tick a palette command will be written at, from a click here, or `null`. */
+  readonly markTick = input.required<number | null>();
+  /** The snapped tick a click under the pointer would mark, or `null`. */
+  readonly hoverTick = input.required<number | null>();
 
   /** A wheel the lane does not use itself, which is the roll's zoom and its pan. */
   readonly wheeled = output<WheelEvent>();
@@ -110,6 +114,16 @@ export class RollCommandLane {
    * nothing about and holds all eight channels' commands regardless.
    */
   readonly commandPicked = output<void>();
+
+  /**
+   * A click on the lane's background, as an x into the lane, which is the roll's
+   * own: the roll turns it into a tick, being the one that knows the camera and
+   * the snap.
+   */
+  readonly placed = output<number>();
+
+  /** The pointer over the lane's background, as `placed` gives it, or `null` off it. */
+  readonly hovered = output<number | null>();
 
   protected readonly keyWidth = KEY_WIDTH;
 
@@ -136,6 +150,72 @@ export class RollCommandLane {
   );
 
   protected readonly offset = computed(() => Math.min(this.lifted(), this.reach()));
+
+  /** The marker, in the scrolled group's coordinates, with a cap to say which way is the song. */
+  /** Where a click would put the marker, as a line in the scrolled group. */
+  protected readonly hoverX = computed(() => {
+    const tick = this.hoverTick();
+    return tick === null || tick === this.markTick() ? null : tick * this.zoom();
+  });
+
+  /**
+   * Off the background, a press means something else: a glyph is inspected or
+   * carried, and a drag in flight is a command's own move.
+   */
+  private hoverOf(event: PointerEvent): number | null {
+    const over = event.target instanceof Element ? event.target.closest('g.group') : null;
+    if (over !== null || this.held() !== null || !(event.currentTarget instanceof Element)) {
+      return null;
+    }
+
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    return x >= this.keyWidth ? x : null;
+  }
+
+  protected onLaneLeave(): void {
+    this.hovered.emit(null);
+  }
+
+  protected readonly mark = computed(() => {
+    const tick = this.markTick();
+    if (tick === null) {
+      return null;
+    }
+
+    const x = tick * this.zoom();
+    return { x, cap: `M ${x - 4} 0 L ${x + 4} 0 L ${x} 5 Z` };
+  });
+
+  /** Where a press on the background went down, so a click that was a drag places nothing. */
+  private pressed: { x: number; y: number } | null = null;
+
+  /**
+   * After a glyph's own press, which is a child of this `<svg>` and so is
+   * handled first: a press that took hold of a glyph is not the background's.
+   */
+  protected onLaneDown(event: PointerEvent): void {
+    this.pressed =
+      event.button === 0 && this.held() === null ? { x: event.clientX, y: event.clientY } : null;
+  }
+
+  /** A click on the background, with the pointer where it went down, places the marker. */
+  protected onLaneClick(event: MouseEvent): void {
+    const pressed = this.pressed;
+    this.pressed = null;
+    if (
+      pressed === null ||
+      Math.abs(event.clientX - pressed.x) > SLOP_PX ||
+      Math.abs(event.clientY - pressed.y) > SLOP_PX ||
+      !(event.currentTarget instanceof Element)
+    ) {
+      return;
+    }
+
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    if (x >= this.keyWidth) {
+      this.placed.emit(x);
+    }
+  }
 
   protected readonly stack = computed(() => `translate(0 ${(-this.offset()).toFixed(2)})`);
 
@@ -336,6 +416,7 @@ export class RollCommandLane {
    * leave before there is a capture to hold it.
    */
   protected onLaneMove(event: PointerEvent): void {
+    this.hovered.emit(this.hoverOf(event));
     const drag = this.held();
     if (drag === null) {
       return;

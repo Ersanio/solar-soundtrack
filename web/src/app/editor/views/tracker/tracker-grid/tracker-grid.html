@@ -48,12 +48,19 @@
           @for (cell of row.cells; track cell.channel) {
             @let column = columns()[cell.channel];
             @let here = cursor()?.row === row.row && cursor()?.channel === cell.channel;
+            @let range = picked();
+            @let inRange =
+              range !== null &&
+              range.channel === cell.channel &&
+              row.tick >= range.from &&
+              row.tick < range.end;
             <div
               class="border-edge flex h-full shrink-0 cursor-pointer items-center gap-[0.5ch] border-l px-[0.5ch]"
               [style.width]="column.width"
+              [class]="inRange ? 'bg-accent/15' : ''"
               [title]="cell.title ?? ''"
-              (click)="pressCell(row, cell)"
-              (dblclick)="pressCell(row, cell, true)"
+              (click)="pressCell(row, cell, $event)"
+              (dblclick)="pressCell(row, cell, $event, true)"
             >
               @if (column.gutter > 0) {
                 <span class="-ml-[0.5ch] flex h-full shrink-0">
@@ -100,21 +107,6 @@
                   >
                 }
               </span>
-
-              @for (field of cell.fields; track $index) {
-                @if (field.effect; as effect) {
-                  <span
-                    class="hover:bg-raised w-[2ch] shrink-0 cursor-pointer"
-                    [class]="field.class"
-                    [title]="effect.title"
-                    (click)="inspectCommand(row, effect, $event)"
-                    (dblclick)="inspectCommand(row, effect, $event, true)"
-                    >{{ field.text }}</span
-                  >
-                } @else {
-                  <span class="w-[2ch] shrink-0" [class]="field.class">{{ field.text }}</span>
-                }
-              }
 
               @for (slot of cell.slots; track $index) {
                 @if (slot) {

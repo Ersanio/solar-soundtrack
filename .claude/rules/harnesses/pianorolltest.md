@@ -73,7 +73,10 @@ to meet it.
 Two readings a walk cannot make are pinned on top: **the plan's ordinals name the notes the commit
 wrote**, which is what the roll carries its selection across an edit on (`anchorsFor`,
 `notesAtAnchors`) — a stretch keeps its neighbours, a note carried past another comes back as the
-note that was picked, a deleted one does not, and a drum is confirmed by its `@` alone; and a
+note that was picked, a deleted one does not, and a drum is confirmed by its `@` alone; `notesInRange`, the
+`Shift`+click range, either way round, drums and keys alike, and a body's note by a later pass;
+`clipOfItems` counting from the earliest note, a drum with its `@` and a body's notes at their first
+pass; a paste coming back selected through `bornAnchors`, its drum written as its own `@`; and a
 voice's own tick count (`channelTicks`) and another voice's whole walk (`alsoPlays`), for a nested
 transpose that pads the song once rather than once per frame and a note drawn into a body two
 channels play, where `playsFor` cannot see either.
@@ -256,6 +259,14 @@ shortest playable channel are what hold that, and a channel left at the length o
 would take the rest of the song with it. `others` reads the note map rather than the walk for these:
 a channel being opened is as short as the shortest one in the song, and the walk ends its pass
 there.
+
+### `mid-note.ts`
+
+A command written at the **command lane's marker** (`roll-mid-note.ts` with rests taken): a note
+held across the tick split into a head and a `^` with the command between, a rest split into two
+rests, a rest's own tick writing in front of it, a bend in a rest refused, no landing on a note's own
+head, and a marker in a loop body's second pass writing into the body every pass plays. Each is
+compiled and read back: the channel plays what it did, and the command runs on the marked tick.
 
 ### `carrying-a-command.ts`
 

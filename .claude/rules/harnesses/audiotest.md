@@ -21,7 +21,9 @@ whole-word read lands in the driver's start-up hot-patch trick (`main.asm:2104`)
 counts nothing for the rest of the song. Last, it pins **auditioning one note**: that the frames
 handed to the driver are the ones `emitNote` would write for a note of that length, that the note is
 played under the instrument and the `q` the song left standing rather than under a default, that a
-channel the song never uses is still audible, and that the emulator is left exactly as it was found
+channel the song never uses is still audible, that a drum the song does not play yet sounds as the
+song's own drum does on an image of every sample the song names (`auditionSpc`'s) where its
+optimized samples leave it all but silent, and that the emulator is left exactly as it was found
 — the caller's SPC image unwritten and the song rendering byte for byte the same afterwards, which
 is what "a note can be auditioned while the song plays" rests on. Last of all, that the **mixer's
 mask decides what is heard under the note**: the other seven voices are parked rather than halted,

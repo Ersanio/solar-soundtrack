@@ -7,7 +7,7 @@ import { compiler } from '@amk/compiler';
 import { type Command, commandAt, tokenize } from '@amk/tokens';
 import type { CommandAddress, CompileResult, Diagnostic, NoteAddress, Span } from '@amk/core/types';
 import type { BrrSample } from '@amk/spc/brr';
-import { buildSpc, spcFilename } from '@amk/spc/export';
+import { buildSpc, SpcExportError, spcFilename } from '@amk/spc/export';
 import { ARAM_SIZE, type AramBudget, computeBudget } from '@amk/spc/layout';
 import {
   type SongTimeline,
@@ -670,6 +670,27 @@ export class EditorStore {
       this.override.set({ kind: 'error', text: errorMessage(error) });
       return null;
     }
+  }
+
+  /**
+   * The note previewer's SPC: {@link assembleSpc}'s, with every sample the song names, those
+   * optimization blanked included, so a note on an instrument the song does not play yet has its
+   * sample. The song's own where they do not all fit.
+   */
+  auditionSpc(): Uint8Array | null {
+    const result = this.result();
+    const names = result?.stats?.sampleNames ?? [];
+    if (result?.sampleList && names.length > 0) {
+      try {
+        return this.spcFor(result, this.library.resolve(names, result.stats?.sampleGroups));
+      } catch (error) {
+        if (!(error instanceof SpcExportError)) {
+          throw error;
+        }
+      }
+    }
+
+    return this.assembleSpc();
   }
 
   /**

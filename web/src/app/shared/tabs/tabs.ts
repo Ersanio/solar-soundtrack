@@ -3,6 +3,7 @@ import {
   Component,
   type ElementRef,
   type Type,
+  booleanAttribute,
   computed,
   input,
   model,
@@ -27,6 +28,9 @@ export interface TabDef<Id extends string = string> {
  *
  * Generic over the id so a caller can pass a union rather than `string`, and
  * have the compiler check that its `@switch` covers every tab.
+ *
+ * `compact` is a strip inside a panel: the caller gives it its height, and the
+ * labels take the panel's own type.
  */
 @Component({
   selector: 'amk-tabs',
@@ -34,11 +38,15 @@ export interface TabDef<Id extends string = string> {
   templateUrl: './tabs.html',
   // One row: the strip sits above the whole editor pane, which holds three
   // tabs at every supported width, so there is nothing to wrap onto.
-  host: { class: 'border-edge bg-raised flex h-8 shrink-0 items-stretch border-b px-1' },
+  host: {
+    class: 'border-edge bg-raised flex shrink-0 items-stretch border-b px-1',
+    '[class.h-8]': '!compact()',
+  },
 })
 export class Tabs<Id extends string = string> {
   readonly tabs = input.required<readonly TabDef<Id>[]>();
   readonly active = model.required<Id>();
+  readonly compact = input(false, { transform: booleanAttribute });
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
@@ -47,11 +55,12 @@ export class Tabs<Id extends string = string> {
   // `whitespace-nowrap` so a two-word label wraps as a tab rather than as text:
   // without it "Piano Roll" breaks in half and takes the whole strip with it.
   private static readonly BASE =
-    'inline-flex cursor-pointer items-center gap-1.5 border-t-2 px-3 text-sm whitespace-nowrap transition-colors';
+    'inline-flex cursor-pointer items-center gap-1.5 border-t-2 whitespace-nowrap transition-colors';
 
   /** One view model rather than a class method called per tab per pass. */
   protected readonly rows = computed(() => {
     const active = this.active();
+    const size = this.compact() ? 'px-2' : 'px-3 text-sm';
     let asideSeen = false;
 
     return this.tabs().map((tab) => {
@@ -61,7 +70,7 @@ export class Tabs<Id extends string = string> {
       return {
         ...tab,
         firstAside,
-        class: `${Tabs.BASE} ${
+        class: `${Tabs.BASE} ${size} ${
           tab.id === active
             ? 'border-control bg-surface text-ink'
             : 'border-transparent text-ink-muted hover:text-ink'

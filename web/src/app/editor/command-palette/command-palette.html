@@ -18,7 +18,7 @@
 <!-- `mouseleave` on the row rather than each button, so crossing the gap
      between two of them does not blank the line and fill it again. -->
 <div class="flex flex-wrap items-center gap-1.5" (mouseleave)="hovered.set(null)">
-  @for (entry of entries(); track entry.key) {
+  @for (entry of buttons(); track entry.key) {
     <button
       type="button"
       [class]="entryClass"

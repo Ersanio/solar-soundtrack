@@ -55,6 +55,20 @@ compile, so a selection crosses a commit as `NoteAnchor`s (`anchorsFor`, `notesA
 `roll-selection.ts`) and is published outside the roll only as spans
 (`EditorRequests.selectedRun`). `roll-shortcuts.ts` is the keyboard, as plain callbacks.
 
+A `Shift`+click on a note selects the range: every note of the strip with a pass starting between
+the last note clicked and this one (`notesInRange`), at any pitch. That anchor is a song tick
+(`rangeFrom`), dropped with the selection and on every commit, and without one the earliest
+selected note stands in. A `Shift` press leaves the selection alone until it is a click or a drag,
+and a drag is the axis-locked move it always was.
+
+**Copy, cut and paste** share one clipboard with the tracker: `clipboard` in `roll-clipboard.ts`, a
+module record as `roll-camera.ts` is, holding notes as offsets, lengths, written bytes and drums,
+with no instruments or other commands. `Ctrl`+`C` copies the selection (`clipOfItems`, each note
+at its first pass) and `Ctrl`+`X` deletes it as well. `Ctrl`+`V` writes it on the edited channel
+from the playhead as a `take` gesture in the porter's `EditMode`, notes on a loop left out and
+counted, and the pasted notes come back selected (`bornAnchors`). `Ctrl`+`L` wraps the selection in
+a loop, as the command palette's loop button does, in the roll and the tracker alike.
+
 ## Decisions already made
 
 Designs built or considered here and moved away from, one line each: the entry's title and the

@@ -46,6 +46,7 @@ await runSections([
 	["past-the-end", () => import("./past-the-end")],
 	["opening-a-channel", () => import("./opening-a-channel")],
 	["carrying-a-command", () => import("./carrying-a-command")],
+	["mid-note", () => import("./mid-note")],
 	["pitch-slide", () => import("./pitch-slide")],
 	["selection", () => import("./selection")],
 	["seed", () => import("./seed")],

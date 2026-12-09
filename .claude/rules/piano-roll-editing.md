@@ -67,6 +67,10 @@ already reached, so padding the song out to one would lengthen it for nothing. T
 length slider is not on this path at all: it writes one argument through `spliceArg` and knows
 nothing about neighbours.
 
+A spawn can carry an `instrument`, which `noteText` writes as an `@N` in front of the note and
+which the notes after it keep. The roll never sets it; the tracker's Instruments list does
+(`tracker.md`).
+
 **A drum's lane is its instrument, so a drag up or down the lanes changes the instrument.** A move
 carries `deltaKeys` for the keyboard and `deltaDrums` for the lanes, each nothing unless the
 pointer's two rows are both of its kind (`keysBetween`, `drumsBetween` in `roll-gesture.ts`), so a
@@ -87,6 +91,9 @@ treats a press that never moved as a click that commits nothing. Drawing is the 
 click on empty grid is the whole gesture. That is also the one gesture the wheel reaches: a press
 holding a new note has no second axis left to say a length with, so `onWheel` offers the wheel to
 `stepLength` before it reads its own modifiers, and takes it back when there is nothing being drawn.
+
+A paste is a take too (`roll-clipboard.ts`), so a `TakeNote` can carry a `drum`, written as its own
+`@21`-`@29 c`; only a pitched one is held to the driver's range.
 
 **A recorded take is a spawn of many, written a channel at a time.** The `take` gesture places every
 note of one channel in one plan, under the porter's `EditMode` like any other gesture.
@@ -152,4 +159,4 @@ entry goes there, with its line here, in the same change.
 - **Asking the reach question of every `'note-state'` command a removed item carried** —
   `replacedByNextInSlot`, `song-walk.ts`, `slotsOf`
 - **Reading a note's drum off the `@` written beside it alone** — `NoteAddress.note`, `drumApart`
-- **Spelling every rest that has no single length as `=ticks`** — `spellRest`
+- **Spelling every rest that has no single length as `=ticks`** — `spellTied`

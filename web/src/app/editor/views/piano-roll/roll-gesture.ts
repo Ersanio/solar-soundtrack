@@ -43,7 +43,15 @@ import {
   plannedFrameTicks,
   shiftBoundariesFor,
 } from './roll-edit';
-import { type NoteAnchor, anchorsFor, notesAtAnchors } from './roll-selection';
+import { clipOfItems, clipboard, pastedAt } from './roll-clipboard';
+import {
+  type NoteAnchor,
+  anchorsFor,
+  bornAnchors,
+  notesAtAnchors,
+  notesInRange,
+} from './roll-selection';
+import { loopWalls, onWall } from './roll-take';
 import {
   type ChannelTail,
   type Strip,
@@ -232,6 +240,10 @@ interface Drag {
   copy: boolean;
   /** `Ctrl` on a bar: a press that stays a click toggles it in the selection. */
   additive: boolean;
+  /** `Shift` without `Ctrl` on a bar: a press that stays a click selects the range to it. */
+  ranged: boolean;
+  /** The song tick of the pass pressed, which a click makes the range's anchor. */
+  pressTick: number;
   /** The row last auditioned, so a drag sounds once per row rather than per pixel. */
   sounded: number;
   /** The pixel the press landed on, for the slop test. */
@@ -490,6 +502,12 @@ export interface RollGestures {
   selectAll(): void;
   clearSelection(): void;
   toggle(item: number): void;
+  /** The selected notes onto the clipboard the tracker shares. */
+  copy(): void;
+  /** The clipboard written from `tick`, landing selected; notes on a loop are left out. */
+  paste(tick: number): void;
+  /** A sentence for the refusal line until the next commit, or `null` to clear it. */
+  tell(reason: string | null): void;
 }
 
 /** The pitch a row stands for, or `null` where the row is not one a note can go on. */
@@ -560,6 +578,12 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
    * taken for the one the commit did.
    */
   let pending: { channel: number; source: string; anchors: readonly NoteAnchor[] } | null = null;
+
+  /**
+   * The song tick of the pass last clicked, where a `Shift`+click range starts.
+   * Dropped with the selection and on every commit, which can move that note.
+   */
+  let rangeFrom: number | null = null;
 
   /** The gesture the pointer is describing, or `null` when it is not describing one. */
   const gestureNow = computed<Gesture | null>(() => {
@@ -1210,6 +1234,9 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
    */
   const latched = signal<{ reason: string; source: string } | null>(null);
 
+  /** What the last paste left out, standing until the next commit. */
+  const notice = signal<string | null>(null);
+
   const refusal = computed<string | null>(() => {
     const now = shownPlans();
     if (now.length > 0) {
@@ -1239,7 +1266,7 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
     }
 
     const kept = latched();
-    return kept !== null && kept.source === sources.source() ? kept.reason : null;
+    return kept !== null && kept.source === sources.source() ? kept.reason : notice();
   });
 
   /** Where a pointer is, in the song's own terms. */
@@ -1312,6 +1339,7 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
       return null;
     }
 
+    notice.set(null);
     const outcome = planGroupEdits(contextFor(strip, parts[0].frame), parts);
     if (!isEdits(outcome)) {
       latched.set({ reason: outcome.refused, source: sources.source() });
@@ -1332,6 +1360,7 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
   };
 
   const finish = (): void => {
+    rangeFrom = null;
     const strip = sources.strip();
     const parts = plans();
     const now = parts[0]?.plan;
@@ -1531,6 +1560,8 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
           moved: false,
           copy: false,
           additive: false,
+          ranged: false,
+          pressTick: tick,
           sounded: -1,
           fine: event.altKey,
           shift: event.shiftKey,
@@ -1595,6 +1626,8 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
           moved: false,
           copy: false,
           additive: false,
+          ranged: false,
+          pressTick: tick,
           sounded: -1,
           fine: event.altKey,
           shift: event.shiftKey,
@@ -1643,6 +1676,8 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
           moved: false,
           copy: false,
           additive: false,
+          ranged: false,
+          pressTick: tick,
           sounded: row,
           fine: event.altKey,
           shift: event.shiftKey,
@@ -1673,12 +1708,14 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
       // an ordinary copy-drag and leaves the set exactly as it found it; the
       // pointer-up toggles the bar if the drag never happened.
       const additive = event.ctrlKey || event.metaKey;
+      // `Shift` alone may be a range click, so the set it ranges from is left as it is.
+      const ranged = !additive && event.shiftKey;
 
       // A plain press selects the bar it landed on, so one click outlines one
       // note. A press on a note already in the selection leaves the set alone,
       // so a group still drags as a group; the pointer-up collapses it to the
       // one note if the press turns out to be a click.
-      if (!additive && !selection().has(index)) {
+      if (!additive && !ranged && !selection().has(index)) {
         selection.set(new Set([index]));
       }
 
@@ -1707,6 +1744,8 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
         moved: false,
         copy: additive,
         additive,
+        ranged,
+        pressTick: grabbed?.tick ?? item.startTick,
         sounded: row,
         fine: event.altKey,
         shift: event.shiftKey,
@@ -1753,6 +1792,11 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
         const target = event.currentTarget as Element;
         if (!target.hasPointerCapture(event.pointerId)) {
           target.setPointerCapture(event.pointerId);
+        }
+
+        // A `Shift` press is a drag after all: it takes the note as a plain press would have.
+        if (held.ranged && held.item >= 0 && !selection().has(held.item)) {
+          selection.set(new Set([held.item]));
         }
       }
 
@@ -1899,15 +1943,27 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
       // at all, and a press the wheel has resized has something to commit even
       // though the pointer never went anywhere.
       if (!held.moved && held.kind !== 'spawn' && held.length === null) {
-        if (held.additive) {
-          this.toggle(held.item);
+        const strip = sources.strip();
+        if (held.ranged && strip) {
+          selection.set(
+            notesInRange(
+              strip,
+              rangeFrom ?? earliestSelected(strip) ?? held.pressTick,
+              held.pressTick,
+            ),
+          );
         } else {
-          selection.set(new Set([held.item]));
+          rangeFrom = held.pressTick;
+          if (held.additive) {
+            this.toggle(held.item);
+          } else {
+            selection.set(new Set([held.item]));
+          }
         }
 
         // The note clicked is the note the next one is drawn the length of, as
         // it is in FL: picking a note up is how its length is picked up too.
-        const item = sources.strip()?.items[held.item];
+        const item = strip?.items[held.item];
         if (item) {
           sinks.rememberLength(item.ticks);
         }
@@ -2026,10 +2082,55 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
     },
 
     clearSelection(): void {
+      rangeFrom = null;
       // The anchors go too: Escape, a channel change and a mute all say this is
       // not the subject any more, and a carried restore would put it back.
       pending = null;
       selection.set(new Set<number>());
+    },
+
+    tell(reason: string | null): void {
+      notice.set(reason);
+    },
+
+    copy(): void {
+      const strip = sources.strip();
+      const clip = strip ? clipOfItems(strip, selection()) : null;
+      if (clip !== null) {
+        clipboard.set(clip);
+      }
+    },
+
+    paste(tick: number): void {
+      const strip = sources.strip();
+      const clip = clipboard();
+      if (!strip || clip === null) {
+        return;
+      }
+
+      const walls = loopWalls(strip);
+      const all = pastedAt(clip, Math.max(0, Math.round(tick)));
+      const notes = all.filter((note) => !onWall(note, walls));
+      const parts =
+        notes.length > 0 ? planFrames(strip, { kind: 'take', notes }, sources.editMode(), 0) : [];
+      const edits = write(strip, parts);
+      if (edits && edits.length > 0) {
+        pending = {
+          channel: strip.channel,
+          source: sources.source(),
+          anchors: bornAnchors(strip, parts),
+        };
+        sinks.commit(edits);
+      }
+
+      const dropped = all.length - notes.length;
+      if (dropped > 0) {
+        notice.set(
+          dropped === 1
+            ? $localize`:@@roll.paste.on-a-loop.one:roll.paste.on-a-loop.one`
+            : $localize`:@@roll.paste.on-a-loop.other:roll.paste.on-a-loop.other ${dropped}:count:`,
+        );
+      }
     },
 
     toggle(item: number): void {
@@ -2045,6 +2146,19 @@ export function rollGestures(sources: GestureSources, sinks: GestureSinks): Roll
   };
 
   return api;
+
+  /** The first pass of the earliest selected note, which a range stands in for its anchor without one. */
+  function earliestSelected(strip: Strip): number | null {
+    let earliest: number | null = null;
+    for (const index of selection()) {
+      const tick = strip.items[index]?.instances[0]?.tick;
+      if (tick !== undefined && (earliest === null || tick < earliest)) {
+        earliest = tick;
+      }
+    }
+
+    return earliest;
+  }
 
   /** The right button's delete of one note: the keyboard's, aimed by the pointer. */
   function erase(index: number): void {

@@ -21,4 +21,8 @@ await runSections([
 	["cells", () => import("./cells")],
 	["loops", () => import("./loops")],
 	["edits", () => import("./edits")],
+	["mid-note", () => import("./mid-note")],
+	["instruments", () => import("./instruments")],
+	["selection", () => import("./selection")],
+	["settings", () => import("./settings")],
 ]);

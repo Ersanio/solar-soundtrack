@@ -222,6 +222,6 @@ stats.loopTicks` pads **every other channel that would cut the song short** out 
   the note's head when a note is drawn between them, and is rewritten beside the note on a lane
   change.
 - **Spelling every rest that has no single length as `=ticks`** — `r=60` for `r16` and `r4` merged.
-  `spellRest` ties up to three common lengths (`r4^16`), a whole note down to a 64th plain and
+  `spellTied` ties up to three common lengths (`r4^16`), a whole note down to a 64th plain and
   dotted, and falls back to `=ticks` only where they cannot reach it. Rests only: a note's `c=60` is
   what the roll's length bubble promises.

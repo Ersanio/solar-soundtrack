@@ -8,7 +8,6 @@ import {
   untracked,
 } from '@angular/core';
 
-import { NOTE_MIN } from '@amk/core/hardcoded-tables';
 import type { SongTimeline } from '@amk/spc/song-walk';
 import { frameClock } from '../../../shared/chart/frame-clock';
 import { Audition } from '../../../state/audition';
@@ -21,11 +20,9 @@ import { silencedReason } from '../../../state/transport-view';
 import { CHANNEL_FILL } from '../../../util/channel-palette';
 import { onChange } from '../../../util/on-change';
 import type { EditMode } from './roll-edit';
-import type { LaneStack } from './roll-layout';
-import { barRect } from './roll-metrics';
-import { rowOfPlaced } from './roll-preview';
 import { channelStrip, isStrip } from './roll-strip';
 import {
+  type RecordedNote,
   type Take,
   type Wall,
   emptyTake,
@@ -47,17 +44,18 @@ import { songReading, takeEdits } from './roll-write/take-edits';
  */
 export type RecordPhase = 'idle' | 'armed' | 'recording';
 
-/** One note of the take in flight, as a box in the roll's own coordinates. */
-export interface TakeBar {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** The fill of the channel the key landed on. */
-  fill: string;
-  /** On a loop's ticks, where it will not be written. */
-  blocked: boolean;
+/** What a recording is doing, for a toolbar to say, or `null` while there is none. */
+export function recordStatus(phase: RecordPhase, notes: number): string | null {
+  switch (phase) {
+    case 'idle':
+      return null;
+    case 'armed':
+      return $localize`:@@roll.record.waiting:roll.record.waiting`;
+    case 'recording':
+      return notes === 1
+        ? $localize`:@@roll.record.recording.one:roll.record.recording.one`
+        : $localize`:@@roll.record.recording.other:roll.record.recording.other ${notes.toLocaleString()}:count:`;
+  }
 }
 
 export interface RecordSources {
@@ -73,15 +71,17 @@ export interface RecordSources {
   /** What a note's ends snap to, in ticks; `0` for none. */
   snap: Signal<number>;
   editMode: Signal<EditMode>;
-  stack: Signal<LaneStack>;
-  zoom: Signal<number>;
-  rowHeight: Signal<number>;
   timeline: Signal<SongTimeline | null>;
   /**
    * Where the transport's own playhead is, at frame rate. A function because the
    * view that answers it is built after this, and reads this in turn.
    */
   transportTick: () => number;
+  /**
+   * Where a key goes while nothing is being recorded, down and up. Without one
+   * it is only heard, where the playhead stands.
+   */
+  idleKey?: (event: MidiKey) => void;
 }
 
 export interface RollRecord {
@@ -92,19 +92,22 @@ export interface RollRecord {
   windowTick: Signal<number | null>;
   /** The channels a take is spread over: the edited one and the chord's, ascending. */
   channels: Signal<readonly number[]>;
-  /** The notes already played, and the keys still down. */
-  doneBars: Signal<readonly TakeBar[]>;
-  liveBars: Signal<readonly TakeBar[]>;
-  /** The rows of the keys being held, for the key column to light. */
-  heldRows: Signal<ReadonlySet<number>>;
+  /** The notes already played, snapped, and the keys still down, growing to the pointer. */
+  doneNotes: Signal<readonly RecordedNote[]>;
+  liveNotes: Signal<readonly RecordedNote[]>;
+  /** The bytes the keys being held name, for a view to light. */
+  heldKeys: Signal<ReadonlySet<number>>;
   /** How many notes the take holds so far. */
   noteCount: Signal<number>;
   /** Why the last recording did not start or was not written, or what it left out. */
   message: Signal<string | null>;
   /** The earliest tick a key pressed now could sound at, or `null` while none would sound. */
   keyTick: Signal<number | null>;
-  /** Arm a recording, to start on the first key; a refusal is left in `message`. */
-  arm(): void;
+  /**
+   * Arm a recording, to start on the first key; a refusal is left in `message`.
+   * Given a tick, the take starts there and the transport is moved to it first.
+   */
+  arm(at?: number): void;
   /** Stop the recording in flight and write it, or disarm one still waiting. */
   stop(): void;
   /**
@@ -292,6 +295,11 @@ export function rollRecord(sources: RecordSources): RollRecord {
   };
 
   const onKey = (event: MidiKey): void => {
+    if (phase() === 'idle' && sources.idleKey) {
+      sources.idleKey(event);
+      return;
+    }
+
     const written = writtenOfKey(event.key);
     if (!event.down) {
       down.update((held) => {
@@ -374,7 +382,7 @@ export function rollRecord(sources: RecordSources): RollRecord {
     return null;
   };
 
-  const arm = (): void => {
+  const arm = (from?: number): void => {
     if (phase() !== 'idle') {
       return;
     }
@@ -392,7 +400,15 @@ export function rollRecord(sources: RecordSources): RollRecord {
       return;
     }
 
-    const at = Math.max(0, sources.transportTick());
+    if (from !== undefined) {
+      if (!playback.isIdle()) {
+        playback.stop();
+      }
+
+      playback.seek(from);
+    }
+
+    const at = Math.max(0, from ?? sources.transportTick());
     audition.stop();
     startTick = at;
     take.set(emptyTake(channels()));
@@ -541,64 +557,42 @@ export function rollRecord(sources: RecordSources): RollRecord {
     return (pointer() ?? sources.transportTick()) - lead;
   });
 
-  const barOf = (
-    id: string,
-    channel: number,
-    note: { startTick: number; ticks: number; written: number },
-  ): TakeBar | null => {
-    const row = rowOfPlaced({ written: note.written, drum: null }, sources.stack());
-    return row < 0
-      ? null
-      : {
-          id,
-          x: note.startTick * sources.zoom(),
-          ...barRect(row, sources.rowHeight(), note.ticks, sources.zoom()),
-          fill: CHANNEL_FILL[channel],
-          blocked: onWall(note, walls.get(channel) ?? []),
-        };
-  };
+  const blocked = (channel: number, note: { startTick: number; ticks: number }): boolean =>
+    onWall(note, walls.get(channel) ?? []);
 
-  const doneBars = computed<readonly TakeBar[]>(() => {
+  const doneNotes = computed<readonly RecordedNote[]>(() => {
     const played = take();
     const snap = sources.snap();
     return played.channels.flatMap((channel) =>
-      takeNotes(played, channel, snap)
-        .map((note, at) => barOf(`${channel}:${at}`, channel, note))
-        .filter((bar) => bar !== null),
+      takeNotes(played, channel, snap).map((note, at) => ({
+        id: `${channel}:${at}`,
+        channel,
+        ...note,
+        blocked: blocked(channel, note),
+      })),
     );
   });
 
-  const liveBars = computed<readonly TakeBar[]>(() => {
+  const liveNotes = computed<readonly RecordedNote[]>(() => {
     const now = pointer();
     if (now === null) {
       return [];
     }
 
     const snap = sources.snap();
-    return take()
-      .held.map((held) => {
-        const from = snappedTick(held.startTick, snap);
-        return barOf(`held:${held.key}`, held.channel, {
-          startTick: from,
-          ticks: Math.max(1, now - from),
-          written: held.written,
-        });
-      })
-      .filter((bar) => bar !== null);
+    return take().held.map((held) => {
+      const from = snappedTick(held.startTick, snap);
+      const note = { startTick: from, ticks: Math.max(1, now - from), written: held.written };
+      return {
+        id: `held:${held.key}`,
+        channel: held.channel,
+        ...note,
+        blocked: blocked(held.channel, note),
+      };
+    });
   });
 
-  const heldRows = computed<ReadonlySet<number>>(() => {
-    const rows = new Set<number>();
-    const stack = sources.stack();
-    for (const written of down().values()) {
-      const row = stack.rowOfKey.get(written - NOTE_MIN);
-      if (row !== undefined) {
-        rows.add(row);
-      }
-    }
-
-    return rows;
-  });
+  const heldKeys = computed<ReadonlySet<number>>(() => new Set(down().values()));
 
   midi.listen(onKey);
 
@@ -630,7 +624,7 @@ export function rollRecord(sources: RecordSources): RollRecord {
   // The roll is rebuilt on every tab switch, and a take in flight is the
   // porter's work: it is written rather than dropped with the component.
   inject(DestroyRef).onDestroy(() => {
-    midi.listen(null);
+    midi.release(onKey);
     stop();
     requests.recording.set(false);
     for (const key of [...sounds.keys()]) {
@@ -643,9 +637,9 @@ export function rollRecord(sources: RecordSources): RollRecord {
     tick: pointer.asReadonly(),
     windowTick: coarse.asReadonly(),
     channels,
-    doneBars,
-    liveBars,
-    heldRows,
+    doneNotes,
+    liveNotes,
+    heldKeys,
     noteCount: computed(() => take().played.length + take().held.length),
     message: message.asReadonly(),
     keyTick,

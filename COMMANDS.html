@@ -2536,6 +2536,31 @@ instrToSample[30] = { 00 01 02 03 04 07 08 09 05 0A 0B 01 10 0C 0D 12 0C 11 01  
       is on (<code>:3022-3031</code>). This scan is where a wrong table length — <code>$E5</code> —
       and a zero one — <code>$FF</code> — do their damage.
     </p>
+    <p>
+      <b>A command between a note and its tie.</b> <code>c2 $DE $00 $18 $20 ^2</code> is one note:
+      the scan steps over the <code>$DE</code> to the <code>$C6</code>, and a tie keys nothing on
+      (<code>main.asm:361-363</code>), so vibrato, tremolo and slide counters carry on
+      (<code>:453-458</code>) and the command acts on the sounding voice when the head's last frame
+      ends. A <code>^</code> after a command is an ordinary event to the compiler (<code
+        >Music.cpp:2146-2147, 2278-2290</code
+      >). Heard at once: vibrato, tremolo, volume, pan and their fades, <code>q</code> (its byte
+      rides the <code>^</code>), master volume, tempo, echo, FIR, <code>$F6</code>, noise,
+      <code>$ED</code> and <code>$FA $01</code> (written to the DSP through
+      <code>UpdateInstr</code>, with no re-attack), and <code>$F4 $01</code> legato, whose bit the
+      held note's own key-off checks (<code>main.asm:3188-3197</code>), so turning it off there
+      releases the note. Heard only at the next key-on: the pitch envelope, <code>$E4</code> and
+      <code>h</code>, <code>$EE</code> unless vibrato is running, most <code>$F4</code> switches,
+      and <code>@</code>, whose sample changes at the old one's loop point. Breaking the note: a
+      loop or call whose body ends on a note, the dead <code>$F4</code>/<code>$FA</code> slots and
+      <code>$F7</code>, and an <code>$E5</code> depth of <code>$80</code>–<code>$D9</code>, which
+      the scan reads as a note. <code>$DD</code> cannot stand between them either (anything but
+      straight after a note or a tie is dispatched into a <code>$0000</code> slot), but a bend from
+      partway through goes after a tie piece instead: <code>c4 ^4 $DD $00 $18 $A4</code> arms in the
+      <code>^4</code>'s frame, which has to be a single length of under <code>$80</code> ticks,
+      since the compiler gives a <code>$DD</code> only the last <code>^</code> step in front of it.
+      The tracker writes commands here and offers only the first group, and a <code>$DD</code> after
+      a tie piece.
+    </p>
 
     <h3 id="tempo-ratio">4.3 Tempo-ratio rescaling — <code>Music.cpp:2046-2088</code></h3>
     <p>

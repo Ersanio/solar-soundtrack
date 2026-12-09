@@ -79,6 +79,11 @@ key-on by a few CPU cycles, and the DSP's free-running envelope counter sits dif
 attack. `audiotest` measures that at a few ten-thousandths of the signal, with the body of the note
 unmoved.
 
+A request can carry an `instrument`: its `$DA` goes in front of the frames in place of the `@0`
+stand-in, so the note is heard on that instrument rather than on the one in force. The tracker asks
+for it, a note being heard on the instrument it will be written with, and `transposeAt` takes that
+instrument's tuning in place of the one before it.
+
 `auditionFrames` mirrors the compiler's `emitNote` (Music.cpp:2254), so the bytes are the ones a note of
 that length would really be written as. **It writes no `q` byte**, because the driver only reads one
 when the byte after the duration is below `$80` — leaving it out is what makes the gate and velocity
@@ -163,6 +168,14 @@ The page numbers each SPC image it builds (`song`), since a frozen emulator says
 which song it holds.
 `spc-core.ts` hands every request the one core, by keeping the promise: a checkpoint taken on one
 instance means nothing to another.
+
+**The image carries every sample the song names.** `EditorStore.auditionSpc` builds it from
+`stats.sampleNames`, not the optimized `sampleList`: optimization blanks the sample of every
+instrument the song does not play, so a note on one — a drum key typed on an `@0` channel, an
+instrument picked for a note — would play `EMPTY.brr`. Only slots the song never plays change, so
+the song under the note is the same, with one exception: a raw `$DA` on a blanked sample (`SST0720`)
+is heard with its sample here and without it on the transport. Where the whole set does not fit
+before the echo buffer it is the song's own image.
 
 **`holdNote` is `playNote` for a keyboard.** It replaces nothing, so a chord is every one of its
 notes, each with a gain of its own; `releaseNote` ramps that gain down over 30 ms, and a key let go

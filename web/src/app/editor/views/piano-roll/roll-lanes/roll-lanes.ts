@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 import type { Lane } from '../roll-layout';
+import type { LitRows } from '../roll-marks';
 
 /** The row's background behind the notes. */
 function laneClass(lane: Lane): string {
@@ -32,7 +33,7 @@ export class RollLanes {
   readonly rowHeight = input.required<number>();
   readonly width = input.required<number>();
   /** The rows sounding right now. Changes every frame, so nothing else may be derived from it. */
-  readonly held = input.required<ReadonlySet<number>>();
+  readonly held = input.required<LitRows>();
 
   /**
    * One view model rather than a class method called per row per pass.

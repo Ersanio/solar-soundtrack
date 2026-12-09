@@ -17,6 +17,32 @@ export interface Reveal {
 /** A section of the output pane a panel elsewhere can ask to have opened. */
 export type SidebarSection = 'build' | 'problems';
 
+/**
+ * A place inside a held note or rest where a command can be written: `span`
+ * rewritten as `before`, the command, then `after` — the note split into a head
+ * and a `^`. `source` is the text it was planned on, so a stale one is ignored.
+ */
+export interface MidNote {
+  source: string;
+  span: Span;
+  before: string;
+  after: string;
+  /** Why nothing can be written there, where the place is mid-note but cannot take one. */
+  refused: string | null;
+  /** The place is in a rest, where a command the next note hears is as good as anywhere. */
+  rest: boolean;
+  /** Where a `$DD` goes instead, which must follow a tie piece of its own: `null` where none can. */
+  bend: MidNoteBend | null;
+}
+
+/** A `$DD`'s place inside a held note: `span` rewritten as `before`, the `$DD`, then `after`. */
+export interface MidNoteBend {
+  span: Span;
+  before: string;
+  after: string;
+  refused: string | null;
+}
+
 /** Text bound for the caret, and which slice of it to leave selected. */
 export interface Insertion {
   text: string;
@@ -56,7 +82,7 @@ export interface EditBatch {
   keepsNotes: boolean;
   /**
    * A range to select once the batch lands, in the document *after* it. How a
-   * panel puts the caret on text the batch itself writes — the note palette
+   * panel puts the caret on text the batch itself writes — the command palette
    * leaves the new command's first argument selected, and the caret is what
    * retargets the inspector.
    */
@@ -258,6 +284,14 @@ export class EditorRequests {
    * `null` when the roll does.
    */
   readonly selectedRun = signal<{ start: number; end: number } | null>(null);
+
+  /**
+   * Where the tracker's cursor sits inside a held note, or the roll's lane marker
+   * inside a note or rest, which the command palette writes at instead of the
+   * note's head. `null` everywhere else, and when the view that set it closes;
+   * the two are never open together.
+   */
+  readonly midNote = signal<MidNote | null>(null);
 
   /**
    * The loop construct the piano roll was last asked about: the text of the pass

@@ -29,6 +29,8 @@ export interface PlacedNote {
   written: number;
   /** `21`-`29` when this is a drum, whose lane is its instrument rather than its pitch. */
   drum: number | null;
+  /** An `@` a created pitched note is written behind, which the notes after it keep. */
+  instrument?: number;
 }
 
 /** Ticks where two notes on one channel would sound at once. */
@@ -69,15 +71,25 @@ export interface Plan {
   refused: string | null;
 }
 
-/** One note of a recorded take: where it starts, how long it is, and the byte its key names. */
+/** One note of a recorded or pasted take: where it starts, how long it is, and the byte its key names. */
 export interface TakeNote {
   startTick: number;
   ticks: number;
   written: number;
+  /** `21`-`29` for a drum, whose `@` is the note; absent or `null` is pitched. */
+  drum?: number | null;
 }
 
 export type Gesture =
-  | { kind: 'spawn'; startTick: number; ticks: number; written: number; drum: number | null }
+  | {
+      kind: 'spawn';
+      startTick: number;
+      ticks: number;
+      written: number;
+      drum: number | null;
+      /** The `@` to write in front of a pitched note; absent writes none. */
+      instrument?: number;
+    }
   | { kind: 'take'; notes: readonly TakeNote[] }
   | {
       kind: 'move';
@@ -659,6 +671,9 @@ function resolvedGesture(strip: Strip, frame: StripFrame, gesture: Gesture, mode
         ticks: gesture.ticks,
         written: gesture.written,
         drum: gesture.drum,
+        ...(gesture.drum === null && gesture.instrument !== undefined
+          ? { instrument: gesture.instrument }
+          : {}),
       };
       const notes = [...placedNotes(strip, frame), born].sort(byTick);
       // A drawn note is put where the pointer is, so whatever was already there
@@ -667,13 +682,19 @@ function resolvedGesture(strip: Strip, frame: StripFrame, gesture: Gesture, mode
     }
 
     case 'take': {
-      if (gesture.notes.some((note) => !inRange(note.written))) {
+      if (gesture.notes.some((note) => (note.drum ?? null) === null && !inRange(note.written))) {
         return { ...NOTHING, refused: REFUSE_RANGE };
       }
 
       // A spawn of many: every note is the gesture's own, so none shoves or
       // carves another, and two of them overlapping is a clash.
-      const born: PlacedNote[] = gesture.notes.map((note) => ({ ...note, from: -1, drum: null }));
+      const born: PlacedNote[] = gesture.notes.map((note) => ({
+        startTick: note.startTick,
+        ticks: note.ticks,
+        written: note.written,
+        from: -1,
+        drum: note.drum ?? null,
+      }));
       const notes = [...placedNotes(strip, frame), ...born].sort(byTick);
       return resolved(notes, born, mode, 1, new Set());
     }

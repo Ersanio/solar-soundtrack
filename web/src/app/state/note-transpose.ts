@@ -20,6 +20,7 @@
  * either, so the alternative is not a better answer but a guess at one.
  */
 
+import { DEFAULT_TRANSPOSE } from '@amk/core/hardcoded-tables';
 import type { NoteAddress } from '@amk/core/types';
 import type { WalkNote } from '@amk/spc/song-walk';
 
@@ -29,14 +30,22 @@ import type { WalkNote } from '@amk/spc/song-walk';
  *
  * `notes` is `SongTimeline.notes`, which is sorted by tick, so the walk stops at
  * the first note past the one asked about.
+ *
+ * `instrument` asks for a note on that instrument instead of the one in force.
+ * Where the note before was tuned by its instrument rather than by `h`, or there
+ * is none, the new instrument's tuning replaces it (`parser.ts:2848-2852`);
+ * under `h` the instrument has no say. A tuning `#tuning` changes
+ * is not seen, since only the stock table is known here.
  */
 export function transposeAt(
   notes: readonly WalkNote[],
   written: ReadonlyMap<number, NoteAddress>,
   channel: number,
   tick: number,
+  instrument: number | null = null,
 ): number {
   let offset = 0;
+  let tuned = true;
 
   for (const note of notes) {
     if (note.tick > tick) {
@@ -52,8 +61,9 @@ export function transposeAt(
     const entry = written.get(note.address);
     if (entry) {
       offset = entry.note - entry.written;
+      tuned = offset === -(DEFAULT_TRANSPOSE[note.state.instrument ?? 0] ?? 0);
     }
   }
 
-  return offset;
+  return instrument !== null && tuned ? -(DEFAULT_TRANSPOSE[instrument] ?? 0) : offset;
 }

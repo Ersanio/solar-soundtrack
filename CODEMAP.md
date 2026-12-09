@@ -369,6 +369,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `loop-count.ts` (300+ lines) — `palettetest`: reading a loop's count and writing it back, priced in notes played.
 - `loop-wrap.ts` — `palettetest`: putting brackets round a selection: an offer compiles, and a refusal written out by hand does not.
 - `main.ts` — The command palette's catalogue, and the loop reading the two bracket buttons and the loop inspector share.
+- `mid-note.ts` — `palettetest`: which buttons the palette offers between a held note and its `^`, and that each one offered leaves the note one note.
 - `placement.ts` — `palettetest`: placement either side of the first channel, and `songTarget`'s marker precedence.
 - `remote-call.ts` — `palettetest`: reading a remote call and writing it back, against the `$FC` the compiler emits.
 - `supersession.ts` — `palettetest`: a superseded hex command and a substituted spelling compile to the same bytes, and a snippet is one run of MML on one line.
@@ -391,6 +392,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `loop-resize.ts` (500+ lines) — `pianorolltest`: the loop box's ends resize the loop.
 - `loops.ts` (300+ lines) — `pianorolltest`: editing notes inside loops, checked against the walk of every pass.
 - `main.ts` — The piano roll's edits: `roll-strip.ts` and `roll-edit.ts`, driven the way the roll drives them and checked against the walk of what they wrote.
+- `mid-note.ts` — `pianorolltest`: a command written at the command lane's marker, the note or rest held across it split there, held to the walk: the channel plays what it did and the command runs on the marked tick.
 - `note-deletes.ts` — `pianorolltest`: a note deleted, and the rest and octave it leaves.
 - `note-drags.ts` — `pianorolltest`: a note dragged or stretched, and the octave and rests around it.
 - `note-draws.ts` — `pianorolltest`: a note drawn, and the octave it spells.
@@ -467,11 +469,15 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `harnesses/*.md`
 
-- `cells.ts` — `trackertest`: what each cell of a channel shows — the note, its sustain, a note-off, the instrument and volume columns and the commands that take effect there.
+- `cells.ts` — `trackertest`: what each cell of a channel shows — the note, its sustain, a note-off and the commands that take effect there.
 - `edits.ts` — `trackertest`: each key the tracker writes, held to the walk of the text it wrote.
+- `instruments.ts` — `trackertest`: the instruments list, the instrument in force on a row, and a note typed with an instrument.
 - `loops.ts` — `trackertest`: every pass a channel plays of a loop, joined to the text that wrote it, and the pattern matrix's cells.
 - `main.ts` — The tracker: `tracker-rows.ts`, `tracker-loops.ts` and `tracker-edit.ts`, read and driven the way the tracker view reads and drives them.
+- `mid-note.ts` (300+ lines) — `trackertest`: a command written on a row inside a held note, the note split there into a head and a `^`, and a `$DD` after a tie piece starting there, held to the walk and to the cells.
 - `patterns.ts` — `trackertest`: a song cut into patterns, and moving through their rows.
+- `selection.ts` — `trackertest`: a selected range of rows — each key the roll's selection takes, copy, and paste — held to the walk of the text it wrote.
+- `settings.ts` — `trackertest`: the tracker's stored settings read back field by field, a recording's two among them.
 - `support.ts` — What every `trackertest` section shares: a compiled song read as the tracker reads it, and a key written through the roll's planner and read back off the walk.
 
 ## scripts/walktest
@@ -560,9 +566,11 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `catalog.ts` (750+ lines) — What the palette offers, and what each entry writes.
 - `command-icon.ts` — One glyph out of the command set.
-- `command-palette.ts` (300+ lines) — The command palette: a button per catalogue entry, which types that command in at the caret.
+- `command-palette.ts` (500+ lines) — The command palette: a button per catalogue entry, which writes that command in front of the selected note, or at the caret.
 - `glyph-of.ts` — The palette entry a command already in a song was written as.
 - `loop-wrap.ts` (300+ lines) — Putting brackets round the notes a porter picked out.
+- `mid-note.ts` — What a palette button's command does written between a held note and its `^`: heard at once, only by the next note, or breaking it, and a `$DD`, which has a place of its own.
+- `note-aim.ts` — Which pass of a written note is being asked about, and what that pass puts in force — the reading the note inspector and the command palette share, so the two cannot disagree about a note.
 
 ## web/src/app/editor/editor-pane
 
@@ -640,43 +648,46 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `commands-in-the-roll.md`, `piano-roll-architecture.md`, `piano-roll-editing.md`, `piano-roll-octaves.md`, `piano-roll-view.md`, `transport-and-clock.md`
 
 - `percussion.ts` — Which notes the roll draws on drum lanes, and where a note goes as a result.
-- `piano-roll.ts` (1000+ lines) — The song as music: a keyboard down the left, time running right, and all eight channels in one roll.
-  - `PianoRoll`:102 `onLaneGrab`:354 `onLaneResize`:361 `onLaneRelease`:371 `resetLaneHeight`:377
-  - `addressesOf`:602 `askAboutSelection`:687 `setZoom`:862 `setRowHeight`:866 `setScrollNotes`:873
-  - `setAllOctaves`:877 `setBeatsPerBar`:881 `setBeatUnit`:885 `setSnap`:889 `setEditMode`:893 `setKeySounds`:897
-  - `setPlaySong`:901 `toggleChordChannel`:905 `setEditChannel`:910 `clearEditChannel`:920 `selectEditChannel`:937
-  - `followMixer`:957 `isolateChannel`:978 `svgBox`:987 `onEditDown`:1011 `onEditMove`:1038 `onEditUp`:1053
-  - `onEditLeave`:1072 `onContextMenu`:1077 `onWheel`:1089 `typingDown`:1165 `onKeyUp`:1191 `revealRows`:1203
-  - `releaseTyping`:1216 `onKey`:1224 `onKeyPress`:1274 `onMove`:1302 `enter`:1316 `leave`:1320
-  - `onViewportScroll`:1325
+- `piano-roll.ts` (1500+ lines) — The song as music: a keyboard down the left, time running right, and all eight channels in one roll.
+  - `PianoRoll`:107 `onLaneGrab`:399 `onLaneResize`:406 `onLaneRelease`:416 `resetLaneHeight`:422
+  - `addressesOf`:647 `wrapSelection`:704 `askAboutSelection`:736 `laneTickAt`:821 `onLanePlace`:841
+  - `setZoom`:1028 `setRowHeight`:1032 `setScrollNotes`:1039 `setAllOctaves`:1043 `setBeatsPerBar`:1047
+  - `setBeatUnit`:1051 `setSnap`:1055 `setEditMode`:1059 `setKeySounds`:1063 `setPlaySong`:1067
+  - `toggleChordChannel`:1071 `setEditChannel`:1076 `clearEditChannel`:1086 `selectEditChannel`:1103
+  - `followMixer`:1123 `isolateChannel`:1144 `svgBox`:1153 `onEditDown`:1177 `onEditMove`:1206 `onEditUp`:1221
+  - `onEditLeave`:1240 `onContextMenu`:1245 `onWheel`:1257 `typingDown`:1333 `onKeyUp`:1359 `revealRows`:1371
+  - `releaseTyping`:1384 `onKey`:1392 `onKeyPress`:1451 `onMove`:1479 `enter`:1493 `leave`:1497
+  - `onViewportScroll`:1502
 - `refusal.ts` — A refusal: why the roll will not splice a channel or write a gesture out, in the words it shows.
 - `roll-bar-text.ts` — How wide a plate of `text` at `size` comes to, padding included.
 - `roll-camera.ts` — The camera's own fractions, and where it is left between visits.
 - `roll-checkpoints.ts` — Keeping the note previewer's worker ready where the roll will next ask it for a note: anything on screen, the key column, and a keyboard's keys.
+- `roll-clipboard.ts` — The notes of a strip starting in the song ticks `[from, end)`, each pass of a body as heard, cut at `end`: a copy of rows is those rows and nothing past them.
 - `roll-clock-step.ts` — One frame of the playhead's own clock.
 - `roll-clock.ts` — A display clock: the driver's ten anchors a second, at frame rate.
 - `roll-command-layout.ts` — Where a glyph's box starts, in the roll's own coordinates.
 - `roll-command-move.ts` — Dragging a command glyph along its channel: where it may land, why it may not, and the edit that moves it.
 - `roll-edit.ts` (1000+ lines) — What a gesture on the roll does to a channel: where every note ends up, which ones a push moved, and where two would sound at once.
-  - `EDIT_MODES`:109 `REFUSE_RANGE`:171 `REFUSE_NO_DRUM`:172 `REFUSE_ROOM`:173 `REFUSE_SPELL`:174
-  - `REFUSE_CROWDED`:175 `REFUSE_RAMP`:176 `REFUSE_INSIDE`:177 `REFUSE_CLASH`:178 `REFUSE_BEND_RIDER`:179
-  - `REFUSE_LOOP_WALL`:180 `REFUSE_SPLIT`:181 `REFUSE_REMAP_FED`:182 `REFUSE_SUB_SPLIT`:183
-  - `REFUSE_NESTED_LOOP`:184 `REFUSE_LOOP_LEFT_PASS`:185 `REFUSE_LOOP_LEAD_ROOM`:186 `REFUSE_LOOP_BODY_ROOM`:187
-  - `isEdits`:200 `placedNotes`:207 `byTick`:225 `clashesIn`:230 `inRange`:245 `push`:269 `pushFrom`:326
-  - `carve`:375 `resolved`:464 `planGesture`:537 `spansFrames`:575 `planFrames`:589 `guarded`:624
-  - `resolvedGesture`:649 `shiftBoundariesFor`:898 `framePasses`:945 `frameAt`:974 `passShiftsFor`:1057
-  - `plannedOrdinals`:1085 `plannedFrameTicks`:1105
+  - `EDIT_MODES`:121 `REFUSE_RANGE`:183 `REFUSE_NO_DRUM`:184 `REFUSE_ROOM`:185 `REFUSE_SPELL`:186
+  - `REFUSE_CROWDED`:187 `REFUSE_RAMP`:188 `REFUSE_INSIDE`:189 `REFUSE_CLASH`:190 `REFUSE_BEND_RIDER`:191
+  - `REFUSE_LOOP_WALL`:192 `REFUSE_SPLIT`:193 `REFUSE_REMAP_FED`:194 `REFUSE_SUB_SPLIT`:195
+  - `REFUSE_NESTED_LOOP`:196 `REFUSE_LOOP_LEFT_PASS`:197 `REFUSE_LOOP_LEAD_ROOM`:198 `REFUSE_LOOP_BODY_ROOM`:199
+  - `isEdits`:212 `placedNotes`:219 `byTick`:237 `clashesIn`:242 `inRange`:257 `push`:281 `pushFrom`:338
+  - `carve`:387 `resolved`:476 `planGesture`:549 `spansFrames`:587 `planFrames`:601 `guarded`:636
+  - `resolvedGesture`:661 `shiftBoundariesFor`:919 `framePasses`:966 `frameAt`:995 `passShiftsFor`:1078
+  - `plannedOrdinals`:1106 `plannedFrameTicks`:1126
 - `roll-gesture.ts` (2000+ lines) — The roll's pointer: what a press means, what a drag is doing, and what pointer-up commits.
-  - `SLOP_PX`:88 `edgesAt`:97 `edgesOf`:112 `loopEnd`:130 `spawnTick`:348 `draggedTick`:368 `keysBetween`:380
-  - `drumsBetween`:391 `pitchOfRow`:496 `itemAt`:521 `rollGestures`:544 `hoverCursor`:2106 `lengthLabel`:2152
+  - `SLOP_PX`:96 `edgesAt`:105 `edgesOf`:120 `loopEnd`:138 `spawnTick`:360 `draggedTick`:380 `keysBetween`:392
+  - `drumsBetween`:403 `pitchOfRow`:514 `itemAt`:539 `rollGestures`:562 `hoverCursor`:2220 `lengthLabel`:2266
 - `roll-layout.ts` (300+ lines) — The roll's lanes and its camera: which row a key is on, what slice of the song is on screen, where the grid lines fall, and the arithmetic between a tick and an x.
 - `roll-lengths.ts` — The nearest length a note can be written as, at or above one tick.
 - `roll-marks.ts` (750+ lines) — What the roll draws for the song: a mark per note, the overview's minimap, the loop boxes and their labels.
 - `roll-metrics.ts` — The roll's drawing constants, shared by the parent and its children.
+- `roll-mid-note.ts` (300+ lines) — Where a command goes inside a held note or rest, the tracker's cursor row or the roll's lane marker: the piece split there, the command between, and a `$DD` after a tie piece of its own.
 - `roll-octave.ts` — The octave in force anywhere in the text, read the way the parser reads it.
 - `roll-pictures.ts` — What the roll draws, as against what it is looking at.
 - `roll-preview.ts` — The row a planned note belongs on.
-- `roll-record.ts` (500+ lines) — Recording from a MIDI keyboard: the pointer a take is timed against, the take itself, the sound of each key, and the write at the end.
+- `roll-record.ts` (500+ lines) — What a recording is doing, for a toolbar to say, or `null` while there is none.
 - `roll-seed.ts` — The channel a song started from nothing opens with: {@link openingCommands}'s state, plus the two song-wide values a whole song needs somewhere — `channelOpening` leaves `t` out because drawing one note into an existing song is not asking for a tempo, where starting a song is.
 - `roll-selection.ts` — The selected notes as the plans leave them.
 - `roll-settings.ts` (300+ lines) — The Snap setting in ticks, from the grid the porter chose.
@@ -852,25 +863,43 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `state-and-editor.md`
 
-- `source-view.ts` (500+ lines) — The MML source, as a CodeMirror view.
+- `source-view.ts` (300+ lines) — The MML source, as a CodeMirror view.
 
 ## web/src/app/editor/views/tracker
 
 **Rules:** `tracker.md`
 
 - `tracker-camera.ts` — Where the tracker's cursor is left between visits: the tab is rebuilt on every switch, and these outlive it.
-- `tracker-edit.ts` — A key pressed in the tracker, as one of the roll's gestures on the cursor channel's strip, planned by the roll's own planner.
+- `tracker-edit.ts` (300+ lines) — A key pressed in the tracker, as one of the roll's gestures on the cursor channel's strip, planned by the roll's own planner.
+- `tracker-instruments.ts` — The song's instruments as the tracker lists them, and which one is in force on a row.
 - `tracker-loops.ts` — The tracker's loops: every pass a channel plays of a body, joined back to the construct that wrote it, and what the pattern matrix names.
-- `tracker-rows.ts` (300+ lines) — The tracker's rows: one pass of the song cut into patterns of rows, and what each channel does on each row.
+- `tracker-rows.ts` (500+ lines) — The tracker's rows: one pass of the song cut into patterns of rows, and what each channel does on each row.
 - `tracker-settings.ts` — The tracker's own settings — row length, pattern length and its toggles — kept in storage and checked field by field.
 - `tracker-view.ts` (300+ lines) — The tracker as view models — the grid's columns and rows and the pattern matrix — with every class and tooltip resolved, so no template calls a method per row.
-- `tracker.ts` (500+ lines) — The song as a tracker: rows down, the eight channels across, one pattern at a time.
+- `tracker.ts` (1000+ lines) — The song as a tracker: rows down, the eight channels across, one pattern at a time.
+  - `Tracker`:147 `transportTick`:305 `askAboutRange`:641 `armRecording`:660 `toggleChordChannel`:665 `change`:669
+  - `moveTo`:674 `extendTo`:686 `pickChannel`:698 `isolate`:703 `viewPattern`:709 `stopFollowing`:722 `grab`:732
+  - `place`:739 `onKey`:743 `enterNote`:861 `sounded`:887 `pickInstrument`:901 `midiKey`:910 `recordingKey`:928
+  - `onKeyUp`:949 `releaseKeys`:960 `releaseKey`:971 `navigate`:985 `rangeKey`:1048 `rangeOp`:1120 `write`:1167
+  - `enqueue`:1178 `perform`:1187 `wrapRows`:1254 `paste`:1273 `instrumentKey`:1311
 
 ## web/src/app/editor/views/tracker/tracker-grid
 
 **Rules:** `tracker.md`
 
 - `tracker-grid.ts` — One pattern's rows under the eight channels' headers.
+
+## web/src/app/editor/views/tracker/tracker-instruments
+
+**Rules:** `tracker.md`
+
+- `tracker-instruments.ts` — The song's instruments, beside the pattern list as Furnace keeps them: the one selected is what a typed note is written with, and a press on a custom one opens its `#instruments` entry in the inspector.
+
+## web/src/app/editor/views/tracker/tracker-keys
+
+**Rules:** `tracker.md`
+
+- `tracker-keys.ts` — The piano roll's key column down the tracker's left: a press sounds the key on the cursor's channel at the cursor's row, and writes nothing.
 
 ## web/src/app/editor/views/tracker/tracker-patterns
 
@@ -1024,12 +1053,6 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `length-rows.ts` — The reading beside the track — `1/4 · a quarter note · 48 ticks`.
 - `note-length.ts` — How long a note is, one control per length segment.
-
-## web/src/app/output/command-inspector/note-palette
-
-**Rules:** `inspector-and-palette.md`
-
-- `note-palette.ts` — The command palette, aimed at a note instead of the caret.
 
 ## web/src/app/output/command-inspector/note-picker
 
@@ -1231,7 +1254,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `audition.md`, `commands-in-the-roll.md`, `problems.md`, `song-inspector.md`, `state-and-editor.md`, `transport-and-clock.md`, `ui-and-theme.md`
 
 - `analysis.worker.ts` — Runs {@link analyseSong} off the page.
-- `audition.ts` (500+ lines) — Playing one sample, one note of the song, or one stretch of it, on its own AudioContext.
+- `audition.ts` (750+ lines) — Playing one sample, one note of the song, or one stretch of it, on its own AudioContext.
 - `clock-measurer.ts` — Measures how fast the song really runs on the emulator, and raises `SST0501` when the driver falls behind.
 - `clock.worker.ts` — Runs {@link measureClock} off the page.
 - `command-timeline.ts` — Every command that takes effect, and the tick it runs at.

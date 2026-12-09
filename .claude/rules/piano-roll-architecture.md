@@ -171,6 +171,17 @@ Let go on the tick it already runs at, it plans nothing, so the undo history is 
 gesture that changed nothing. Horizontal only, rows being packing; and the press neither captures the
 pointer nor prevents the default, for the reason `roll-gesture.ts` does not.
 
+**A click on the lane's background marks a tick for the palette**, on the edited channel at the
+roll's Snap, as FL's event editor takes a point anywhere and not only where a note begins. A gray stripe follows the pointer over the background at that same snap, so the tick a click would mark is shown before it is clicked; the roll snaps it from the pointer's x, so a camera moving under a still pointer moves it too. The
+marker is a dashed line in the lane and over the notes; the inspector is pointed at the note it
+cuts, and the landing is `midNoteAt` (`roll-mid-note.ts`, the tracker's writer, `tracker.md`) with
+rests taken too, published as `EditorRequests.midNote`. So unlike a drag it **does** split a note
+or rest: a drag carries a command that already runs and must not change what plays, where the
+marker names the tick of a new one. A note's own head lands nothing, the palette's aim at that note
+being the same place. A click on the marker's tick, `Escape`, a press on the notes, a selection, a
+take or another edited channel takes it off; a palette write leaves it, the tick being a segment
+boundary now. Inside a rest a command the next note hears is offered, which is the note it reaches.
+
 ## Keyboard range and the grid
 
 Written pitch is not held to the driver's o1 c–o6 a — `o0` is legal MML and `h12 o0 c` is a note the
@@ -272,9 +283,9 @@ stages, `roll-command-layout.ts` and `roll-command-move.ts` for the lane, `roll-
 the keyboard, `roll-take.ts` for a take played in on a MIDI keyboard, and `roll-settings.ts` for
 what is remembered.
 
-**Eight files in the folder import `@angular/core`, and each says which kind it is.**
+**Nine files in the folder import `@angular/core`, and each says which kind it is.**
 `roll-camera.ts` is a module record — four signals that outlive a component rebuilt on every tab
-switch. The other seven are composables, called from `piano-roll.ts`'s field initialisers in the
+switch — and so is `roll-clipboard.ts`, the clipboard the roll and the tracker share. The other seven are composables, called from `piano-roll.ts`'s field initialisers in the
 order they depend on each other: `roll-record.ts` for a MIDI recording, ahead of the view because
 the view draws its pointer; `roll-view.ts` for the camera, the display clock and the two
 drags over the roll; `roll-target.ts` for the channel a gesture acts on and the strip it splices;
@@ -398,7 +409,10 @@ opinion on any of this by design.
 ## Recording from a MIDI keyboard
 
 `state/midi-input.ts` holds the connection and one listener slot, which `roll-record.ts` takes for
-as long as the roll is open; with no roll, a key does nothing.
+as long as the roll or the tracker is open (`tracker.md`, Recording), and gives back with
+`release` only if it still holds it, since the view opening takes it before the one closing lets go.
+With neither open, a key does nothing. `rollRecord` hands back the take in ticks (`doneNotes`,
+`liveNotes`, `heldKeys`), and the roll draws them as bars (`takeBar` in `roll-take.ts`).
 
 **The MIDI switch is in the top bar**, left of the exports, and its press is the one the browser's
 permission prompt answers to. Its label is the connection's state — Connect MIDI Keyboard while
@@ -484,5 +498,7 @@ new entry goes there, with its line here, in the same change.
   `RollRecord.listening`, `keyOfCode`, `rollShortcut`
 - **The MIDI keyboard switch as a recording setting, with a fixed label** —
   `roll.record.use-midi-keyboard`, `topbar.midi`, `MidiInput`, `roll-record-dialog/`
+- **Mid-note commands in the roll only through lane drags, which never split a note** —
+  `roll-command-move.ts`, `roll-mid-note.ts`, `EditorRequests.midNote`
 - **The keyboard's controls on a row of their own under the roll's settings** — `basis-full`,
   `roll-toolbar/`, `roll-record-dialog/`, `RollRecord.arm`

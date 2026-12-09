@@ -837,17 +837,28 @@ export interface HeldRequest {
 }
 
 /**
+ * Rows lit on the key column, each with the channel sounding it, or `null` for
+ * one lit by a key with no channel to name.
+ */
+export type LitRows = ReadonlyMap<number, number | null>;
+
+/** Two sets of lit rows lit alike. */
+export function sameLit(a: LitRows, b: LitRows): boolean {
+  return a.size === b.size && [...a].every(([row, channel]) => b.get(row) === channel);
+}
+
+/**
  * The rows sounding right now, from the timeline rather than the driver's
- * pointers.
+ * pointers, each with the channel of the latest note sounding it.
  *
  * It is the only source that yields a pitch — the note map holds none — and
  * deriving the bar, the playhead and the lit key from one number is what stops
  * them disagreeing on screen. The caller takes the honesty test: if the editor
  * is not showing the text that is playing, it asks for nothing.
  */
-export function heldRowsAt(request: HeldRequest): ReadonlySet<number> {
+export function heldRowsAt(request: HeldRequest): Map<number, number | null> {
   const { notes, stack, context, tick, audible } = request;
-  const held = new Set<number>();
+  const held = new Map<number, number | null>();
 
   for (const note of notes) {
     if (note.tick > tick) {
@@ -857,7 +868,7 @@ export function heldRowsAt(request: HeldRequest): ReadonlySet<number> {
     if (tick < note.tick + note.gateTicks && audible.get(note.channel) !== false) {
       const row = rowOf(note, stack, context);
       if (row >= 0) {
-        held.add(row);
+        held.set(row, note.channel);
       }
     }
   }

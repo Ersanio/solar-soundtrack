@@ -28,8 +28,8 @@ export type MidiStatus = 'unsupported' | 'off' | 'asking' | 'on' | 'denied';
  *
  * Every input the browser offers is listened to, so a keyboard plugged in later
  * is picked up and how many keys it has is nobody's business here. What a key
- * means is the one listener's — the piano roll takes the slot while it is open,
- * and with no listener a key does nothing.
+ * means is the one listener's — the piano roll or the tracker takes the slot
+ * while it is open, and with no listener a key does nothing.
  */
 @Service()
 export class MidiInput {
@@ -52,9 +52,16 @@ export class MidiInput {
     }
   }
 
-  /** Takes the listener slot, or gives it up with `null`. */
-  listen(listener: ((key: MidiKey) => void) | null): void {
+  /** Takes the listener slot. */
+  listen(listener: (key: MidiKey) => void): void {
     this.listener = listener;
+  }
+
+  /** Gives the slot up, where `listener` still holds it: a view opening takes it before the last one closes. */
+  release(listener: (key: MidiKey) => void): void {
+    if (this.listener === listener) {
+      this.listener = null;
+    }
   }
 
   /** Asks the browser for its MIDI inputs, which is where it asks the porter. */

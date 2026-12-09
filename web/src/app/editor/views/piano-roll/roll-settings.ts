@@ -320,7 +320,10 @@ function sortedChannels(channels: readonly number[]): number[] {
 }
 
 /** Add a channel to the ones a recorded chord spreads over, or take it off. */
-export function toggleChordChannel(settings: Settings, channel: number): Settings {
+export function toggleChordChannel<T extends { chordChannels: readonly number[] }>(
+  settings: T,
+  channel: number,
+): T {
   const next = new Set(settings.chordChannels);
   if (!next.delete(channel)) {
     next.add(channel);

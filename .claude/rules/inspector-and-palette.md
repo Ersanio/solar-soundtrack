@@ -15,6 +15,29 @@ The inspector's rows come from the descriptor tables in `@amk/tokens/commands` a
 `@amk/tokens/edits`, which is why those files load this rule; `packages/mml-tokens/CLAUDE.md`
 describes both. Adding or changing a command is the `add-command` skill.
 
+**There is one command palette**, `editor/command-palette/`, always shown under the toolbar of the
+source, the piano roll and the tracker. It aims at the note the inspector is showing — the same
+gating, and the same pass, through `note-aim.ts`, which `NoteCommand` reads too — and writes in
+front of that note's unit (`unitStartBefore`), a `$DD` after it. A command that note already puts
+in force is **disabled, never hidden**, with the reason on the readout line. With no note, the
+source's palette (`atCaret`) types at the caret and the roll's and the tracker's are greyed out but
+for the two bracket forms.
+
+**Inside a held note** `EditorRequests.midNote` overrides the aim: the command goes between the
+note and a `^` on the tracker cursor's row (`tracker.md`, Commands mid-note) or at the roll's
+lane marker (`piano-roll-architecture.md`), both written by `roll-mid-note.ts`. The marker can sit
+in a rest, which is split the same way (`MidNote.rest`), and there a command the next note hears is
+offered too, and a `$DD` is not. Only a command
+the sounding voice takes at the tie is offered (`midNoteEffect`): the read-ahead steps over a
+command to the `$C6` behind it (`main.asm:2949-3186`) and a tie keys nothing on, so vibrato,
+tremolo, volume, pan, `q`, the envelope, echo, tempo, noise and `$F4 $01` legato, whose bit the
+held note's own key-off checks, act at once. A command heard only at
+the next key-on is greyed with its reason: `@`, the pitch envelope, the transposes, `$EE`, most
+`$F4` switches, and `o`, `l`, `<`, `>`. So is one that keys the note off or crashes the SPC: a
+loop or call, a dead `$F4` or `$FA` slot, `$F7`, and a tremolo depth of `$80`-`$D9`. A `$DD`
+(`bend`) goes after a tie piece starting on the row instead (`MidNote.bend`), greyed only where
+that place refuses it, such as a slide before it still running.
+
 `fir-graph`'s frequency axis is **linear**, DC to Nyquist, which is not what an audio plot usually
 does. Eight taps at 32 kHz have no authority below a couple of kHz, so a log axis would spend most
 of its width on the part of the spectrum the filter cannot address, and push the nulls and ripple
@@ -68,3 +91,8 @@ A new entry goes there, with its line here, in the same change.
   `remote-hazards.ts`
 - **The note inspector warning of a slide past the range, an attack cut off, or a silent note** —
   `slideLines`, `keys-off-at-start`, `note-volume.silent`, `SST0803`, `SST0811`, `SST0812`, `@amk/spc/volume`
+- **A second palette in the note inspector, hiding what the note already defines, and a switch to
+  hide the source's** — `NotePalette`, `solar-soundtrack.palette`, `solar-soundtrack.note-palette`,
+  `definedKeys`, `hasBend`, `atCaret`
+- **A lit rim on the buttons that can go mid-note** — `--plate-rim`, `--color-lit`, `midNoteEffect`
+- **`$DD` refused mid-note as breaking the note** — `midNoteEffect`, `MidNote.bend`, `bendAnchor`

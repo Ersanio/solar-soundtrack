@@ -1,0 +1,41 @@
+<amk-tabs compact [tabs]="tabs" [style.height.px]="headerHeight" [(active)]="tab" />
+
+@if (tab() === 'custom' && shown().length === 0) {
+  <p i18n="@@tracker.instruments.no-custom" class="text-ink-muted p-1 font-sans text-xs">
+    tracker.instruments.no-custom
+  </p>
+}
+
+<!-- Rows fill a column top to bottom, then the next; it scrolls sideways once the columns no longer fit. -->
+<div
+  #list
+  class="relative grid min-h-0 flex-1 auto-cols-max grid-flow-col gap-x-[2ch] overflow-x-auto overflow-y-hidden"
+  [style.grid-template-rows]="rowTemplate"
+>
+  @for (row of shown(); track row.number) {
+    @if (row.custom) {
+      <div
+        class="hover:bg-raised flex max-w-[32ch] min-w-[18ch] cursor-pointer items-center gap-[1ch] pr-1 pl-1"
+        i18n-title="@@tracker.instrument.custom.title"
+        title="tracker.instrument.custom.title"
+        [class]="row.number === selected() ? 'bg-accent/15 text-ink' : 'text-ink-muted'"
+        (click)="picked.emit({ row, open: false })"
+        (dblclick)="picked.emit({ row, open: true })"
+      >
+        <span class="text-accent w-[4ch] shrink-0">{{ row.label }}</span>
+        <span class="truncate">{{ row.name }}</span>
+      </div>
+    } @else {
+      <div
+        class="hover:bg-raised flex max-w-[32ch] min-w-[18ch] cursor-pointer items-center gap-[1ch] pr-1 pl-1"
+        i18n-title="@@tracker.instrument.stock.title"
+        title="tracker.instrument.stock.title"
+        [class]="row.number === selected() ? 'bg-accent/15 text-ink' : 'text-ink-muted'"
+        (click)="picked.emit({ row, open: false })"
+      >
+        <span class="w-[4ch] shrink-0">{{ row.label }}</span>
+        <span class="truncate">{{ row.name }}</span>
+      </div>
+    }
+  }
+</div>

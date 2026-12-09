@@ -10,7 +10,11 @@
 import { NOTE_MAX, NOTE_MIN } from '@amk/core/hardcoded-tables';
 import { DEFAULT_TEMPO, ticksPerSecond } from '@amk/tokens/commands/units';
 import { type SongClock, ticksPerSecondAt } from '../../../state/song-clock';
+import { CHANNEL_FILL } from '../../../util/channel-palette';
 import type { TakeNote } from './roll-edit';
+import type { LaneStack } from './roll-layout';
+import { barRect } from './roll-metrics';
+import { rowOfPlaced } from './roll-preview';
 import type { Strip } from './roll-strip';
 
 /** MIDI's note number for `o1 c`, the lowest key the driver plays: MIDI 60 is `o4 c`. */
@@ -75,6 +79,45 @@ const TYPING_KEYS: Readonly<Record<string, number>> = {
 /** The MIDI key a computer key plays, or `null` for one that is not on the piano. */
 export function keyOfCode(code: string): number | null {
   return TYPING_KEYS[code] ?? null;
+}
+
+/** One note of a take in flight, in ticks, as a view draws it. */
+export interface RecordedNote extends TakeNote {
+  id: string;
+  channel: number;
+  /** On a loop's ticks, where it will not be written. */
+  blocked: boolean;
+}
+
+/** One note of the take in flight, as a box in the roll's own coordinates. */
+export interface TakeBar {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The fill of the channel the key landed on. */
+  fill: string;
+  blocked: boolean;
+}
+
+/** A recorded note as the roll draws it, or `null` where its row is not on the stack. */
+export function takeBar(
+  note: RecordedNote,
+  stack: LaneStack,
+  zoom: number,
+  rowHeight: number,
+): TakeBar | null {
+  const row = rowOfPlaced({ written: note.written, drum: null }, stack);
+  return row < 0
+    ? null
+    : {
+        id: note.id,
+        x: note.startTick * zoom,
+        ...barRect(row, rowHeight, note.ticks, zoom),
+        fill: CHANNEL_FILL[note.channel],
+        blocked: note.blocked,
+      };
 }
 
 /** A key that is down, and the channel it took. */

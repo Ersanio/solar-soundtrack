@@ -57,6 +57,15 @@ considered there and moved away from, with the reason. The rule carries one inde
   sight. The switch is in the top bar left of the exports, and its label is the state: Connect,
   Connected, or not detected while MIDI is on with no keyboard found.
 
+- **Mid-note commands in the roll only through lane drags, which never split a note** — the
+  palette in the roll wrote only in front of the inspected note, and the lane's glyph drags land
+  only on item heads (`roll-command-move.ts`) so that carrying a command never changes what plays.
+  That left no way to put a command inside a held note from the roll, which the tracker and imported
+  modules both do. A drag still lands only on heads; a click on the lane's background is a separate
+  act that names a tick for a _new_ command, and it splits the note or rest there through the
+  tracker's writer (`roll-mid-note.ts`, `EditorRequests.midNote`). Considered and not taken: an
+  Alt+click on a bar, which has no room to say a tick, and the playhead as the place, which moves
+  under playback.
 - **The keyboard's controls on a row of their own under the roll's settings** — a `basis-full` row
   under the toolbar held Typing keys, Record, Key sounds, Play the song and the chord chips, all
   visible all the time, and Record armed on its first press. Most of it is set once and left, and

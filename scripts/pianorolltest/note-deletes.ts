@@ -254,7 +254,7 @@ expectEdit(
 );
 
 // A run comes to one rest however long it is, tied from common lengths where they
-// add up (`spellRest`) rather than written as a tick count.
+// add up (`spellTied`) rather than written as a tick count.
 expectEdit(
 	"a run of three rests becoming one",
 	"#amk 2\n#0 o4 c8 r8 d8 r8 e8 r8 f8",

@@ -10,7 +10,13 @@ import {
 	planFrames,
 } from "../../web/src/app/editor/views/piano-roll/roll-edit";
 import { noteLengthEdit } from "../../web/src/app/output/command-inspector/note-length/length-rows";
-import { anchorsFor, notesAtAnchors } from "../../web/src/app/editor/views/piano-roll/roll-selection";
+import { clipOfItems, pastedAt } from "../../web/src/app/editor/views/piano-roll/roll-clipboard";
+import {
+	anchorsFor,
+	bornAnchors,
+	notesAtAnchors,
+	notesInRange,
+} from "../../web/src/app/editor/views/piano-roll/roll-selection";
 import { planGroupEdits } from "../../web/src/app/editor/views/piano-roll/roll-write/plan-edits";
 import type { Strip } from "../../web/src/app/editor/views/piano-roll/roll-strip";
 import { check } from "../harness";
@@ -37,6 +43,8 @@ function carriedSelection(
 	gesture: (bar: Strip) => Gesture,
 	chosen: (bar: Strip) => readonly number[],
 	mode: EditMode,
+	/** The notes the plan creates rather than the ones chosen, as a paste selects. */
+	born = false,
 ): readonly string[] | string {
 	const before = build(source);
 	if (typeof before === "string") {
@@ -69,7 +77,7 @@ function carriedSelection(
 		return outcome.refused;
 	}
 
-	const anchors = anchorsFor(bar, parts, new Set(chosen(bar)));
+	const anchors = born ? bornAnchors(bar, parts) : anchorsFor(bar, parts, new Set(chosen(bar)));
 	const after = apply(source, outcome);
 	const rebuilt = build(after);
 	if (typeof rebuilt === "string") {
@@ -192,4 +200,90 @@ function expectSelection(
 			["c8", "e8"],
 		);
 	}
+}
+
+// --- a Shift+click range ----------------------------------------------------
+
+// Every note of the channel with a pass starting between the anchor's tick and
+// the clicked one's, at any pitch, either way round; read back as written text.
+{
+	const ranged = (name: string, song: string, from: number, to: number, want: readonly string[]): void => {
+		const built = build(song);
+		const bar = typeof built === "string" ? built : strip(song, built, 0);
+		if (typeof bar === "string") {
+			check(`${name}: the strip`, false, bar);
+			return;
+		}
+
+		// In tick order: a set, read off the strip's items, whose bodies follow the root.
+		const got = [...notesInRange(bar, from, to)]
+			.map((index) => bar.items[index])
+			.sort((a, b) => a.instances[0].tick - b.instances[0].tick)
+			.map((item) => song.slice(item.segments[0].span.start, item.segments[0].span.end));
+		check(name, got.join(" ") === want.join(" "), `want ${want.join(" ")}\n        got  ${got.join(" ")}`);
+	};
+
+	const song = "#amk 2\n#0 o4 c8 > e8 r8 < g8 @21 c8 d8\n#1 o4 c8 d8 e8 f8 g8 a8";
+	ranged("from the anchor to the note clicked, any pitch, drums too", song, 24, 96, ["e8", "g8", "c8"]);
+	ranged("the other way round", song, 96, 24, ["e8", "g8", "c8"]);
+	ranged("one note where both ends are it", song, 0, 0, ["c8"]);
+	ranged("a body's note by any of its passes", "#amk 2\n#0 o4 c8 [ d8 e8 ]2 f8", 72, 120, ["d8", "e8", "f8"]);
+}
+
+// --- copy and paste -----------------------------------------------------------
+
+{
+	const copied = (source: string, pick: (bar: Strip) => number[]): string => {
+		const before = build(source);
+		const bar = typeof before === "string" ? before : strip(source, before, 0);
+		if (typeof bar === "string") {
+			return bar;
+		}
+
+		const clip = clipOfItems(bar, pick(bar));
+		return clip === null
+			? "null"
+			: `${clip.ticks}: ${clip.notes.map((note) => `${note.offset}+${note.ticks} $${note.written.toString(16)}${note.drum === null ? "" : ` @${note.drum}`}`).join(" ")}`;
+	};
+
+	const notes = (bar: Strip): number[] => bar.items.flatMap((item, index) => (item.kind === "note" ? [index] : []));
+
+	const plain = copied("#amk 2\n#0 o4 r4 c8 d4 @21 c8", notes);
+	check(
+		"a copy counts from its earliest note, a drum with its @",
+		plain === "96: 0+24 $a4 24+48 $a6 72+24 $a4 @21",
+		plain,
+	);
+	const body = copied("#amk 2\n#0 o4 c8 [ d8 e8 ]2 f8", (bar) =>
+		notes(bar).filter((index) => bar.items[index].written === 0xa6 || bar.items[index].written === 0xa8),
+	);
+	check("a body's notes are copied at their first pass", body === "48: 0+24 $a6 24+24 $a8", body);
+	const none = copied("#amk 2\n#0 o4 c4", () => []);
+	check("nothing selected copies nothing", none === "null", none);
+
+	const pasted = carriedSelection(
+		"#amk 2\n#0 o4 c4 d4 r2\n#1 o4 c1",
+		0,
+		() => ({
+			kind: "take",
+			notes: pastedAt(
+				{
+					notes: [
+						{ offset: 0, ticks: 48, written: 0xa4 + 7, drum: null },
+						{ offset: 48, ticks: 48, written: 0xa4, drum: 22 },
+					],
+					ticks: 96,
+				},
+				96,
+			),
+		}),
+		() => [],
+		"overwrite",
+		true,
+	);
+	check(
+		"a paste comes back selected, and only what it wrote",
+		Array.isArray(pasted) && pasted.join(" ") === "g4 @22 c4",
+		JSON.stringify(pasted),
+	);
 }

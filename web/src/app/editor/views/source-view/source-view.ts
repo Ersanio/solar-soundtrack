@@ -30,8 +30,6 @@ import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 import type { Severity } from '@amk/core/types';
 import { commandAt } from '@amk/tokens';
 import { padAround } from '@amk/tokens/edits';
-import { IconChevronDown } from '../../../shared/icons/icon-chevron-down';
-import { IconChevronRight } from '../../../shared/icons/icon-chevron-right';
 import { IconWrap } from '../../../shared/icons/icon-wrap';
 import { Toggle } from '../../../shared/toggle/toggle';
 import { Toolbar } from '../../../shared/toolbar/toolbar';
@@ -46,9 +44,6 @@ import { mmlLanguage } from '../../codemirror/mml-language';
 import { mmlTheme } from '../../codemirror/mml-theme';
 import { playheadField, setPlayhead } from '../../codemirror/playhead';
 import { setUnreachable, unreachableField } from '../../codemirror/unreachable';
-import { readStored, writeStored } from '../../../util/storage';
-
-const PALETTE_KEY = 'solar-soundtrack.palette';
 
 /**
  * CodeMirror's lint severities are a smaller set than ours: `severe` renders
@@ -82,15 +77,7 @@ const LINT_SEVERITY: Record<Severity, 'error' | 'warning' | 'info'> = {
  */
 @Component({
   selector: 'amk-source-view',
-  imports: [
-    Toolbar,
-    Toggle,
-    IconWrap,
-    IconChevronDown,
-    IconChevronRight,
-    CommandPalette,
-    HistoryButtons,
-  ],
+  imports: [Toolbar, Toggle, IconWrap, CommandPalette, HistoryButtons],
   templateUrl: './source-view.html',
   host: { class: 'flex min-h-0 min-w-0 flex-col' },
 })
@@ -103,8 +90,6 @@ export class SourceView {
   protected readonly text = {
     wrapOn: $localize`:@@source.wrap.on.title:source.wrap.on.title`,
     wrapOff: $localize`:@@source.wrap.off.title:source.wrap.off.title`,
-    hidePalette: $localize`:@@source.palette.hide.title:source.palette.hide.title`,
-    showPalette: $localize`:@@source.palette.show.title:source.palette.show.title`,
   };
 
   /** Whether the pane is showing this view. A hidden view cannot be measured. */
@@ -120,15 +105,6 @@ export class SourceView {
    */
   protected readonly wordWrap = signal(false);
   private readonly wrapCompartment = new Compartment();
-
-  /**
-   * Whether the command palette is showing.
-   *
-   * The palette is the caret's own tool, so its switch belongs on this view's
-   * toolbar rather than inside the palette — where it would be the one row of a
-   * closed palette that still had to be drawn.
-   */
-  protected readonly paletteOpen = signal(readStored(PALETTE_KEY) !== 'closed');
 
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('editorHost');
   private readonly view: EditorView;
@@ -196,10 +172,6 @@ export class SourceView {
     });
 
     inject(DestroyRef).onDestroy(() => this.view.destroy());
-
-    // Sanctioned effect: mirroring a view preference into localStorage, as the
-    // palette does for its category and `app.ts` for the split.
-    effect(() => writeStored(PALETTE_KEY, this.paletteOpen() ? 'open' : 'closed'));
 
     // Sanctioned effect: driving an imperative view API (selection) from state.
     //

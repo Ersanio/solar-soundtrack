@@ -32,6 +32,9 @@
   (beatUnitChange)="setBeatUnit($event)"
 />
 
+<!-- Aimed at the note the inspector is showing, which a click on a bar picks. -->
+<amk-command-palette />
+
 @if (problems().length > 0) {
   <ul class="border-edge bg-warn/10 text-warn border-b px-3 py-2 text-xs leading-relaxed">
     @for (problem of problems(); track problem) {
@@ -147,6 +150,19 @@
             [loopX]="pictures.loopX()"
             [endX]="pictures.endX()"
           />
+          <!-- The command lane's marker carried up over the notes, so the porter
+               sees which note it cuts. -->
+          @if (markX(); as mark) {
+            <line
+              y1="0"
+              class="stroke-ink pointer-events-none"
+              stroke-opacity="0.45"
+              stroke-dasharray="3 2"
+              [attr.x1]="mark.x"
+              [attr.x2]="mark.x"
+              [attr.y2]="stackHeight()"
+            />
+          }
           <!-- The regions follow the gesture in flight rather than standing at
                the compiled song's reading of them, so a box is always round the
                notes it is drawn round. Nothing dims them for it: a box that has
@@ -184,7 +200,7 @@
             [blocked]="blocked()"
           />
           <!-- A MIDI take in flight: the notes played so far, and the keys held. -->
-          <g amk-roll-take [done]="record.doneBars()" [live]="record.liveBars()" />
+          <g amk-roll-take [done]="doneBars()" [live]="liveBars()" />
         </g>
 
         <!-- Inert: it is drawn over everything the roll is edited through, and a
@@ -250,8 +266,12 @@
     [endX]="pictures.endX()"
     [lane]="pictures.laneView()"
     [inspected]="inspectedCommand()"
+    [markTick]="markTick()"
+    [hoverTick]="laneHoverTick()"
     [zoom]="zoom()"
     (commandPicked)="gestures.clearSelection()"
+    (placed)="onLanePlace($event)"
+    (hovered)="laneHoverX.set($event)"
     (wheeled)="onWheel($event)"
   />
 }

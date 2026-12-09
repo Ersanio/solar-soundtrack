@@ -6,13 +6,12 @@ import type { WalkNote } from '@amk/spc/song-walk';
 import type { Command } from '@amk/tokens';
 import type { CommandGlyph } from '../../../editor/command-palette/command-icon';
 import { glyphOf } from '../../../editor/command-palette/glyph-of';
-import { definedAt, notePreceding } from '../../../state/commands-in-force';
+import { definingAt, passesOf, passOf } from '../../../editor/command-palette/note-aim';
 import { EditorRequests } from '../../../state/editor-requests';
 import { EditorStore } from '../../../state/editor-store';
 import { sideVolumes } from '@amk/spc/volume';
 import { CommandChip } from '../command-chip/command-chip';
 import { NoteLength } from '../note-length/note-length';
-import { NotePalette, type NotePaletteModel } from '../note-palette/note-palette';
 import { arpeggioLine } from './arpeggio-pitches';
 import { pitchCaveats, transpositionLine } from './heard-pitch';
 import { pitchEnvelopeLines } from './pitch-envelope';
@@ -24,8 +23,6 @@ import { panLines, volumeLine } from './voice-volume';
 /** One command acting on the note, drawn as the palette draws it. */
 interface Acting {
   key: string;
-  /** `ResolvedEntry.key`, the identity the palette's duplicate rule compares. */
-  entryKey: string;
   icon: CommandGlyph;
   label: string;
   blurb: string;
@@ -68,7 +65,7 @@ interface Group {
  */
 @Component({
   selector: 'amk-note-command',
-  imports: [CommandChip, NoteLength, NotePalette],
+  imports: [CommandChip, NoteLength],
   templateUrl: './note-command.html',
   host: { class: 'contents' },
 })
@@ -80,38 +77,20 @@ export class NoteCommand {
   readonly command = input.required<Command>();
 
   /** Every pass of this written note, in the order the song plays them. */
-  private readonly passes = computed<readonly WalkNote[]>(() => {
-    const song = this.store.timeline();
-    if (!song || this.store.compiledText() !== this.store.source()) {
-      return [];
-    }
-
-    const start = this.command().span.start;
-    const addresses = new Set<number>();
-    for (const entry of this.store.notesByAddress().values()) {
-      if (entry.span.start === start) {
-        addresses.add(entry.address);
-      }
-    }
-
-    return addresses.size === 0 ? [] : song.notes.filter((note) => addresses.has(note.address));
-  });
+  private readonly passes = computed<readonly WalkNote[]>(() =>
+    passesOf(
+      this.store.timeline(),
+      this.store.compiledText(),
+      this.store.source(),
+      this.store.notesByAddress(),
+      this.command(),
+    ),
+  );
 
   /** The pass being described: the one the roll asked about, else the first. */
-  protected readonly pass = computed<WalkNote | null>(() => {
-    const passes = this.passes();
-    if (passes.length === 0) {
-      return null;
-    }
-
-    const asked = this.requests.inspecting();
-    const found =
-      asked === null
-        ? undefined
-        : passes.find((note) => note.address === asked.address && note.tick === asked.tick);
-
-    return found ?? passes[0];
-  });
+  protected readonly pass = computed<WalkNote | null>(() =>
+    passOf(this.passes(), this.requests.inspecting()),
+  );
 
   private readonly acting = computed<readonly Acting[]>(() => {
     const note = this.pass();
@@ -123,9 +102,8 @@ export class NoteCommand {
     // channel. The roll's bars get that neighbour from the loop that draws them;
     // reached from the caret there is no such loop, so the pass is looked up in
     // the timeline it came out of.
-    const before = notePreceding(this.store.timeline()?.notes ?? [], note);
     const inForce = this.store.commandsInForce();
-    const defining = definedAt(inForce(note), before === null ? [] : inForce(before));
+    const defining = definingAt(note, this.store.timeline()?.notes ?? [], inForce);
 
     return inForce(note).flatMap((command) => {
       const entry = glyphOf(command);
@@ -134,7 +112,6 @@ export class NoteCommand {
         : [
             {
               key: `${command.span.start}:${command.span.end}`,
-              entryKey: entry.key,
               icon: entry.icon,
               label: entry.label,
               blurb: entry.blurb,
@@ -237,19 +214,5 @@ export class NoteCommand {
     ];
 
     return lines.filter((line) => line !== null);
-  });
-
-  /** What the palette needs to hide duplicates — nothing without a pass. */
-  protected readonly palette = computed<NotePaletteModel | null>(() => {
-    const pass = this.pass();
-    if (pass === null) {
-      return null;
-    }
-
-    const defined = this.acting().filter((each) => each.defining);
-    return {
-      definedKeys: new Set(defined.map((each) => each.entryKey)),
-      hasBend: pass.bendFrom !== null,
-    };
   });
 }

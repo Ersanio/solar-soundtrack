@@ -1,6 +1,6 @@
 /** The loop box's gestures: its edge opening a gap or joining a split loop back up, and its ends resizing the body. */
 
-import { spellRest } from '@amk/core/mml-text';
+import { spellTied } from '@amk/core/mml-text';
 import type { LoopRun } from '@amk/spc/song-walk';
 import { commandScope } from '@amk/tokens/commands/in-force';
 import { MAX_LOOP_COUNT } from '@amk/tokens/commands/loops';
@@ -311,7 +311,7 @@ function joinInto(context: EditContext, site: LoopSite, sibling: LoopSite, count
  * it, and never abutting the text in front of it without a space.
  */
 function openBefore(context: EditContext, site: LoopSite, ticks: number): Edit[] | Refusal {
-  const text = spellRest(ticks, context.targetAMKVersion);
+  const text = spellTied(ticks, context.targetAMKVersion);
   if (text === null) {
     return refuse(REFUSE_SPELL);
   }
@@ -352,7 +352,7 @@ function closeBefore(context: EditContext, at: number, need: number): Edit[] | R
       continue;
     }
 
-    const text = spellRest(rest.ticks - left, targetAMKVersion);
+    const text = spellTied(rest.ticks - left, targetAMKVersion);
     if (text === null) {
       return refuse(REFUSE_SPELL);
     }
@@ -432,7 +432,7 @@ export function openGap(
       return [];
     }
 
-    const text = spellRest(delta, targetAMKVersion);
+    const text = spellTied(delta, targetAMKVersion);
     if (text === null) {
       return refuse(REFUSE_SPELL);
     }
@@ -564,7 +564,7 @@ export function resizeLoop(
     // the body's interior, which for the head is what keeps a command written
     // there on its tick: it runs at body-local `delta`, and the pass begins
     // `delta` earlier.
-    const text = spellRest(delta, targetAMKVersion);
+    const text = spellTied(delta, targetAMKVersion);
     if (text === null) {
       return refuse(REFUSE_SPELL);
     }

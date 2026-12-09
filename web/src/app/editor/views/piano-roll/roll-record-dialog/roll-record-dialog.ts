@@ -45,6 +45,8 @@ export class RollRecordDialog {
   readonly editChannel = input.required<number | null>();
   /** Every channel a take is spread over, the edited one included. */
   readonly recordChannels = input.required<readonly number[]>();
+  /** The octave the typing keyboard's `Z` plays, which the tracker lets a porter move. */
+  readonly octave = input(4);
 
   readonly keySoundsChange = output<boolean>();
   readonly playSongChange = output<boolean>();

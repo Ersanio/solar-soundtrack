@@ -1,0 +1,17 @@
+<div class="border-edge shrink-0 border-b" [style.height.px]="headerHeight"></div>
+<div #scroller class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none]">
+  <svg class="block" [attr.width]="keyWidth" [attr.height]="height()">
+    <g
+      amk-roll-keys
+      [lanes]="lanes()"
+      [rowHeight]="rowHeight"
+      [height]="height()"
+      [held]="held()"
+      [pressing]="pressedKey()"
+      [showLabels]="true"
+      [labelSize]="labelSize"
+      [playable]="true"
+      (pressed)="press($event)"
+    />
+  </svg>
+</div>

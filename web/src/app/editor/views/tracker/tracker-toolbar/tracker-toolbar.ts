@@ -1,9 +1,13 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output, viewChild } from '@angular/core';
 
 import { TICKS_PER_WHOLE } from '@amk/core/hardcoded-tables';
+import { IconRecord } from '../../../../shared/icons/icon-record';
+import { IconRecording } from '../../../../shared/icons/icon-recording';
 import { Toggle } from '../../../../shared/toggle/toggle';
 import { Toolbar } from '../../../../shared/toolbar/toolbar';
 import { HistoryButtons } from '../../../history-buttons/history-buttons';
+import { type RecordPhase, recordStatus } from '../../piano-roll/roll-record';
+import { RollRecordDialog } from '../../piano-roll/roll-record-dialog/roll-record-dialog';
 import {
   OCTAVE_MAX,
   OCTAVE_MIN,
@@ -23,11 +27,13 @@ const FIELD =
  */
 @Component({
   selector: 'amk-tracker-toolbar',
-  imports: [HistoryButtons, Toggle, Toolbar],
+  imports: [HistoryButtons, IconRecord, IconRecording, RollRecordDialog, Toggle, Toolbar],
   templateUrl: './tracker-toolbar.html',
   host: { class: 'contents' },
 })
 export class TrackerToolbar {
+  private readonly recordDialog = viewChild.required(RollRecordDialog);
+
   readonly settings = input.required<TrackerSettings>();
   /** Why the cursor's channel cannot be edited, or null. */
   readonly editRefusal = input.required<string | null>();
@@ -35,8 +41,27 @@ export class TrackerToolbar {
   readonly keyRefusal = input.required<string | null>();
   /** Some row of the pattern on show holds more than one note on a channel. */
   readonly crowded = input.required<boolean>();
+  readonly recordPhase = input.required<RecordPhase>();
+  /** How many notes the take in flight holds. */
+  readonly recordNotes = input.required<number>();
+  /** Why the last recording did not start or was not written whole, or null. */
+  readonly recordMessage = input.required<string | null>();
+  /** The cursor's channel, which a take is always recorded on. */
+  readonly editChannel = input.required<number>();
+  /** Every channel a take is spread over, the cursor's included. */
+  readonly recordChannels = input.required<readonly number[]>();
 
   readonly changed = output<Partial<TrackerSettings>>();
+  /** The dialog's Arm, which arms a recording. */
+  readonly recordArm = output();
+  /** Record pressed while armed or recording, which ends the take. */
+  readonly recordStop = output();
+  readonly chordChannelToggle = output<number>();
+
+  /** What a recording is doing, said only while there is one. */
+  protected readonly recordStatus = computed(() =>
+    recordStatus(this.recordPhase(), this.recordNotes()),
+  );
 
   protected readonly field = FIELD;
   protected readonly rowLengths = ROW_TICKS.map((ticks) => ({
@@ -53,8 +78,17 @@ export class TrackerToolbar {
   protected readonly octaveLabels = this.octaves.map((octave) => ({ octave, label: `o${octave}` }));
   protected readonly steps = Array.from({ length: STEP_MAX + 1 }, (_, at) => at);
 
-  protected flip(name: 'follow' | 'commandsAsText' | 'showPatterns' | 'keySounds'): void {
+  protected flip(name: 'follow' | 'commandsAsText'): void {
     this.changed.emit({ [name]: !this.settings()[name] });
+  }
+
+  /** Idle, Record asks for the settings before it arms; otherwise it stops. */
+  protected pressRecord(): void {
+    if (this.recordPhase() === 'idle') {
+      this.recordDialog().open();
+    } else {
+      this.recordStop.emit();
+    }
   }
 
   /** A number off one of the `<select>`s, kept only where the list offers it. */

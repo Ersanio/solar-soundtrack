@@ -10,7 +10,7 @@ import { HistoryButtons } from '../../../history-buttons/history-buttons';
 import { IconRecord } from '../../../../shared/icons/icon-record';
 import { IconRecording } from '../../../../shared/icons/icon-recording';
 import { EDIT_MODES, type EditMode } from '../roll-edit';
-import type { RecordPhase } from '../roll-record';
+import { type RecordPhase, recordStatus } from '../roll-record';
 import { RollRecordDialog } from '../roll-record-dialog/roll-record-dialog';
 import {
   BEAT_UNITS,
@@ -134,19 +134,9 @@ export class RollToolbar {
   });
 
   /** What a recording is doing, said only while there is one. */
-  protected readonly recordStatus = computed(() => {
-    const notes = this.recordNotes();
-    switch (this.recordPhase()) {
-      case 'idle':
-        return null;
-      case 'armed':
-        return $localize`:@@roll.record.waiting:roll.record.waiting`;
-      case 'recording':
-        return notes === 1
-          ? $localize`:@@roll.record.recording.one:roll.record.recording.one`
-          : $localize`:@@roll.record.recording.other:roll.record.recording.other ${notes.toLocaleString()}:count:`;
-    }
-  });
+  protected readonly recordStatus = computed(() =>
+    recordStatus(this.recordPhase(), this.recordNotes()),
+  );
 
   /** Idle, Record asks for the settings before it arms; otherwise it stops. */
   protected pressRecord(): void {

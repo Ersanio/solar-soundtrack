@@ -1,11 +1,13 @@
 import { Component, computed, input, output } from '@angular/core';
 
+import { CHANNEL_FILL, CHANNEL_SCOPE } from '../../../../util/channel-palette';
 import type { Lane } from '../roll-layout';
+import type { LitRows } from '../roll-marks';
 import { KEY_WIDTH } from '../roll-metrics';
 
 /**
  * The key itself, which is a real keyboard: white and black keys in their own
- * tokens, and a lit one in the accent. Each label has a token of its own too,
+ * tokens, and a lit one in the colour of the channel sounding it. Each label has a token of its own too,
  * so it stays readable in all three states whatever the theme.
  */
 function keyClass(lane: Lane): string {
@@ -39,8 +41,8 @@ export class RollKeys {
   readonly rowHeight = input.required<number>();
   /** The stack's full height, for the column's plate and its right-hand rule. */
   readonly height = input.required<number>();
-  /** The rows sounding right now. Changes every frame; nothing is derived from it. */
-  readonly held = input.required<ReadonlySet<number>>();
+  /** The rows sounding right now, by channel. Changes every frame; nothing is derived from it. */
+  readonly held = input.required<LitRows>();
   /**
    * The row a press is sounding, which {@link held} holds as well.
    *
@@ -58,6 +60,10 @@ export class RollKeys {
   readonly pressed = output<number>();
 
   protected readonly keyWidth = KEY_WIDTH;
+
+  /** A lit key's fill and label by channel, its label in the channel's own ink. */
+  protected readonly litFill = CHANNEL_FILL;
+  protected readonly litText = CHANNEL_SCOPE.map((scope) => `${scope} fill-(--on-ch) font-mono`);
 
   /**
    * One view model rather than two class methods called per key per pass.

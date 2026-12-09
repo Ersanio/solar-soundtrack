@@ -16,9 +16,9 @@ import type { GutterRow, LoopKind, LoopPass, MatrixCell } from './tracker-loops'
 import {
   type CellEffect,
   type PatternGrid,
+  type TakeCell,
   type TrackerRow,
   commandText,
-  hexValue,
 } from './tracker-rows';
 
 /**
@@ -73,11 +73,11 @@ export function columnViews(sources: ColumnSources): ColumnView[] {
     const quiet = (sources.silenced & (1 << channel)) !== 0;
     const gutter = lanes * LANE_WIDTH;
     const tagged = lanes > 0;
-    // Furnace's fields — note 3, instrument 2, volume 2, then the slots — half
+    // Furnace's fields — note 3, then the slots — half
     // a character apart, half a character in from each side, and the tag
     // beside the brackets. The pixels are the brackets and the border.
     const slot = sources.asText ? chars : 2;
-    const ch = 0.5 + (tagged ? 4.5 : 0) + 3 + 2.5 + 2.5 + slots * (slot + 0.5) + 0.5;
+    const ch = 0.5 + (tagged ? 4.5 : 0) + 3 + slots * (slot + 0.5) + 0.5;
     const look = used
       ? `${CHANNEL_BG[channel]} ${CHANNEL_SCOPE[channel]} text-(--on-ch)`
       : 'border-edge text-ink-muted border border-dashed';
@@ -130,13 +130,6 @@ export interface LaneView {
   class: string;
 }
 
-/** The instrument or the volume column: its command, or `..` where the row sets none. */
-export interface FieldView {
-  effect: EffectView | null;
-  text: string;
-  class: string;
-}
-
 export interface CellView {
   channel: number;
   name: string;
@@ -147,8 +140,6 @@ export interface CellView {
   lanes: readonly LaneView[];
   /** The loop tag on a pass's first row, and the pass number past the first. */
   tag: { pass: LoopPass; text: string; repeat: number | null; title: string } | null;
-  /** The instrument column, then the volume column. */
-  fields: readonly [FieldView, FieldView];
   /** The command slots, every one drawn: `null` is an empty one. */
   slots: readonly (EffectView | null)[];
   more: { label: string; title: string; heading: string; all: readonly EffectView[] } | null;
@@ -173,6 +164,8 @@ export interface RowSources {
   columns: readonly ColumnView[];
   slots: readonly number[];
   source: string;
+  /** A take being recorded, by channel and row, drawn over the song's own cells. */
+  take?: readonly (readonly (TakeCell | null)[])[];
 }
 
 const LANE_STYLE: Readonly<Record<LoopKind, string>> = {
@@ -183,6 +176,10 @@ const LANE_STYLE: Readonly<Record<LoopKind, string>> = {
 
 /** Furnace's grey for an empty field. */
 const BLANK = 'text-ink-muted/60';
+
+/** A take's notes, in Record's own red; one on a loop, which will not be written, in the warning's tone. */
+const TAKE = 'text-danger';
+const TAKE_BLOCKED = 'text-warn';
 
 /** The view's own name for a command, cached: `glyphOf` reads the catalogue, and a row is redrawn often. */
 const glyphs = new WeakMap<Command, ReturnType<typeof glyphOf>>();
@@ -213,7 +210,7 @@ export function effectView(effect: CellEffect, channel: number, source: string):
 }
 
 export function rowViews(sources: RowSources): RowView[] {
-  const { rows, gutters, columns, slots, source } = sources;
+  const { rows, gutters, columns, slots, source, take } = sources;
   return rows.map((row) => ({
     row: row.row,
     tick: row.tick,
@@ -253,15 +250,6 @@ export function rowViews(sources: RowSources): RowView[] {
         shown.push(null);
       }
 
-      const field = (effect: CellEffect | null): FieldView =>
-        effect
-          ? {
-              effect: effectView(effect, channel, source),
-              text: hexValue(effect.command),
-              class: CHANNEL_TEXT[channel],
-            }
-          : { effect: null, text: '..', class: BLANK };
-
       // Furnace's spellings: `OFF` for a note-off, which a rest after a note
       // is, and dots for an empty field.
       let name = '...';
@@ -274,13 +262,24 @@ export function rowViews(sources: RowSources): RowView[] {
         nameClass = ghost ? 'text-ink-muted' : 'text-ink';
       }
 
+      // A take writes over the rows its notes cover, so it is drawn over them.
+      // Between its notes the song's own music is left standing, so a note-off
+      // is drawn only where the song is silent too.
+      const over = take?.[channel]?.[row.row] ?? null;
+      const taken =
+        over !== null && (over.name !== null || over.sustain || !cell.sustain) ? over : null;
+      if (taken) {
+        name = taken.name ?? (taken.sustain ? '...' : 'OFF');
+        nameClass = name === '...' ? BLANK : taken.blocked ? TAKE_BLOCKED : TAKE;
+      }
+
       return {
         channel,
         name,
         nameClass,
-        offset: cell.note?.offset === true,
-        crowded: cell.crowded > 0 ? `+${cell.crowded}` : null,
-        sustain: cell.sustain ? CHANNEL_BG[channel] : null,
+        offset: !taken && cell.note?.offset === true,
+        crowded: !taken && cell.crowded > 0 ? `+${cell.crowded}` : null,
+        sustain: cell.sustain || taken?.sustain === true ? CHANNEL_BG[channel] : null,
         lanes: laneViews,
         tag: top
           ? {
@@ -290,7 +289,6 @@ export function rowViews(sources: RowSources): RowView[] {
               title: passTitle(top.pass),
             }
           : null,
-        fields: [field(cell.instrument), field(cell.volume)],
         slots: shown,
         more: overflow
           ? {

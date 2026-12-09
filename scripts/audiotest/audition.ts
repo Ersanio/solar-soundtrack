@@ -1,9 +1,11 @@
 /** `audiotest`: one note, auditioned where the song is playing. */
 
 import "../localize";
+import { compiler } from "@amk/compiler";
+import { buildSpc } from "@amk/spc/export";
 import { auditionNote, auditionFrames } from "@amk/spc/note-audition";
 import { check, section } from "../harness";
-import { peak, rms, driver, compileToSpc, emu } from "./support";
+import { peak, rms, driver, compileToSpc, emu, OPTIONS, resolveSamples } from "./support";
 
 section("one note, auditioned where the song is playing");
 {
@@ -186,6 +188,57 @@ section("one note, auditioned where the song is playing");
 		}).pcm;
 
 	check("the instrument in force decides the sound", !identical(under("@0"), under("@8")));
+
+	// An instrument asked for goes in front of the note in place of the one in force.
+	const asked = (instrument: number | null): Int16Array =>
+		auditionNote(emu, compileToSpc(`#amk 4\n#0 t40 o4 v220 q7F @0 l8 c d e f\n`), {
+			atTicks: 48,
+			channel: 0,
+			note: NOTE,
+			ticks: 96,
+			scratchAt,
+			instrument,
+		}).pcm;
+
+	// A level rather than an identity: the two bytes in front move the key-on by a
+	// few cycles, which shifts every sample after it.
+	const apart = (a: Int16Array, b: Int16Array): number => {
+		let sum = 0;
+		for (let index = 0; index < Math.min(a.length, b.length); index++) {
+			sum += Math.abs(Math.abs(a[index]) - Math.abs(b[index]));
+		}
+
+		return sum;
+	};
+
+	const onEight = asked(8);
+	check(
+		"an instrument asked for is the one heard",
+		apart(onEight, under("@8")) < apart(onEight, under("@0")) / 2,
+		`${apart(onEight, under("@8"))} from @8, ${apart(onEight, under("@0"))} from @0`,
+	);
+	check("and none asked for keeps the song's", identical(asked(null), under("@0")));
+
+	// A drum the song does not play yet, as the tracker sounds one typed on an `@0`
+	// channel. Optimization blanks every sample the song never plays, so the
+	// previewer's image (`EditorStore.auditionSpc`) carries every one it names.
+	const drum = (text: string, every: boolean): Int16Array => {
+		const result = compiler.compile({ source: text, aramAddress: scratchAt, options: OPTIONS });
+		const names = every ? (result.stats?.sampleNames ?? []) : (result.sampleList ?? []);
+		const songData = result.data ?? new Uint8Array();
+		const image = buildSpc({ songData, driver, samples: resolveSamples(names) }).spc;
+		return auditionNote(emu, image, { atTicks: 0, channel: 0, note: 0xd8, ticks: 48, scratchAt }).pcm;
+	};
+
+	const own = rms(drum("#amk 2\n#0 @29 c16 c16 r2\n", false));
+	const blanked = rms(drum("#amk 2\n#0 @0 o4 c16 c16 r2\n", false));
+	const named = rms(drum("#amk 2\n#0 @0 o4 c16 c16 r2\n", true));
+	check("a drum on the song's optimized samples is all but silent", blanked < own / 4, `${blanked} against ${own}`);
+	check(
+		"and on every sample the song names it sounds as the song's own does",
+		Math.abs(named - own) < own / 10,
+		`${named} against ${own}`,
+	);
 
 	// Tick 0 is the commonest audition there is — the transport stopped at the top
 	// of the song, and a note drawn against the left edge of the roll. The dump is

@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, inject, input, output } from '@angular/core';
 
 import { CHANNELS } from '../../../../state/transport-view';
 import { CHANNEL_TEXT } from '../../../../util/channel-palette';
@@ -20,6 +20,8 @@ import { HEADER_HEIGHT, type MatrixRowView, ROW_HEIGHT } from '../tracker-view';
   },
 })
 export class TrackerPatterns {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly rows = input.required<readonly MatrixRowView[]>();
   /** The pattern the grid is showing. */
   readonly shown = input.required<number>();
@@ -34,6 +36,19 @@ export class TrackerPatterns {
     channel,
     class: CHANNEL_TEXT[channel],
   }));
+
+  constructor() {
+    // Sanctioned effect: the list scrolled to keep the pattern on show in view.
+    afterRenderEffect(() => {
+      const top = HEADER_HEIGHT + this.shown() * ROW_HEIGHT;
+      const element = this.host.nativeElement;
+      if (top - HEADER_HEIGHT < element.scrollTop) {
+        element.scrollTop = top - HEADER_HEIGHT;
+      } else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight) {
+        element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
+      }
+    });
+  }
 
   protected press(pattern: number, channel: number | null, event: Event): void {
     event.stopPropagation();

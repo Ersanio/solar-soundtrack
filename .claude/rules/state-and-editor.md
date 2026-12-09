@@ -33,6 +33,8 @@ adapter or the sample browser. `web/CLAUDE.md` has the reasoning behind the writ
   `echoHazards` and `commandHazards` come off the scan and do not.
 - `compilation` is `null` until `DriverStore` has a driver; there is no fallback load address.
   `assembleSpc()` is a method, not a `computed`, because it copies 64 KiB and every sample.
+  `auditionSpc()` is its image for the note previewer, with every sample the song names
+  (`audition.md`).
 
 ## A draft the page froze on is held back
 

@@ -47,7 +47,8 @@ harness must reach is in `roll-edit.ts`: `frameAt` (filtered to the strip's own 
 `framePasses`, `shiftBoundariesFor`, `passShiftsFor`, `plannedFrameTicks`, `planFrames`.
 
 **Outside the roll.** `loop-wrap.ts` is the palette's policy over `readLoops`: `wrapVerdict` picks
-`[ ]` or `[[ ]]` for the run in `EditorRequests.selectedRun` or refuses with a `WRAP_*` sentence,
+`[ ]` or `[[ ]]` for the run in `EditorRequests.selectedRun` — the roll's selected notes or the
+tracker's selected rows, which `Ctrl`+`L` also wraps — or refuses with a `WRAP_*` sentence,
 and `callVerdict` writes a `(n)m` for the nearest labelled loop above the caret.
 `output/loop-inspector/` is its own panel under the command inspector, absent when the caret is in
 no loop: `loopFocus` lists the constructs round the caret across the five spellings (`LoopKind`),

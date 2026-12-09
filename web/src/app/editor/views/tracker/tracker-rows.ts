@@ -1,8 +1,8 @@
 /** The tracker's rows: one pass of the song cut into patterns of rows, and what each channel does on each row. */
 
-import { VCMD } from '@amk/core/hardcoded-tables';
+import { NOTE_MIN, VCMD } from '@amk/core/hardcoded-tables';
 import type { WalkNote } from '@amk/spc/song-walk';
-import { type Command, isFade } from '@amk/tokens';
+import type { Command } from '@amk/tokens';
 import { NOTE_NAMES } from '@amk/tokens/commands/units';
 import type { TimelineCommand } from '../../../state/command-timeline';
 import { definedAt } from '../../../state/commands-in-force';
@@ -205,7 +205,7 @@ export function effectSlots(
     let row = -1;
     let inRow: CellEffect[] = [];
     const settle = (): void => {
-      busiest = Math.max(busiest, splitRow(inRow).rest.length);
+      busiest = Math.max(busiest, inRow.length);
     };
 
     for (const effect of list) {
@@ -223,58 +223,6 @@ export function effectSlots(
     settle();
     return Math.max(1, Math.min(MAX_SLOTS, busiest));
   });
-}
-
-/** The two commands a cell gives a column of its own, as Furnace's instrument and volume columns. */
-export type CellColumn = 'instrument' | 'volume';
-
-/** An `@` or `$DA`; a `v` or `$E7` that sets the volume outright, not a fade to it. */
-export function columnOf(command: Command): CellColumn | null {
-  if (command.kind === '@' || command.vcmd === VCMD.Instrument) {
-    return 'instrument';
-  }
-
-  if (command.vcmd === VCMD.Volume) {
-    return 'volume';
-  }
-
-  return command.kind.toLowerCase() === 'v' && !isFade('v', command.args.length, command.target)
-    ? 'volume'
-    : null;
-}
-
-export interface SplitRow {
-  instrument: CellEffect | null;
-  volume: CellEffect | null;
-  /** Everything else, in order: the cell's command slots. */
-  rest: CellEffect[];
-}
-
-/**
- * One row's commands shared out between the columns and the slots. The last of
- * each kind takes its column, being what is in force after the row; an earlier
- * one on the same row stays a slot, so nothing written is hidden.
- */
-export function splitRow(effects: readonly CellEffect[]): SplitRow {
-  const last: Record<CellColumn, CellEffect | null> = { instrument: null, volume: null };
-  for (const effect of effects) {
-    const column = columnOf(effect.command);
-    if (column !== null) {
-      last[column] = effect;
-    }
-  }
-
-  return {
-    instrument: last.instrument,
-    volume: last.volume,
-    rest: effects.filter((effect) => effect !== last.instrument && effect !== last.volume),
-  };
-}
-
-/** A column's value as Furnace writes it: two hex digits of the first argument. */
-export function hexValue(command: Command): string {
-  const value = command.args[0]?.value;
-  return value === undefined ? '??' : value.toString(16).toUpperCase().padStart(2, '0');
 }
 
 export interface CellNote {
@@ -296,9 +244,7 @@ export interface TrackerCell {
   sustain: boolean;
   /** The note a click inspects: the one starting here, else the one sounding. */
   heard: WalkNote | null;
-  instrument: CellEffect | null;
-  volume: CellEffect | null;
-  /** The rest of the row's commands, which go in the slots. */
+  /** The row's commands, which go in the slots. */
   effects: readonly CellEffect[];
 }
 
@@ -346,7 +292,6 @@ export function rowsOf(request: RowsRequest): TrackerRow[] {
       cells: columns.map((cells) => {
         const cell = cells[row];
         const first = cell.starts[0];
-        const split = splitRow(cell.effects);
         return {
           note: first
             ? { note: first, name: trackerNoteName(first, context), offset: first.tick !== tick }
@@ -355,9 +300,7 @@ export function rowsOf(request: RowsRequest): TrackerRow[] {
           off: cell.off,
           sustain: cell.sustain,
           heard: first ?? cell.heard,
-          instrument: split.instrument,
-          volume: split.volume,
-          effects: split.rest,
+          effects: cell.effects,
         };
       }),
     });
@@ -457,12 +400,83 @@ function firstFrom(list: readonly { tick: number }[], tick: number): number {
  */
 export function trackerNoteName(note: WalkNote, context: PlaceContext): string {
   const key = placeOf(note, context) === 'key' ? keyOf(note, context) : null;
-  if (key === null) {
-    return `@${note.state.instrument ?? 0}`;
-  }
+  return key === null ? `@${note.state.instrument ?? 0}` : keyName(key);
+}
 
+/** A key counted from `o1 c` as a tracker names it. */
+function keyName(key: number): string {
   const name = NOTE_NAMES[((key % 12) + 12) % 12];
   return `${name[0].toUpperCase()}${name.length > 1 ? '#' : '-'}${Math.floor(key / 12) + 1}`;
+}
+
+/** One note of a take being recorded, in ticks. */
+export interface TakeRowNote {
+  startTick: number;
+  ticks: number;
+  /** The pitched byte its key names. */
+  written: number;
+  /** Still held, so still growing: it has no end to put an `OFF` on yet. */
+  held: boolean;
+  /** On a loop's ticks, where it will not be written. */
+  blocked: boolean;
+}
+
+/** What a take puts on one row of one channel. */
+export interface TakeCell {
+  /** The note starting in the row, or `null` on a row it only sounds across. */
+  name: string | null;
+  off: boolean;
+  sustain: boolean;
+  blocked: boolean;
+}
+
+/**
+ * A take in flight laid over one pattern, by channel and row, as the song's own
+ * notes are (`channelCells`): the name where a note starts, a sustain on every
+ * row it sounds across, and `OFF` where it ends into silence. `null` where the
+ * take puts nothing.
+ */
+export function takeCells(
+  grid: PatternGrid,
+  patternIndex: number,
+  notes: readonly (readonly TakeRowNote[])[],
+): (TakeCell | null)[][] {
+  const pattern = grid.patterns[patternIndex];
+  const rowOf = (tick: number): number => Math.floor((tick - pattern.start) / grid.rowTicks);
+  const last = pattern.rows - 1;
+
+  return Array.from({ length: CHANNELS }, (_, channel) => {
+    const cells: (TakeCell | null)[] = Array.from({ length: pattern.rows }, () => null);
+    const cell = (row: number): TakeCell =>
+      (cells[row] ??= { name: null, off: false, sustain: false, blocked: false });
+    const sorted = [...(notes[channel] ?? [])].sort((a, b) => a.startTick - b.startTick);
+
+    for (const [at, note] of sorted.entries()) {
+      const end = note.startTick + note.ticks;
+      if (note.startTick >= pattern.end || end <= pattern.start) {
+        continue;
+      }
+
+      const from = Math.max(0, rowOf(Math.max(note.startTick, pattern.start)));
+      const to = Math.min(last, rowOf(Math.min(end, pattern.end) - 1));
+      for (let row = from; row <= to; row++) {
+        const each = cell(row);
+        each.sustain = true;
+        each.blocked ||= note.blocked;
+      }
+
+      if (note.startTick >= pattern.start) {
+        cell(rowOf(note.startTick)).name ??= keyName(note.written - NOTE_MIN);
+      }
+
+      const next = sorted[at + 1];
+      if (!note.held && end < pattern.end && (next === undefined || next.startTick > end)) {
+        cell(rowOf(end)).off = true;
+      }
+    }
+
+    return cells;
+  });
 }
 
 /** The two bytes whose glyph is chosen by the byte after them, which the text keeps too. */

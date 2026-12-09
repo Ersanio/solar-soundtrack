@@ -1,6 +1,6 @@
 <svg:rect x="0" y="0" class="fill-key-sharp" [attr.width]="keyWidth" [attr.height]="height()" />
 @for (key of rows(); track key.row) {
-  @let lit = held().has(key.row);
+  @let lit = held().get(key.row);
   <!-- A press sounds the key on the channel being edited, through the same
        one-note engine a bar's click uses. -->
   <svg:rect
@@ -9,7 +9,7 @@
     [attr.y]="key.y"
     [attr.width]="keyWidth - 5"
     [attr.height]="key.height"
-    [class]="lit ? 'fill-accent' : key.fill"
+    [class]="lit === undefined ? key.fill : lit === null ? 'fill-accent' : litFill[lit]"
     [class.cursor-pointer]="playable()"
     (pointerdown)="pressed.emit(key.row)"
   />
@@ -33,7 +33,9 @@
       x="4"
       pointer-events="none"
       dominant-baseline="central"
-      [class]="lit ? 'fill-surface font-mono' : key.textFill"
+      [class]="
+        lit === undefined ? key.textFill : lit === null ? 'fill-surface font-mono' : litText[lit]
+      "
       [attr.y]="key.textY"
       [attr.font-size]="labelSize()"
     >

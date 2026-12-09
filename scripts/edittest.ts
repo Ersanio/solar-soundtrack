@@ -431,7 +431,7 @@ section("a note's length is written onto the note, whatever it was written as");
 
 section("an insertion is padded to stand as a token of its own");
 {
-	// One rule for the caret palette, the note palette, a wrap's two brackets
+	// One rule for the command palette at the caret and at a note, a wrap's two brackets
 	// and the rest a loop drag opens: a space on whichever side has a character
 	// against it, and none where there is already white space or nothing at all.
 	const song = "#0 c4 d4";

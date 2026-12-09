@@ -149,6 +149,11 @@ export interface NoteAuditionRequest {
 	 */
 	slide?: PitchSlide | null;
 	/**
+	 * The `$DA` operand to play the note on in place of the instrument the song
+	 * has in force there, or nothing to keep that one.
+	 */
+	instrument?: number | null;
+	/**
 	 * Voices the mixer is silencing, as a bitmask. `0` for no mixer at all.
 	 *
 	 * **This is what the note is heard against.** The other seven voices are
@@ -377,7 +382,13 @@ export function auditionNote(
 	// The prefix does not disturb a `$DD` in the frames: the command loop
 	// dispatches it on the fetch tick, several bytes before the duration byte, so
 	// the pointer standing after the note byte is the same either way.
-	const prefix = voiceHasInstrument(aram, channel) ? [] : [VCMD.Instrument, DEFAULT_INSTRUMENT];
+	const instrument = request.instrument ?? null;
+	const prefix =
+		instrument !== null
+			? [VCMD.Instrument, instrument]
+			: voiceHasInstrument(aram, channel)
+				? []
+				: [VCMD.Instrument, DEFAULT_INSTRUMENT];
 	const frames = auditionFrames(
 		note,
 		held,

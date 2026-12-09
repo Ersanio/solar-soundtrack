@@ -38,10 +38,13 @@ import { RollGrid } from './roll-grid/roll-grid';
 import { RollKeys } from './roll-keys/roll-keys';
 import { RollLanes } from './roll-lanes/roll-lanes';
 import type { EditMode } from './roll-edit';
+import { snapTick } from './roll-lengths';
+import { midNoteAt } from './roll-mid-note';
 import { RollEditLayer } from './roll-edit-layer/roll-edit-layer';
+import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
 import { rollGestures } from './roll-gesture';
 import { laneStack, tickAtX } from './roll-layout';
-import { type Mark, heldRowsAt } from './roll-marks';
+import { type LitRows, type Mark, heldRowsAt, sameLit } from './roll-marks';
 import { RollLoopLabels } from './roll-loops/roll-loop-labels';
 import { RollLoops } from './roll-loops/roll-loops';
 import { inspectable } from './roll-command-move';
@@ -65,11 +68,13 @@ import {
   writeSettings,
 } from './roll-settings';
 import { rollRecord } from './roll-record';
-import { keyOfCode } from './roll-take';
+import { type RecordedNote, type TakeBar, keyOfCode, takeBar } from './roll-take';
 import { RollTake } from './roll-take/roll-take';
 import { RollToolbar } from './roll-toolbar/roll-toolbar';
+import { CommandPalette } from '../../command-palette/command-palette';
 import { rollPictures } from './roll-pictures';
 import { rollShortcut } from './roll-shortcuts';
+import { spanOfItems } from './roll-selection';
 import { rollTarget } from './roll-target';
 import { rollView } from './roll-view';
 import { RollTooltip } from './roll-tooltip/roll-tooltip';
@@ -102,6 +107,7 @@ import { RollTooltip } from './roll-tooltip/roll-tooltip';
 @Component({
   selector: 'amk-piano-roll',
   imports: [
+    CommandPalette,
     RollChannels,
     RollCommandLane,
     RollEditLayer,
@@ -291,12 +297,51 @@ export class PianoRoll {
     playSong: this.playSong,
     snap: this.snapTicks,
     editMode: this.editMode,
-    stack: this.stack,
-    zoom: this.zoom,
-    rowHeight: this.rowHeight,
     timeline: this.timeline,
     transportTick: () => this.view.transportTick(),
   });
+
+  /** The take in flight as bars: the notes played so far, and the keys held. */
+  private readonly takeBars = (notes: () => readonly RecordedNote[]) =>
+    computed<readonly TakeBar[]>(() => {
+      const stack = this.stack();
+      const zoom = this.zoom();
+      const height = this.rowHeight();
+      return notes()
+        .map((note) => takeBar(note, stack, zoom, height))
+        .filter((bar) => bar !== null);
+    });
+
+  protected readonly doneBars = this.takeBars(this.record.doneNotes);
+  protected readonly liveBars = this.takeBars(this.record.liveNotes);
+
+  /**
+   * The rows of the keys being held, for the key column to light: on the
+   * channel being edited, or on the one a take gave the key.
+   */
+  private readonly recordRows = computed<LitRows>(
+    () => {
+      const rows = new Map<number, number | null>();
+      const stack = this.stack();
+      const channel = this.editChannel();
+      for (const written of this.record.heldKeys()) {
+        const row = stack.rowOfKey.get(written - NOTE_MIN);
+        if (row !== undefined) {
+          rows.set(row, channel);
+        }
+      }
+
+      for (const note of this.record.liveNotes()) {
+        const row = stack.rowOfKey.get(note.written - NOTE_MIN);
+        if (row !== undefined) {
+          rows.set(row, note.channel);
+        }
+      }
+
+      return rows;
+    },
+    { equal: sameLit },
+  );
 
   /**
    * The camera, the display clock and the geometry of the two bars over the
@@ -418,14 +463,14 @@ export class PianoRoll {
    * them disagreeing on screen. The honesty test is `playheadSpans`': if the
    * editor is not showing the text that is playing, light nothing.
    */
-  protected readonly heldRows = computed<ReadonlySet<number>>(() => {
+  protected readonly heldRows = computed<LitRows>(() => {
     const song = this.timeline();
     if (
       !song ||
       !this.playback.isPlaying() ||
       this.editor.compiledText() !== this.editor.source()
     ) {
-      return new Set<number>();
+      return new Map<number, number | null>();
     }
 
     return heldRowsAt({
@@ -457,18 +502,18 @@ export class PianoRoll {
    * What the key column and the lane bands light: the song's rows, and the one
    * a press is playing. A press is a row sounding like any other.
    */
-  protected readonly soundingRows = computed<ReadonlySet<number>>(() => {
+  protected readonly soundingRows = computed<LitRows>(() => {
     const rows = this.heldRows();
     const pressed = this.pressedKey();
-    const keys = this.record.heldRows();
+    const keys = this.recordRows();
     if (pressed === null && keys.size === 0) {
       return rows;
     }
 
     // A key held on a MIDI keyboard is a row sounding too.
-    const all = new Set([...rows, ...keys]);
+    const all = new Map([...rows, ...keys]);
     if (pressed !== null) {
-      all.add(pressed);
+      all.set(pressed, this.editChannel());
     }
 
     return all;
@@ -651,23 +696,27 @@ export class PianoRoll {
    * `WRAP_SPLIT`, which is `REFUSE_SPLIT` by another route.
    */
   private readonly selectedRun = computed<{ start: number; end: number } | null>(() => {
-    const items = this.target.strip()?.items;
-    if (!items) {
-      return null;
-    }
-
-    let start = Number.POSITIVE_INFINITY;
-    let end = Number.NEGATIVE_INFINITY;
-    for (const index of this.chosen()) {
-      const item = items[index];
-      if (item) {
-        start = Math.min(start, item.unitSpan.start);
-        end = Math.max(end, item.unitSpan.end);
-      }
-    }
-
-    return start <= end ? { start, end } : null;
+    const strip = this.target.strip();
+    return strip ? spanOfItems(strip, this.chosen()) : null;
   });
+
+  /** `Ctrl`+`L`: the selection wrapped in a loop, as the command palette's loop button does. */
+  private wrapSelection(): void {
+    const verdict = wrapVerdict({
+      source: this.editor.source(),
+      index: this.editor.tokens(),
+      reading: this.editor.loops(),
+      run: this.selectedRun(),
+      want: 'loop',
+    });
+    if (!isWrap(verdict)) {
+      this.gestures.tell(verdict.refused);
+      return;
+    }
+
+    this.gestures.tell(null);
+    this.requests.applyAll(wrapEdits(verdict), wrapSelection(verdict));
+  }
 
   /** The notes the preview has taken over, which the song's own bars leave out. */
   protected readonly movingSpans = computed(() =>
@@ -720,6 +769,106 @@ export class PianoRoll {
 
     this.requests.inspecting.set({ address: note.address, tick: note.instances[0]?.tick ?? 0 });
     this.requests.reveal.set({ span: { ...span }, show: false });
+  }
+
+  // --- the lane's marker --------------------------------------------------
+
+  /**
+   * The tick a click on the command lane's background marked, on the channel
+   * being edited: where the command palette writes, splitting the note or rest
+   * held across it (`roll-mid-note.ts`). FL's event editor, where a point goes
+   * at any time and not only where a note begins.
+   */
+  private readonly laneMark = signal<{ channel: number; tick: number } | null>(null);
+
+  /** The marker's tick while its channel is still the one being edited. */
+  protected readonly markTick = computed(() => {
+    const mark = this.laneMark();
+    return mark !== null && mark.channel === this.editChannel() ? mark.tick : null;
+  });
+
+  /** The marker's x inside the roll's scrolled group. */
+  protected readonly markX = computed(() => {
+    const tick = this.markTick();
+    return tick === null ? null : { x: tick * this.zoom() };
+  });
+
+  /**
+   * Where the palette writes at the marker: the note or rest held across it
+   * split there. `null` at a note's own head, where the palette's aim at that
+   * note already writes in front of it, and while the strip is a compile behind,
+   * a take is in flight or notes are selected.
+   */
+  private readonly markLanding = computed(() => {
+    const tick = this.markTick();
+    const strip = this.target.strip();
+    const source = this.editor.source();
+    if (
+      tick === null ||
+      strip === null ||
+      strip.channel !== this.laneMark()?.channel ||
+      this.editor.compiledText() !== source ||
+      this.record.phase() !== 'idle' ||
+      this.gestures.selection().size > 0
+    ) {
+      return null;
+    }
+
+    return midNoteAt(strip, source, tick, this.target.targetAMKVersion(), { rests: true });
+  });
+
+  /** The snapped tick an x into the command lane names, which a click there would mark. */
+  private laneTickAt(x: number): number {
+    return clamp(
+      snapTick(tickAtX(x, this.view.viewTick(), this.zoom()), this.snapTicks()),
+      0,
+      this.songTicks(),
+    );
+  }
+
+  /** The pointer over the lane's background, held as an x so a camera moving under it moves the tick. */
+  protected readonly laneHoverX = signal<number | null>(null);
+
+  /** Where a click on the lane would put the marker, while one would put it anywhere. */
+  protected readonly laneHoverTick = computed(() => {
+    const x = this.laneHoverX();
+    return x === null || this.editChannel() === null || this.record.phase() !== 'idle'
+      ? null
+      : this.laneTickAt(x);
+  });
+
+  /** A click on the lane's background: the marker goes there, or comes off where it already was. */
+  protected onLanePlace(x: number): void {
+    const channel = this.editChannel();
+    const strip = this.target.strip();
+    if (channel === null || this.record.phase() !== 'idle') {
+      return;
+    }
+
+    const tick = this.laneTickAt(x);
+    const mark = this.laneMark();
+    if (mark?.channel === channel && mark.tick === tick) {
+      this.laneMark.set(null);
+      return;
+    }
+
+    this.gestures.clearSelection();
+    this.laneMark.set({ channel, tick });
+    // The inspector answers about the note the marker cuts or begins, so a head
+    // the palette aims at is the one marked.
+    const note = strip?.items.find(
+      (item) =>
+        item.kind === 'note' &&
+        item.instances.some((each) => each.tick <= tick && tick < each.tick + item.ticks),
+    );
+    const instance = note?.instances.find(
+      (each) => each.tick <= tick && tick < each.tick + note.ticks,
+    );
+    const span = note && this.editor.notesByAddress().get(note.address)?.span;
+    if (note && instance && span) {
+      this.requests.inspecting.set({ address: note.address, tick: instance.tick });
+      this.requests.reveal.set({ span: { ...span }, show: false });
+    }
   }
 
   // --- tooltip -------------------------------------------------------------
@@ -822,9 +971,11 @@ export class PianoRoll {
     // Sanctioned effect: bringing a key played off the pane into view, the
     // scroller being an imperative sink. After the render, so the rows are
     // measured against the stack the key was played on.
-    onChange(this.record.heldRows, (rows) => {
+    onChange(this.recordRows, (rows) => {
       if (rows.size > 0) {
-        afterNextRender(() => this.revealRows(rows), { injector: this.injector });
+        afterNextRender(() => this.revealRows(new Set(rows.keys())), {
+          injector: this.injector,
+        });
       }
     });
 
@@ -851,11 +1002,26 @@ export class PianoRoll {
       });
     });
 
+    // Sanctioned effect: mirroring the marker's landing into the mailbox the
+    // command palette reads, as the tracker mirrors its cursor's.
+    effect(() => {
+      const landing = this.markLanding();
+      untracked(() => this.requests.midNote.set(landing));
+    });
+
+    // A selection is the other thing the palette can aim at, so the two do not stand together.
+    onChange(this.gestures.selection, (selection) => {
+      if (selection.size > 0) {
+        this.laneMark.set(null);
+      }
+    });
+
     // The selection goes with the roll — it is indices into a strip this
     // component owns — so what it published goes with it too.
     this.destroyRef.onDestroy(() => {
       this.requests.selectedRun.set(null);
       this.requests.inspectingLoop.set(null);
+      this.requests.midNote.set(null);
     });
   }
 
@@ -1032,6 +1198,8 @@ export class PianoRoll {
       return;
     }
 
+    // A press on the notes is about the notes, which the marker is not.
+    this.laneMark.set(null);
     this.gestures.onPointerDown(event, this.svgBox(event));
   }
 
@@ -1240,6 +1408,12 @@ export class PianoRoll {
       return;
     }
 
+    if (event.key === 'Escape' && this.laneMark() !== null) {
+      event.preventDefault();
+      this.laneMark.set(null);
+      return;
+    }
+
     rollShortcut(event, {
       playing: () => this.playback.isPlaying(),
       previewing: () => this.audition.previewing(),
@@ -1262,6 +1436,9 @@ export class PianoRoll {
       clearSelection: () => this.gestures.clearSelection(),
       selectAll: () => this.gestures.selectAll(),
       run: (gesture) => this.gestures.run(gesture),
+      copy: () => this.gestures.copy(),
+      paste: () => this.gestures.paste(this.view.transportTick()),
+      wrapLoop: () => this.wrapSelection(),
       editChannel: () => this.editChannel(),
       hasStrip: () => this.target.strip() !== null,
       snapTicks: () => this.snapTicks(),

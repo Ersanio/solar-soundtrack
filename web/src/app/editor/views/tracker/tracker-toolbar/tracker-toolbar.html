@@ -67,16 +67,6 @@
   >
     tracker.commands-as-text
   </button>
-  <button
-    i18n="@@tracker.patterns"
-    amk-toggle
-    i18n-title="@@tracker.the-list-of-patterns.title"
-    title="tracker.the-list-of-patterns.title"
-    [pressed]="settings().showPatterns"
-    (click)="flip('showPatterns')"
-  >
-    tracker.patterns
-  </button>
 
   <span class="bg-edge h-5 w-px shrink-0"></span>
 
@@ -108,21 +98,47 @@
     </select>
   </div>
 
+  <span class="bg-edge h-5 w-px shrink-0"></span>
+
+  <!-- As the roll's: lit red while armed, its dot a square once the first key
+       has started the take. Idle, a press asks for the settings first. -->
   <button
-    i18n="@@tracker.key-sounds"
     amk-toggle
-    i18n-title="@@tracker.sound-each-note-as.title"
-    title="tracker.sound-each-note-as.title"
-    [pressed]="settings().keySounds"
-    (click)="flip('keySounds')"
+    tone="danger"
+    i18n-title="@@tracker.record.title"
+    title="tracker.record.title"
+    [pressed]="recordPhase() !== 'idle'"
+    (click)="pressRecord()"
   >
-    tracker.key-sounds
+    @if (recordPhase() === 'recording') {
+      <amk-icon-recording />
+    } @else {
+      <amk-icon-record />
+    }
+    <ng-container i18n="@@roll.record">roll.record</ng-container>
   </button>
+  <amk-roll-record-dialog
+    [keySounds]="settings().keySounds"
+    [playSong]="settings().playSong"
+    [editChannel]="editChannel()"
+    [recordChannels]="recordChannels()"
+    [octave]="settings().octave"
+    (keySoundsChange)="changed.emit({ keySounds: $event })"
+    (playSongChange)="changed.emit({ playSong: $event })"
+    (chordChannelToggle)="chordChannelToggle.emit($event)"
+    (arm)="recordArm.emit()"
+  />
 
   <!-- A line of its own, kept even when empty, so a message never moves the grid. -->
   <div
     class="flex h-4 basis-full items-center justify-end gap-3 overflow-hidden font-mono text-xs whitespace-nowrap"
   >
+    @if (recordStatus(); as status) {
+      <span class="text-accent shrink-0">{{ status }}</span>
+    }
+    @if (recordMessage(); as reason) {
+      <span class="text-warn truncate" [title]="reason">{{ reason }}</span>
+    }
     @if (crowded()) {
       <span i18n="@@tracker.some-rows-start-more" class="text-ink-muted truncate"
         >tracker.some-rows-start-more</span

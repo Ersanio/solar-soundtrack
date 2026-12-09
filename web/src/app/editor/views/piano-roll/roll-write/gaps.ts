@@ -1,6 +1,6 @@
 /** The rests between two notes, made to come to the ticks the plan asks for, and the other channels padded so the song still reaches them. */
 
-import { spellRest } from '@amk/core/mml-text';
+import { spellTied } from '@amk/core/mml-text';
 import type { Span } from '@amk/core/types';
 import type { Command } from '@amk/tokens';
 import { commandScope, isPercussionInstrument } from '@amk/tokens/commands/in-force';
@@ -42,7 +42,7 @@ export function collapse(
     return edits;
   }
 
-  const text = spellRest(want, targetAMKVersion);
+  const text = spellTied(want, targetAMKVersion);
   if (text === null) {
     return null;
   }
@@ -253,7 +253,7 @@ export function realiseRegion(
         continue;
       }
 
-      const text = spellRest(want, targetAMKVersion);
+      const text = spellTied(want, targetAMKVersion);
       if (text === null) {
         return refuse(REFUSE_SPELL);
       }
@@ -295,7 +295,7 @@ export function realiseRegion(
         continue;
       }
 
-      const text = spellRest(want, targetAMKVersion);
+      const text = spellTied(want, targetAMKVersion);
       if (text === null) {
         return refuse(REFUSE_SPELL);
       }
@@ -348,7 +348,7 @@ export function padChannels(
 
     // A channel already ending on a rest has that rest lengthened, so padding the
     // same channel twice does not leave two rests side by side.
-    const text = spellRest(to - ticks + (tail.rest?.ticks ?? 0), targetAMKVersion);
+    const text = spellTied(to - ticks + (tail.rest?.ticks ?? 0), targetAMKVersion);
     if (text === null) {
       return null;
     }

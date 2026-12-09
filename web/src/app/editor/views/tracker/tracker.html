@@ -1,25 +1,55 @@
+<!-- The pattern list and the instruments sit over the toolbar, where Furnace keeps its orders and instruments. -->
+<div class="border-edge flex shrink-0 border-b" [style.height.px]="patternsHeight">
+  <amk-tracker-patterns
+    [rows]="matrix()"
+    [shown]="shownPattern()"
+    [playing]="playPlace().pattern"
+    (picked)="viewPattern($event)"
+  />
+
+  <amk-tracker-instruments
+    [rows]="instruments()"
+    [selected]="selectedInstrument()"
+    (picked)="pickInstrument($event)"
+  />
+</div>
+
 <amk-tracker-toolbar
   [settings]="settings()"
   [editRefusal]="editRefusal()"
   [keyRefusal]="keyRefusal()"
   [crowded]="crowded()"
+  [recordPhase]="record.phase()"
+  [recordNotes]="record.noteCount()"
+  [recordMessage]="record.message()"
+  [editChannel]="cursorChannel()"
+  [recordChannels]="record.channels()"
   (changed)="change($event)"
+  (recordArm)="armRecording()"
+  (recordStop)="record.stop()"
+  (chordChannelToggle)="toggleChordChannel($event)"
 />
 
+<!-- Aimed at the note under the cursor, which the tracker has the inspector show. -->
+<amk-command-palette />
+
 <div class="flex min-h-0 flex-1">
-  @if (settings().showPatterns) {
-    <amk-tracker-patterns
-      [rows]="matrix()"
-      [shown]="shownPattern()"
-      [playing]="playPlace().pattern"
-      (picked)="viewPattern($event)"
-    />
-  }
+  <amk-tracker-keys
+    [notes]="songNotes()"
+    [context]="placeContext()"
+    [channel]="cursorChannel()"
+    [tick]="cursorRowTick()"
+    [playTick]="keysPlayTick()"
+    [heldKeys]="heldKeys()"
+    [octave]="settings().octave"
+    [instrument]="selectedInstrument()"
+  />
 
   <amk-tracker-grid
     [columns]="columns()"
     [rows]="rowViews()"
     [cursor]="gridCursor()"
+    [picked]="picked()"
     [playRow]="gridPlayRow()"
     [follow]="following()"
     [asText]="settings().commandsAsText"

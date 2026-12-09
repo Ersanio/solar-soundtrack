@@ -1,6 +1,7 @@
 /** A key pressed in the tracker, as one of the roll's gestures on the cursor channel's strip, planned by the roll's own planner. */
 
 import type { Edit } from '@amk/tokens/edits';
+import { isDrum } from '../piano-roll/percussion';
 import type { Refusal } from '../piano-roll/refusal';
 import {
   type EditContext,
@@ -9,13 +10,18 @@ import {
   isEdits,
   planFrames,
 } from '../piano-roll/roll-edit';
+import { notesInRange } from '../piano-roll/roll-selection';
 import type { Strip, StripItem } from '../piano-roll/roll-strip';
 import { planGroupEdits } from '../piano-roll/roll-write/plan-edits';
 
 /** What a key asks of the row the cursor is on. */
 export type TrackerKey =
-  /** A note typed, as the byte it is written as. */
-  | { kind: 'note'; written: number }
+  /**
+   * A note typed, as the byte it is written as, and the instrument to write in
+   * front of it: a drum's `@21`-`@29` is the note itself, any other is an `@`
+   * the notes after it keep. `null` writes none.
+   */
+  | { kind: 'note'; written: number; instrument?: number | null }
   /** `OFF`: the note sounding stops here. */
   | { kind: 'off' }
   /** Delete: the row's note or note-off is taken away. */
@@ -31,6 +37,49 @@ export interface TrackerEditRequest {
   tick: number;
   end: number;
   key: TrackerKey;
+}
+
+/** What a key asks of the notes in a selected range of rows, as the roll's selection keys ask it of its notes. */
+export type RangeOp =
+  | { kind: 'delete' }
+  | { kind: 'transpose'; keys: number }
+  | { kind: 'quantize'; snap: number }
+  | { kind: 'legato' }
+  | { kind: 'glue' }
+  /** A copy of the notes, this many ticks later. */
+  | { kind: 'duplicate'; ticks: number };
+
+export interface RangeEditRequest {
+  strip: Strip;
+  context: Omit<EditContext, 'strip' | 'frame'>;
+  /** The rows, as song ticks: `[from, end)`. */
+  from: number;
+  end: number;
+  op: RangeOp;
+}
+
+/**
+ * The edits a key on a range makes: the roll's gesture over every note with a
+ * pass starting in the rows, planned as its `run` plans one, so a delete or a
+ * transpose may span a loop's brackets and a gesture that moves a tick is
+ * refused in the roll's own words where it would.
+ */
+export function rangeEdit(request: RangeEditRequest): Edit[] | Refusal | null {
+  const { strip, from, end, op } = request;
+  const items = [...notesInRange(strip, from, end - 1)];
+  if (items.length === 0) {
+    return null;
+  }
+
+  const gesture: Gesture =
+    op.kind === 'transpose'
+      ? { kind: 'move', items, deltaTicks: 0, deltaKeys: op.keys, copy: false }
+      : op.kind === 'duplicate'
+        ? { kind: 'move', items, deltaTicks: op.ticks, deltaKeys: 0, copy: true }
+        : op.kind === 'quantize'
+          ? { kind: 'quantize', items, snap: op.snap }
+          : { kind: op.kind, items };
+  return commit(request, gesture, strip.items[items[0]].frame);
 }
 
 /** The tracker writes over what is there, as a tracker does. */
@@ -60,7 +109,7 @@ export function trackerEdit(request: TrackerEditRequest): Edit[] | Refusal | nul
 
   switch (key.kind) {
     case 'note':
-      return typeNote(request, notes, starting, key.written);
+      return typeNote(request, notes, starting, key.written, key.instrument ?? null);
 
     case 'off':
       if (starting) {
@@ -116,8 +165,8 @@ function soundings(strip: Strip): Sounding[] {
  * A note typed on the row.
  *
  * Over a note starting there, it takes that note's pitch and keeps its length
- * and the commands written before it; a drum has no pitch to move, so it is
- * written over instead. Anywhere else the new note lasts until the next thing
+ * and the commands written before it; a drum has no pitch to move, and a note
+ * changing instrument needs its `@` written, so both are written over instead. Anywhere else the new note lasts until the next thing
  * the channel does — the next note, the note-off of the one it cuts short, a
  * loop pass, the loop point — or one row past the end of the song.
  */
@@ -126,9 +175,12 @@ function typeNote(
   notes: readonly Sounding[],
   starting: Sounding | null,
   written: number,
+  instrument: number | null,
 ): Edit[] | Refusal | null {
   const { strip, tick } = request;
-  if (starting?.item.drum === null) {
+  const drum = instrument !== null && isDrum(instrument) ? instrument : null;
+  const prefix = instrument !== null && drum === null ? instrument : null;
+  if (starting?.item.drum === null && instrument === null) {
     const keys = written - starting.item.written;
     return keys === 0
       ? null
@@ -147,7 +199,8 @@ function typeNote(
     startTick: at - base,
     ticks,
     written,
-    drum: null,
+    drum,
+    ...(prefix === null ? {} : { instrument: prefix }),
   });
 
   // A long note can run into something the planner will not write over — a
@@ -276,7 +329,7 @@ function previousInFrame(strip: Strip, index: number): StripItem | null {
 
 /** A gesture planned in overwrite mode and written out. */
 function commit(
-  request: TrackerEditRequest,
+  request: Pick<TrackerEditRequest, 'strip' | 'context'>,
   gesture: Gesture,
   held: number,
 ): Edit[] | Refusal | null {

@@ -7,7 +7,7 @@
  * pointers the moment one voice reads its `$00` (`main.asm:L_0C01`, `Music.cpp:3209`).
  */
 
-import { spellDuration, spellRest } from '@amk/core/mml-text';
+import { spellDuration, spellTied } from '@amk/core/mml-text';
 import type { NoteAddress } from '@amk/core/types';
 import { commandStartingAt } from '@amk/tokens';
 import { type Edit, insertAt, spliceOut, spliceRange } from '@amk/tokens/edits';
@@ -56,7 +56,7 @@ function pad(song: CompiledSong): Fix[] {
 
     // A channel already ending on a rest has that rest lengthened rather than a second beside it.
     const tail = tails[channel];
-    const rest = spellRest(longest - ticks + (tail.rest?.ticks ?? 0), lengths.version);
+    const rest = spellTied(longest - ticks + (tail.rest?.ticks ?? 0), lengths.version);
     if (rest === null) {
       return [];
     }

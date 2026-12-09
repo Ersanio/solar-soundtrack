@@ -3,19 +3,21 @@
 import "../localize";
 import { commandTimeline } from "../../web/src/app/state/command-timeline";
 import type { PlaceContext } from "../../web/src/app/editor/views/piano-roll/percussion";
-import { isRefusal } from "../../web/src/app/editor/views/piano-roll/refusal";
+import { isRefusal, type Refusal } from "../../web/src/app/editor/views/piano-roll/refusal";
+import type { EditContext } from "../../web/src/app/editor/views/piano-roll/roll-edit";
+import type { Strip } from "../../web/src/app/editor/views/piano-roll/roll-strip";
 import { type TrackerKey, trackerEdit } from "../../web/src/app/editor/views/tracker/tracker-edit";
 import {
 	type CellEffect,
 	commandText,
 	effectsOf,
-	hexValue,
 	notesByChannel,
 	type PatternGrid,
 	patternsOf,
 	rowsOf,
 } from "../../web/src/app/editor/views/tracker/tracker-rows";
 import type { WalkNote } from "@amk/spc/song-walk";
+import type { Edit } from "@amk/tokens/edits";
 import { check } from "../harness";
 import { apply, type Built, build, introOf, playable, strip, tailsOf } from "../pianorolltest/support";
 
@@ -57,9 +59,8 @@ export function read(source: string, rowTicks = 12, patternRows = 16): Reading |
 /**
  * One channel down one pattern, a row to an entry: the note's name (`>` where it
  * starts inside the row, `+n` where more start there), `OFF` for a note-off, `|`
- * where a note sounds on, `.` for silence; then the instrument and volume
- * columns in hex, `..` where empty; then each other command as written. Empty
- * fields at a row's end are left off, so a row with no commands is its note alone.
+ * where a note sounds on, `.` for silence; then each command as written, so a
+ * row with no commands is its note alone.
  */
 export function column(reading: Reading, channel: number, pattern = 0): string[] {
 	const rows = rowsOf({ ...reading, pattern });
@@ -72,9 +73,8 @@ export function column(reading: Reading, channel: number, pattern = 0): string[]
 				: cell.sustain
 					? "|"
 					: ".";
-		const field = (effect: CellEffect | null): string => (effect ? hexValue(effect.command) : "..");
 		const effects = cell.effects.map((effect) => commandText(reading.source, effect.command));
-		return [name, field(cell.instrument), field(cell.volume), ...effects].join(" ").replace(/( \.\.)+$/, "");
+		return [name, ...effects].join(" ");
 	});
 }
 
@@ -118,6 +118,8 @@ export interface KeyExpectation {
 	contains?: string | readonly string[];
 	/** The song plays for this many ticks afterwards. */
 	playsFor?: number;
+	/** The instrument each of the channel's notes plays on afterwards, off the walk. */
+	instruments?: readonly (number | null)[];
 }
 
 /**
@@ -133,6 +135,30 @@ export function expectKey(
 	key: TrackerKey,
 	want: KeyExpectation,
 ): void {
+	expectEdit(
+		name,
+		source,
+		channel,
+		(bar, context) => trackerEdit({ strip: bar, context, tick: at.tick, end: at.tick + (at.rowTicks ?? 12), key }),
+		want,
+	);
+}
+
+/** What a writer is handed: the channel's strip and the context a tracker key plans against. */
+export type EditWriter = (
+	bar: Strip,
+	context: Omit<EditContext, "strip" | "frame">,
+	source: string,
+) => readonly Edit[] | Refusal | null;
+
+/** {@link expectKey} for any writer: what it wrote compiled and walked, every other channel unmoved. */
+export function expectEdit(
+	name: string,
+	source: string,
+	channel: number,
+	write: EditWriter,
+	want: KeyExpectation,
+): void {
 	const before = build(source);
 	if (typeof before === "string") {
 		check(`${name}: compiles to begin with`, false, before);
@@ -145,9 +171,9 @@ export function expectKey(
 		return;
 	}
 
-	const outcome = trackerEdit({
-		strip: bar,
-		context: {
+	const outcome = write(
+		bar,
+		{
 			source,
 			targetAMKVersion: before.result.stats?.targetAMKVersion ?? 4,
 			songTargetProgram: before.result.stats?.songTargetProgram ?? 0,
@@ -156,10 +182,8 @@ export function expectKey(
 			channels: tailsOf(source, before),
 			inForce: before.inForce,
 		},
-		tick: at.tick,
-		end: at.tick + (at.rowTicks ?? 12),
-		key,
-	});
+		source,
+	);
 
 	if (want.nothing || want.refused) {
 		const what = outcome === null ? "nothing" : isRefusal(outcome) ? `refused: ${outcome.refused}` : "edits";
@@ -192,6 +216,17 @@ export function expectKey(
 			`${name}: the channel plays what the key asked`,
 			got.join(" ") === want.plays.join(" "),
 			`want ${want.plays.join(" ")}\n        got  ${got.join(" ")}\n        text ${JSON.stringify(after)}`,
+		);
+	}
+
+	if (want.instruments) {
+		const got = rebuilt.timeline.notes.filter((note) => note.channel === channel).map((note) => note.state.instrument);
+		check(
+			`${name}: the notes play on the instruments asked`,
+			got.join() === want.instruments.join(),
+			`want ${want.instruments.join()}
+        got  ${got.join()}
+        text ${JSON.stringify(after)}`,
 		);
 	}
 
