@@ -863,7 +863,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `state-and-editor.md`
 
-- `source-view.ts` (300+ lines) — The MML source, as a CodeMirror view.
+- `source-view.ts` (500+ lines) — The MML source, as a CodeMirror view.
 
 ## web/src/app/editor/views/tracker
 

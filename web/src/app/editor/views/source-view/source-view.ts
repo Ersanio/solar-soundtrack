@@ -38,6 +38,7 @@ import { EditorStore } from '../../../state/editor-store';
 import { Playback } from '../../../state/playback';
 import { clamp } from '../../../util/math';
 import { CommandPalette } from '../../command-palette/command-palette';
+import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
 import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { commandHover } from '../../codemirror/command-hover';
 import { mmlLanguage } from '../../codemirror/mml-language';
@@ -92,6 +93,9 @@ export class SourceView {
     wrapOff: $localize`:@@source.wrap.off.title:source.wrap.off.title`,
   };
 
+  /** Why the last `Ctrl`+`L` wrapped nothing, until the text or the caret moves. */
+  protected readonly loopRefusal = signal<string | null>(null);
+
   /** Whether the pane is showing this view. A hidden view cannot be measured. */
   readonly active = input(false);
 
@@ -125,6 +129,15 @@ export class SourceView {
                 return true;
               },
             },
+            // Before defaultKeymap too, which binds Mod-l to selectLine: the
+            // roll and the tracker wrap a selection in a loop with it.
+            {
+              key: 'Mod-l',
+              run: (view) => {
+                this.wrapLoop(view);
+                return true;
+              },
+            },
             // Tab inserts; Shift-Tab stays unbound so keyboard focus can
             // escape backwards.
             { key: 'Tab', run: insertTab },
@@ -151,6 +164,7 @@ export class SourceView {
             }
 
             if (update.docChanged || update.selectionSet) {
+              this.loopRefusal.set(null);
               const main = update.state.selection.main;
               this.store.caret.set(main.head);
               this.store.selection.set({ start: main.from, end: main.to });
@@ -311,6 +325,24 @@ export class SourceView {
       const spans = this.store.unreachableSpans();
       untracked(() => this.view.dispatch({ effects: setUnreachable.of(spans) }));
     });
+  }
+
+  /** `Ctrl`+`L`: the selected text wrapped in a loop, as the command palette's loop button does. */
+  private wrapLoop(view: EditorView): void {
+    const main = view.state.selection.main;
+    const verdict = wrapVerdict({
+      source: this.store.source(),
+      index: this.store.tokens(),
+      reading: this.store.loops(),
+      run: main.to > main.from ? { start: main.from, end: main.to } : null,
+      want: 'loop',
+    });
+    if (!isWrap(verdict)) {
+      this.loopRefusal.set(verdict.refused);
+      return;
+    }
+
+    this.requests.applyAll(wrapEdits(verdict), wrapSelection(verdict));
   }
 
   /**

@@ -12,7 +12,13 @@
   <!-- The same pair the roll's toolbar carries. -->
   <amk-history-buttons />
 
-  <span class="text-ink-muted ml-auto font-mono text-xs">{{ store.caretLabel() }}</span>
+  <!-- Why Ctrl+L wrapped nothing, beside the caret it was asked at. -->
+  @if (loopRefusal(); as reason) {
+    <span class="text-danger ml-auto truncate text-xs">{{ reason }}</span>
+  }
+  <span class="text-ink-muted font-mono text-xs" [class.ml-auto]="loopRefusal() === null">
+    {{ store.caretLabel() }}
+  </span>
 </amk-toolbar>
 
 <!-- Above the editor rather than beside it: what it writes lands at the caret, or
