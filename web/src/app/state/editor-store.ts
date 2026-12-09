@@ -33,6 +33,7 @@ import { readAheadHangs, readAheadMisreads } from './read-ahead-hang';
 import { silentNotes } from './silent-notes';
 import { repeatSettings, repeatTempo } from './repeat-carry';
 import { caretPosition, downloadBlob, errorMessage } from '../util/format';
+import { storedZip } from '../util/zip';
 import { dropHeld, keepDraft, openDraft, parsing, settleDraft } from './draft-guard';
 import { DriverStore } from './driver-store';
 import { SAMPLE_SONG } from './sample-song';
@@ -544,6 +545,29 @@ export class EditorStore {
   readonly canCompile = computed(() => this.drivers.ready());
   readonly canDownload = computed(() => this.result()?.ok === true && this.result()?.data !== null);
 
+  /**
+   * The song's own files: every upload or replaced file the song asks for, which a porter takes to
+   * AddmusicK beside the MML. A bank counts where the song asks for any of its slots.
+   */
+  readonly songFiles = computed(() => {
+    const requested = this.result()?.stats?.sampleNames ?? [];
+    return this.library
+      .files()
+      .filter(
+        (file) =>
+          file.source !== 'stock' &&
+          file.error === null &&
+          requested.some(
+            (name) => name === file.name || (file.kind === 'bank' && name.startsWith(file.name)),
+          ),
+      );
+  });
+
+  /** The name every export of this song shares, before its extension. */
+  readonly fileStem = computed(() =>
+    spcFilename(this.result()?.stats?.tags ?? {}).replace(/\.spc$/, ''),
+  );
+
   constructor() {
     // Sanctioned effect: the draft guard's mark is cleared once the compile has
     // caught up with the document, or once there is no driver to compile with.
@@ -709,6 +733,31 @@ export class EditorStore {
     this.override.set({
       kind: 'ok',
       text: $localize`:@@status.spc-written-bytes:status.spc-written-bytes ${spc.length.toLocaleString()}:count:`,
+    });
+  }
+
+  /** The MML, the `.spc` and the song's own samples under `samples/`, as AddmusicK lays them out. */
+  downloadZip(): void {
+    this.compileNow();
+    const spc = this.assembleSpc();
+    if (!spc) {
+      this.override.set({
+        kind: 'error',
+        text: $localize`:@@status.cannot-export-song-has-errors:status.cannot-export-song-has-errors`,
+      });
+      return;
+    }
+
+    const stem = this.fileStem();
+    const files = [
+      { name: `${stem}.txt`, bytes: new TextEncoder().encode(this.source()) },
+      { name: `${stem}.spc`, bytes: spc },
+      ...this.songFiles().map((file) => ({ name: `samples/${file.name}`, bytes: file.bytes })),
+    ];
+    downloadBlob(`${stem}.zip`, storedZip(files));
+    this.override.set({
+      kind: 'ok',
+      text: $localize`:@@status.zip-written-files:status.zip-written-files ${files.length}:count:`,
     });
   }
 

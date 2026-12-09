@@ -9,6 +9,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '9 December 2026',
+    items: ['Export .zip: the MML, the .spc and the samples the song uses'],
+  },
+  {
     date: '8 December 2026',
     items: ['Tracker view, beside the piano roll'],
   },

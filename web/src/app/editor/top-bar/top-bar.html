@@ -46,6 +46,16 @@
     <amk-icon-file-export menuTrigger />
     <span i18n="@@topbar.export" menuTrigger class="max-2xl:hidden">topbar.export</span>
 
+    <button
+      amk-button
+      variant="ghost"
+      size="sm"
+      i18n-title="@@topbar.export.zip.title"
+      title="topbar.export.zip.title"
+      (click)="store.downloadZip()"
+    >
+      <span i18n="@@topbar.export.zip">topbar.export.zip</span>
+    </button>
     <button amk-button variant="ghost" size="sm" [disabled]="wav.running()" (click)="wav.export()">
       <span i18n="@@topbar.export.wav">topbar.export.wav</span>
     </button>

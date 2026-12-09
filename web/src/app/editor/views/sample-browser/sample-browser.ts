@@ -55,23 +55,7 @@ export class SampleBrowser {
     this.rejected.set(await this.library.upload(files));
   }
 
-  /**
-   * The song's own files: every upload or replaced file the song asks for, which a porter takes to
-   * AddmusicK beside the MML. A bank counts where the song asks for any of its slots.
-   */
-  protected readonly songFiles = computed(() => {
-    const requested = [...this.requested()];
-    return this.library
-      .files()
-      .filter(
-        (file) =>
-          file.source !== 'stock' &&
-          file.error === null &&
-          requested.some(
-            (name) => name === file.name || (file.kind === 'bank' && name.startsWith(file.name)),
-          ),
-      );
-  });
+  protected readonly songFiles = this.editor.songFiles;
 
   protected downloadSongFiles(): void {
     const files = this.songFiles();
@@ -79,9 +63,8 @@ export class SampleBrowser {
       return;
     }
 
-    const title = (this.editor.result()?.stats?.tags.title ?? 'song').replace(/[^w.-]+/g, '_');
     downloadBlob(
-      `${title} samples.zip`,
+      `${this.editor.fileStem()} samples.zip`,
       storedZip(files.map((file) => ({ name: file.name, bytes: file.bytes }))),
     );
   }
