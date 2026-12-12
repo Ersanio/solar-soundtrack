@@ -1709,7 +1709,6 @@
     "theme.token.wells-and-the-hex-dump.hint": "Wells and the hex dump",
     "theme.warm-grey": "Warm grey",
     "topbar.app-name": "Solar Soundtrack",
-    "topbar.aram.aram": "ARAM",
     "topbar.aram.percent-free": "{$percent}% free",
     "topbar.commit.title": "Commit {$COMMIT}",
     "topbar.docs": "Docs",

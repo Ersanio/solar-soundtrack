@@ -3,11 +3,6 @@
   class="hover:bg-control/10 flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md px-1.5"
   (click)="requests.revealSection.set('build')"
 >
-  <span
-    i18n="@@topbar.aram.aram"
-    class="text-ink-muted text-[11px] font-semibold tracking-wide uppercase max-xl:hidden"
-    >topbar.aram.aram</span
-  >
   <span class="relative block w-28">
     <amk-aram-bar [segments]="segments()" [height]="28" />
     <!-- Outlined in the darkest surface, so it reads over the pale fills and the dark free one alike. -->
