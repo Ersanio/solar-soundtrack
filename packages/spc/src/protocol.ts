@@ -66,6 +66,11 @@ export type ToWorklet =
 	 */
 	| { type: "mute"; mask: number }
 	/**
+	 * Hear only the echo: the DSP's main volume is held at 0 (`SpcCore.holdMainVolume`).
+	 * Held across loads, as the mute mask is.
+	 */
+	| { type: "echoOnly"; on: boolean }
+	/**
 	 * Start or stop posting {@link VoiceCapture}s. Off by default: a capture is
 	 * read a frame at a time, which is only worth doing while something on the
 	 * page is drawing it. Held across loads, as the mute mask is.

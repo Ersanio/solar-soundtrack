@@ -27,6 +27,7 @@ section("the record pointer");
 		customInstruments: [],
 		truncated: false,
 		problems: [],
+		echoHeard: false,
 	});
 	const at = (tempo: number, tick: number): TempoChange => ({ tick, tempo, fadeTicks: 0, address: 0, repeats: false });
 	const near = (got: number, want: number): boolean => Math.abs(got - want) < EPSILON;

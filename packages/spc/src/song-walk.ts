@@ -1564,6 +1564,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 		customInstruments,
 		truncated,
 		problems,
+		echoHeard: echoHeardIn(songChanges, ticks),
 	};
 
 	function empty(reason: string[]): SongTimeline {
@@ -1584,6 +1585,7 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
 			customInstruments: [],
 			truncated: false,
 			problems: [...problems, ...reason],
+			echoHeard: false,
 		};
 	}
 
@@ -1658,6 +1660,28 @@ export function walkSong(song: Uint8Array, aramAddress: number): SongTimeline {
  * playback, the extra music dropped in silence.
  */
 const CODE_UNREACHABLE = "SST0500";
+
+/**
+ * {@link SongTimeline.echoHeard}: the song's `echo` setting folded in driver order, cut where the
+ * pass is. It is `[channels, volL, volR, writes, …]`, and `UNSET` is -1, so a volume read as
+ * `> 0` treats one the song never set as the silence the driver boots with.
+ */
+function echoHeardIn(changes: readonly SongChange[], passTicks: number): boolean {
+	let echo = songStart().echo.values;
+	for (const { tick, change } of changes) {
+		if (change.setting !== "echo" || (passTicks > 0 && tick >= passTicks)) {
+			continue;
+		}
+
+		echo = change.apply(echo);
+		const [channels, left, right, writes] = echo;
+		if (channels > 0 && (left > 0 || right > 0) && writes === 1) {
+			return true;
+		}
+	}
+
+	return false;
+}
 
 /** Spoken lists read better than comma-joined ones in a sentence. */
 function listOf(names: string[]): string {

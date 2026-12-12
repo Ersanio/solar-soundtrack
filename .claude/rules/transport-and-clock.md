@@ -124,6 +124,11 @@ That is a wall clock going in and a tick coming out, once per frame, and still n
 nothing looks a second up in the clock's table, and a key's tick is the pointer carried to the
 moment the key was pressed.
 
+**Echo only moves nothing either.** The mixer's toggle holds the DSP's `MVOL` at 0
+(`SpcCore.holdMainVolume`, `packages/spc/CLAUDE.md`): the driver never sees it, so the tick
+rate and the clock measurement are what they are without it, and the worklet, the previewer and
+the Song Inspector's analysis all hold it the way they hold the mute mask.
+
 **Audio Visualization reads the worklet without moving it.** A `capture` renders the same bytes a
 frame at a time and posts each voice's waveform; the tick count still runs once a 32-frame block, so
 nothing about the playhead changes with it on, and a seek starts the captures afresh

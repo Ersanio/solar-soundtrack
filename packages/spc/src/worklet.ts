@@ -164,6 +164,10 @@ class SpcProcessor extends AudioWorkletProcessor {
 					}
 
 					break;
+				case "echoOnly":
+					// The host holds it across loads, so there is nothing to re-apply.
+					this.core?.holdMainVolume(message.on);
+					break;
 				case "capture":
 					this.capturing = message.on;
 					this.capturePostedAt = -1;
@@ -323,9 +327,8 @@ class SpcProcessor extends AudioWorkletProcessor {
 
 		const regs = core.dspRegisters();
 		const volumes = new Int8Array(VOICES * 2 + 2);
+		// The main volume pair too, as the song wrote it.
 		core.voiceVolumes(volumes);
-		volumes[VOICES * 2] = regs[DspReg.MainVolumeL];
-		volumes[VOICES * 2 + 1] = regs[DspReg.MainVolumeR];
 
 		const srcn = new Uint8Array(VOICES);
 		for (let voice = 0; voice < VOICES; voice++) {

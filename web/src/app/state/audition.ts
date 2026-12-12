@@ -383,6 +383,7 @@ export class Audition {
         // preview around the mixer. The target's own bit is never set — a
         // silenced channel was refused above.
         silenced: this.mixer.silenced(),
+        echoOnly: this.mixer.echoOnly(),
       },
     };
   }
@@ -419,6 +420,7 @@ export class Audition {
         atTicks: Math.max(0, Math.round(request.tick)),
         ticks,
         silenced: this.mixer.silenced(),
+        echoOnly: this.mixer.echoOnly(),
       },
     });
   }

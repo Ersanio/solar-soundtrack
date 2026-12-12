@@ -197,6 +197,7 @@ export class Playback {
     // goes straight to APU RAM and every channel goes on being played, so
     // nothing is rebuilt and playback does not break stride.
     effect(() => this.player.setMute(this.mixer.silenced()));
+    effect(() => this.player.setEchoOnly(this.mixer.echoOnly()));
 
     this.player.onPosition = (songTicks) =>
       this.songTicks.set({ ticks: songTicks, at: performance.now() });

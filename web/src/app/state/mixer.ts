@@ -1,5 +1,6 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, computed, inject, linkedSignal, signal } from '@angular/core';
 
+import type { SongTimeline } from '@amk/spc/song-walk';
 import { EditorStore } from './editor-store';
 import { type ChannelState, channelStates, silencedMask } from './transport-view';
 
@@ -68,8 +69,28 @@ export class Mixer {
     ),
   );
 
+  /**
+   * Only the echo is heard: the DSP's main volume is held at 0 and every voice still sends to the
+   * echo. A silenced voice sends nothing, so with a solo this is one channel's echo alone.
+   */
+  private readonly echoOnlyOn = signal(false);
+
+  /**
+   * The song has an echo to hear alone (`SongTimeline.echoHeard`). Held through a compile that
+   * fails, so a typo does not flip playback between dry and echo-only.
+   */
+  readonly echoAvailable = linkedSignal<SongTimeline | null, boolean>({
+    source: this.editor.timeline,
+    computation: (timeline, previous) => timeline?.echoHeard ?? previous?.value ?? false,
+  });
+
+  /** What is applied: off while the song has no echo, and back on if it gets one again. */
+  readonly echoOnly = computed(() => this.echoOnlyOn() && this.echoAvailable());
+
   readonly isSoloing = computed(() => this.soloedChannel() !== null);
-  readonly hasChannelOverrides = computed(() => this.mutedMask() !== 0 || this.isSoloing());
+  readonly hasChannelOverrides = computed(
+    () => this.mutedMask() !== 0 || this.isSoloing() || this.echoOnly(),
+  );
 
   /** Ignored while a channel is soloed, where the mute buttons are disabled. */
   toggleMute(channel: number): void {
@@ -93,9 +114,14 @@ export class Mixer {
     }
   }
 
-  /** Drops every mute and any solo, so the whole song is heard again. */
+  toggleEchoOnly(): void {
+    this.echoOnlyOn.update((on) => !on);
+  }
+
+  /** Drops every mute, any solo and echo-only, so the whole song is heard again. */
   clearChannels(): void {
     this.mutedMask.set(0);
     this.soloedChannel.set(null);
+    this.echoOnlyOn.set(false);
   }
 }

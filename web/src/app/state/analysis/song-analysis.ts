@@ -146,7 +146,8 @@ function echoRms(aram: Uint8Array, regs: Uint8Array): number {
 }
 
 /**
- * Plays `spc` for one pass of `passTicks` with the voices in `mask` muted, and reads it.
+ * Plays `spc` for one pass of `passTicks` with the voices in `mask` muted, and only the echo heard
+ * where `echoOnly` is set, and reads it.
  * `progress` is told how far through the pass it is, 0 to 1, a few times a second.
  */
 export function analyseSong(
@@ -154,6 +155,7 @@ export function analyseSong(
   spc: Uint8Array,
   passTicks: number,
   mask: number,
+  echoOnly = false,
   progress: (fraction: number) => void = () => {},
 ): SongAnalysis {
   const pass = Math.max(1, passTicks);
@@ -196,6 +198,8 @@ export function analyseSong(
 
   core.loadSpc(spc);
   core.muteVoices(mask);
+  // Set either way: the hold outlives a load, and this core is shared with the next request.
+  core.holdMainVolume(echoOnly);
 
   const tick = createTickPhase();
   let voice = -1;
@@ -222,9 +226,8 @@ export function analyseSong(
     rendered += POLL_BLOCK_FRAMES;
 
     const regs = core.dspRegisters();
+    // The main volume pair too, as the song wrote it: echo-only takes the dry mix, not the voices.
     core.voiceVolumes(volumes);
-    volumes[16] = (regs[DspReg.MainVolumeL] << 24) >> 24;
-    volumes[17] = (regs[DspReg.MainVolumeR] << 24) >> 24;
     for (let v = 0; v < VOICES; v++) {
       gains[v] = heardGain(volumes, v);
       blockPower[v] = 0;

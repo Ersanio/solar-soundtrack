@@ -33,6 +33,19 @@
   </div>
 }
 
+@if (mixer.echoAvailable()) {
+  <button
+    amk-toggle
+    title="mixer.echo-only.title"
+    i18n="@@mixer.echo-only"
+    i18n-title="@@mixer.echo-only.title"
+    [pressed]="mixer.echoOnly()"
+    (click)="mixer.toggleEchoOnly()"
+  >
+    mixer.echo-only
+  </button>
+}
+
 <button
   i18n="@@mixer.reset"
   amk-button

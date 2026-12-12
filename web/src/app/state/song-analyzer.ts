@@ -38,18 +38,26 @@ export class SongAnalyzer {
   readonly progress = signal(0);
 
   /** What the standing analysis was made from. */
-  private readonly madeFrom = signal<{ result: CompileResult; mask: number } | null>(null);
+  private readonly madeFrom = signal<{
+    result: CompileResult;
+    mask: number;
+    echoOnly: boolean;
+  } | null>(null);
   /** The standing analysis is of a different compile or a different mute than the one in front. */
   readonly stale = computed(() => {
     const made = this.madeFrom();
-    return made?.result !== this.editor.result() || made.mask !== this.mixer.silenced();
+    return (
+      made?.result !== this.editor.result() ||
+      made.mask !== this.mixer.silenced() ||
+      made.echoOnly !== this.mixer.echoOnly()
+    );
   });
 
   private readonly watchers = signal(0);
   private worker: Worker | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private token = 0;
-  private asked: { result: CompileResult; mask: number } | null = null;
+  private asked: { result: CompileResult; mask: number; echoOnly: boolean } | null = null;
 
   constructor() {
     // Sanctioned effect: driving the worker, an imperative sink.
@@ -57,7 +65,8 @@ export class SongAnalyzer {
       const watched = this.watchers() > 0;
       const result = this.editor.result();
       const mask = this.mixer.silenced();
-      untracked(() => this.schedule(watched, result, mask));
+      const echoOnly = this.mixer.echoOnly();
+      untracked(() => this.schedule(watched, result, mask, echoOnly));
     });
 
     inject(DestroyRef).onDestroy(() => {
@@ -79,7 +88,12 @@ export class SongAnalyzer {
     };
   }
 
-  private schedule(watched: boolean, result: CompileResult | null, mask: number): void {
+  private schedule(
+    watched: boolean,
+    result: CompileResult | null,
+    mask: number,
+    echoOnly: boolean,
+  ): void {
     clearTimeout(this.timer);
     const passTicks = result?.stats ? result.stats.introTicks + result.stats.loopTicks : 0;
     if (!watched || !result?.ok || passTicks <= 0 || typeof Worker === 'undefined') {
@@ -87,17 +101,17 @@ export class SongAnalyzer {
     }
 
     const made = this.asked ?? this.madeFrom();
-    if (made?.result === result && made.mask === mask) {
+    if (made?.result === result && made.mask === mask && made.echoOnly === echoOnly) {
       return;
     }
 
     // Nothing to show yet is worth no wait at all; a new compile waits out the typing.
     const delay =
       this.latest() === null ? 0 : made?.result === result ? MUTE_IDLE_MS : COMPILE_IDLE_MS;
-    this.timer = setTimeout(() => this.analyse(result, passTicks, mask), delay);
+    this.timer = setTimeout(() => this.analyse(result, passTicks, mask, echoOnly), delay);
   }
 
-  private analyse(result: CompileResult, passTicks: number, mask: number): void {
+  private analyse(result: CompileResult, passTicks: number, mask: number, echoOnly: boolean): void {
     const spc = this.editor.assembleSpc();
     if (!spc || this.editor.result() !== result) {
       return;
@@ -106,7 +120,7 @@ export class SongAnalyzer {
     try {
       this.worker ??= this.startWorker();
       this.token++;
-      this.asked = { result, mask };
+      this.asked = { result, mask, echoOnly };
       this.running.set(true);
       this.progress.set(0);
       this.worker.postMessage({
@@ -114,6 +128,7 @@ export class SongAnalyzer {
         spc,
         passTicks,
         mask,
+        echoOnly,
         // Resolved here for the reason `ClockMeasurer` gives.
         wasmUrl: new URL('player/spc.wasm', document.baseURI).href,
       } satisfies AnalyseRequest);
@@ -146,7 +161,12 @@ export class SongAnalyzer {
       }
 
       // A newer compile or mask may have arrived while this one ran.
-      this.schedule(this.watchers() > 0, this.editor.result(), this.mixer.silenced());
+      this.schedule(
+        this.watchers() > 0,
+        this.editor.result(),
+        this.mixer.silenced(),
+        this.mixer.echoOnly(),
+      );
     };
 
     worker.onerror = () => {

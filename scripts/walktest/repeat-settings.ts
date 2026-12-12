@@ -418,3 +418,27 @@ section("a setting that carries over into the repeat is reported");
 		);
 	}
 }
+
+// ---------------------------------------------------------------------------
+section("the echo is heard only with $EF and $F1 both in force");
+// ---------------------------------------------------------------------------
+{
+	// `SongTimeline.echoHeard`, which decides whether the mixer offers Echo only.
+	const heard = (setup: string, tail = "") => build(`#amk 4\n${setup}\n#0 o4 c4 d4 e4 f4${tail}\n`).timeline.echoHeard;
+	const ef = "$EF $01 $30 $30";
+	const f1 = "$F1 $04 $50 $00";
+
+	check("$EF with $F1 is heard", heard(`${ef} ${f1}`));
+	check("$F1 before $EF is heard as well", heard(`${f1} ${ef}`));
+	check("$EF alone is not, buffer writes being off", !heard(ef));
+	check("$F1 alone is not, nothing sending", !heard(f1));
+	check("an $EF sending no voice is not", !heard(`$EF $00 $30 $30 ${f1}`));
+	check("an $EF at no volume is not", !heard(`$EF $01 $00 $00 ${f1}`));
+	check("a voice put in by $F4 $03 is", heard(`$EF $00 $30 $30 ${f1}`, " $F4 $03 g4"));
+	check("a volume brought up by $F2 is", heard(`$EF $01 $00 $00 ${f1}`, " $F2 $10 $30 $30 g4"));
+	check("an $F0 later does not take it back", heard(`${ef} ${f1}`, " $F0 g4"));
+	check(
+		"an $EF past the shortest channel's end is not",
+		!build(`#amk 4\n${f1}\n#0 o4 c4\n#1 o4 c4 c4 ${ef} c4\n`).timeline.echoHeard,
+	);
+}

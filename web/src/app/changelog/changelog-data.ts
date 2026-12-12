@@ -9,6 +9,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '12 December 2026',
+    items: ['Add Echo only to the channel mixer: hear just the echo of the song'],
+  },
+  {
     date: '9 December 2026',
     items: [
       'Add docs link for Solar Soundtrack (finally)',

@@ -20,6 +20,8 @@ export interface AnalyseRequest {
   passTicks: number;
   /** The voices the mixer silences, muted in the DSP as the transport mutes them. */
   mask: number;
+  /** The mixer's echo-only listening, held in the DSP as the transport holds it. */
+  echoOnly: boolean;
   /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
@@ -30,10 +32,10 @@ export type AnalyseReply =
   | { token: number; type: 'failed'; message: string };
 
 addEventListener('message', (event: MessageEvent<AnalyseRequest>) => {
-  const { token, spc, passTicks, mask, wasmUrl } = event.data;
+  const { token, spc, passTicks, mask, echoOnly, wasmUrl } = event.data;
   void coreFor(wasmUrl)
     .then((emulator) => {
-      const analysis = analyseSong(emulator, spc, passTicks, mask, (fraction) =>
+      const analysis = analyseSong(emulator, spc, passTicks, mask, echoOnly, (fraction) =>
         postMessage({ token, type: 'progress', fraction } satisfies AnalyseReply),
       );
       postMessage(

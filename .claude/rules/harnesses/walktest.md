@@ -208,7 +208,11 @@ higher channel sets after `#0` reads its `q` at the loop start, while a song wit
 on `#amk 2` and up, whose leading `$FA $06 $01` puts it back each pass, and reported under
 `#amk 1`. Remote code a rest cannot run is judged at the loop's first note, held to the driver
 the same way: a rest runs no key-on code, and a type 3 keeps a voice on through the loop's first
-rest only under legato or on a channel the phrase change cuts short.
+rest only under legato or on a channel the phrase change cuts short. `echoHeard`, which decides
+whether the mixer offers Echo only, is folded from the same `echo` setting: true for `$EF` with
+`$F1` in either order, for a voice brought in by `$F4 $03` and a volume by `$F2`, and after an
+`$F0`; false for either command alone, an `$EF` sending no voice or at no volume, and one past
+the shortest channel's end.
 
 ### `malformed-data.ts`
 

@@ -526,4 +526,10 @@ export interface SongTimeline {
 	truncated: boolean;
 	/** Anything malformed, named. Empty on a well-formed song. */
 	problems: readonly string[];
+	/**
+	 * Whether the echo is heard at some point in the pass: a voice sending to it (`$EF`,
+	 * `$F4 $03`), a volume (`$EF`, `$F2`) and buffer writes on, which only `$F1` turns on
+	 * (`Commands.asm:491-503`). An `$F0` later does not take it back.
+	 */
+	echoHeard: boolean;
 }

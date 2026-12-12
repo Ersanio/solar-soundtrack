@@ -1101,6 +1101,8 @@
     "loops.title.remote": "Remote code",
     "loops.title.subloop": "Subloop",
     "mixer.channels": "Channels",
+    "mixer.echo-only": "Echo only",
+    "mixer.echo-only.title": "Hear only the echo: every channel's direct sound is taken out. A muted channel sends no echo either, so solo a channel to hear its echo alone",
     "mixer.mute.title": "Mute or unmute channel {$CHANNEL}",
     "mixer.reset": "Reset",
     "mixer.solo": "S",

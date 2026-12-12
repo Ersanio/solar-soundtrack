@@ -77,6 +77,10 @@ export const DspReg = {
 	EchoDelay: 0x7d,
 } as const;
 
+const MAIN_VOLUME_REGS = [DspReg.MainVolumeL, DspReg.MainVolumeR] as const;
+/** What the driver's boot writes to both sides of `MVOL` (`DefDSPValues`, `main.asm:3500`). */
+const DEFAULT_MAIN_VOLUME = 0x7f;
+
 /** Where {@link instantiate} found the DSP's state: heap addresses. */
 export interface DspLayout {
 	regs: number;
@@ -143,7 +147,9 @@ export interface SpcCore {
 	/**
 	 * The volume pair each voice is mixed at, left then right, as signed bytes
 	 * into `out[0..15]`: the DSP's own copy of `VxVOL`, which a mute holds at 0,
-	 * so a muted voice reads silent here as it is heard.
+	 * so a muted voice reads silent here as it is heard. Then, where `out` has room,
+	 * `MVOL` into `out[16..17]` as the song wrote it, which {@link holdMainVolume}
+	 * leaves standing: echo-only takes the dry mix away, not the voices.
 	 */
 	voiceVolumes(out: Int8Array): void;
 	/**
@@ -185,6 +191,19 @@ export interface SpcCore {
 	 * not muted is left as it is.
 	 */
 	unmuteOnNextWrite(voice: number): void;
+	/**
+	 * Holds the DSP's main volume (`MVOL`) at 0, so only the echo is heard: every
+	 * voice keeps its `VxVOL` and its echo send, and the dry mix is dropped. A
+	 * voice silenced by {@link muteVoices} sends no echo, since the DSP takes the
+	 * send after `VxVOL`.
+	 *
+	 * The driver writes `MVOL` only at boot (`main.asm:167-173`), and a song only
+	 * through `$F6`, so the hold is put back before every render, and the last
+	 * value either wrote comes back when it is released. It lives in the host and
+	 * not in the emulator, so it survives `loadSpc` and `restore`. Nothing the
+	 * driver reads changes: APU RAM runs as it does unheld (`audiotest`).
+	 */
+	holdMainVolume(on: boolean): void;
 	/**
 	 * The whole emulator as it stands, to be put back with {@link restore}.
 	 *
@@ -388,6 +407,25 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 		core.m(scratch, frames * SPC_CHANNELS);
 	};
 
+	/** `MVOL` as the driver or the song last wrote it; `DefDSPValues` until then. */
+	let mainHeld = false;
+	const mainVolume = [DEFAULT_MAIN_VOLUME, DEFAULT_MAIN_VOLUME];
+
+	/** Zeroes `MVOL` while it is held, keeping whatever was written since. */
+	const holdMain = (): void => {
+		if (!mainHeld || !dsp) {
+			return;
+		}
+
+		MAIN_VOLUME_REGS.forEach((reg, side) => {
+			const at = dsp!.regs + reg;
+			if (u8[at] !== 0) {
+				mainVolume[side] = u8[at];
+				u8[at] = 0;
+			}
+		});
+	};
+
 	const load = (spc: Uint8Array): void => {
 		const ptr = core.p(spc.length);
 		if (!ptr) {
@@ -550,6 +588,8 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 				load(spc);
 				dsp = findDsp(spc, aramAt);
 			}
+
+			mainVolume.fill(DEFAULT_MAIN_VOLUME);
 		},
 
 		skip(seconds: number): void {
@@ -560,6 +600,7 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 
 		renderView(frames: number): Int16Array {
 			reserve(frames);
+			holdMain();
 			const count = frames * SPC_CHANNELS;
 			core.m(scratch, count);
 			if (!audioView || audioFrames !== frames) {
@@ -577,6 +618,7 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 		renderVoices(frames: number, outx: Int8Array, at: number): Int16Array {
 			const { regs } = located();
 			reserve(frames);
+			holdMain();
 			const bytes = SPC_CHANNELS * 2;
 			let write = at;
 			for (let frame = 0; frame < frames; frame++) {
@@ -606,12 +648,18 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 		},
 
 		voiceVolumes(out: Int8Array): void {
-			const { voices } = located();
+			const { regs, voices } = located();
 			for (let voice = 0; voice < DSP_VOICES; voice++) {
 				const at = voices + voice * VOICE_STATE_SIZE + VOICE_VOLUME_AT;
 				out[voice * 2] = view.getInt32(at, true);
 				out[voice * 2 + 1] = view.getInt32(at + 4, true);
 			}
+
+			MAIN_VOLUME_REGS.forEach((reg, side) => {
+				const written = u8[regs + reg];
+				// Int8Array stores the byte as signed.
+				out[DSP_VOICES * 2 + side] = mainHeld && written === 0 ? mainVolume[side] : written;
+			});
 		},
 
 		aram(): Uint8Array {
@@ -651,6 +699,24 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 
 		unmuteOnNextWrite(voice: number): void {
 			view.setInt32(located().voices + voice * VOICE_STATE_SIZE + VOICE_ENABLED_AT, -1, true);
+		},
+
+		holdMainVolume(on: boolean): void {
+			mainHeld = on;
+			if (on) {
+				holdMain();
+				return;
+			}
+
+			// A restored snapshot can hold a zero the flag no longer knows about,
+			// so release puts back any side that reads 0 rather than trusting it.
+			if (dsp) {
+				MAIN_VOLUME_REGS.forEach((reg, side) => {
+					if (u8[dsp!.regs + reg] === 0) {
+						u8[dsp!.regs + reg] = mainVolume[side];
+					}
+				});
+			}
 		},
 
 		snapshot(): CoreSnapshot {

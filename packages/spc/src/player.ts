@@ -91,6 +91,7 @@ export class SpcPlayer {
 	private volume = 1;
 	private looping = false;
 	private muteMask = 0;
+	private echoOnly = false;
 	private capturing = false;
 	/**
 	 * Counts loads and seeks, so a position that was already in flight when the
@@ -194,6 +195,7 @@ export class SpcPlayer {
 		await context.resume();
 		this.post({ type: "loop", loop: this.looping });
 		this.post({ type: "mute", mask: this.muteMask });
+		this.post({ type: "echoOnly", on: this.echoOnly });
 		this.post({ type: "capture", on: this.capturing });
 	}
 
@@ -311,6 +313,14 @@ export class SpcPlayer {
 		this.muteMask = mask;
 		if (this.node) {
 			this.post({ type: "mute", mask });
+		}
+	}
+
+	/** Drops the dry mix so only the echo is heard; survives loads and seeks as the mute does. */
+	setEchoOnly(on: boolean): void {
+		this.echoOnly = on;
+		if (this.node) {
+			this.post({ type: "echoOnly", on });
 		}
 	}
 

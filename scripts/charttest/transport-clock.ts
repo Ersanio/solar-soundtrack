@@ -38,6 +38,7 @@ section("the transport's clock, over songs the compiler will not time");
 		customInstruments: [],
 		truncated,
 		problems: [],
+		echoHeard: false,
 	});
 
 	const at = (tempo: number, tick = 0): TempoChange => ({ tick, tempo, fadeTicks: 0, address: 0, repeats: false });

@@ -103,6 +103,20 @@ byte as unmuted, a fade with a `v` and a `q` every pass silent and then back at 
 a ringing note cut and restored, and the rate. `note-audition.ts` is the third caller, holding the
 mixer's mask through its fast-forward and muting the target while it hands the note over.
 
+**Echo only is the one register the driver may be beaten to.** A mute cannot keep a voice's echo:
+the DSP takes the echo send after `VxVOL`, and the fast core has the one `volume[2]` for both, so
+a dry-only mute of one channel would need a different binary. What it can do is drop the whole dry
+mix, and `SpcCore.holdMainVolume` does that by holding `MVOL` (`$0C`/`$1C`) at 0, which the core
+reads live from its register file. That is safe where `$0241+x` is not because the
+driver writes `MVOL` once, at boot (`DefDSPValues`, `main.asm:167-173`), and a song only through
+`$F6`; the hold is put back before every render and the last value written comes back on release.
+The host keeps it, not the heap, so it survives `loadSpc` and `restore` — a caller sharing a core
+sets it on every request. `voiceVolumes` reports `MVOL` as written, so the scopes still show the
+voices. The mixer offers it only where `SongTimeline.echoHeard` says the song's echo is ever on,
+sending and written, which the walk folds from the same `echo` setting `repeat-settings.ts` keeps.
+`audiotest` pins the hold: a song with no echo silent under it, one with echo not, and APU RAM byte
+for byte as unheld. `walktest` pins `echoHeard`.
+
 ## Reading a song without playing it
 
 `song-walk.ts` is the other half of that. `driver-state.ts` says where a voice _is_; this says what

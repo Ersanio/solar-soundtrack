@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 
 import { Button } from '../../shared/button/button';
+import { Toggle } from '../../shared/toggle/toggle';
 import { Mixer } from '../../state/mixer';
 import { CHANNEL_BG, CHANNEL_QUIET, CHANNEL_SCOPE, CHANNEL_WASH } from '../../util/channel-palette';
 
@@ -47,6 +48,8 @@ const ON_CHANNEL = 'text-(--on-ch) font-semibold';
  *
  * Toggling is immediate and costs no gap in playback. It reaches the note
  * previewer too, which refuses to sound a channel these buttons have silenced.
+ * Echo only drops the dry mix the same way (`SpcCore.holdMainVolume`), and is
+ * offered only on a song whose echo is heard (`SongTimeline.echoHeard`).
  *
  * Each strip wears its channel's own colour, so a note seen in the roll is
  * matched to its buttons by colour rather than by reading a digit, and a solo
@@ -58,7 +61,7 @@ const ON_CHANNEL = 'text-(--on-ch) font-semibold';
  */
 @Component({
   selector: 'amk-channel-mixer',
-  imports: [Button],
+  imports: [Button, Toggle],
   templateUrl: './channel-mixer.html',
   host: { class: 'border-edge flex flex-wrap items-center gap-2 border-t px-3 py-1.5' },
 })

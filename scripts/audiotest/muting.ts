@@ -1,7 +1,7 @@
 /**
  * `audiotest`: muting happens in the DSP and nowhere else — the driver never sees
  * it, nothing the song writes undoes it, and the mix, the song's speed, a ringing
- * note and unmuting all behave.
+ * note and unmuting all behave; and echo only drops the dry mix and nothing else.
  */
 
 import "../localize";
@@ -328,4 +328,75 @@ section("unmuting gives the channel its volume back");
 		Math.abs(rms(tail(restored)) - rms(tail(open))) < rms(tail(open)) * 0.1,
 		`${rms(tail(restored)).toFixed(5)} vs ${rms(tail(open)).toFixed(5)}`,
 	);
+}
+
+section("echo only drops the dry mix and nothing else");
+{
+	const music = "#0 t60 o4 v220 q7F @0 l8 [c d e f g4 e4]4\n";
+	const dry = compileToSpc(`#amk 4\n${music}`);
+	const wet = compileToSpc(`#amk 4\n$EF $FF $50 $50 $F1 $04 $60 $00\n${music}`);
+
+	/**
+	 * Renders with `MVOL` held over frames `heldFrom` to `heldTo`, then reads APU RAM. Set after
+	 * each block for the next, as the worklet sets it; the hold outlives the load, so it is set
+	 * for the first block before it.
+	 */
+	const render = (spc: Uint8Array, heldFrom: number, heldTo: number, mask = 0) => {
+		emu.holdMainVolume(heldFrom <= 0 && heldTo > 0);
+		const pcm = renderMuted(spc, 0, 96000, (frame) => {
+			emu.holdMainVolume(frame + BLOCK >= heldFrom && frame + BLOCK < heldTo);
+			return mask;
+		});
+		const aram = emu.aram().slice();
+		emu.holdMainVolume(false);
+		return { pcm, aram };
+	};
+
+	const always = (spc: Uint8Array, mask = 0) => render(spc, 0, Infinity, mask);
+
+	const dryHeld = always(dry);
+	check("a song with no echo is silent held", peak(dryHeld.pcm) === 0, `peak ${peak(dryHeld.pcm).toFixed(5)}`);
+
+	const wetOpen = render(wet, Infinity, Infinity);
+	const wetHeld = always(wet);
+	check("a song with echo is heard held", peak(wetHeld.pcm) > 0.02, `peak ${peak(wetHeld.pcm).toFixed(4)}`);
+	check(
+		"and quieter than with its dry mix",
+		rms(wetHeld.pcm) < rms(wetOpen.pcm),
+		`${rms(wetHeld.pcm).toFixed(5)} vs ${rms(wetOpen.pcm).toFixed(5)}`,
+	);
+	const differs = wetHeld.aram.findIndex((value, at) => value !== wetOpen.aram[at]);
+	check(
+		"APU RAM runs byte for byte as unheld, echo buffer and all",
+		differs < 0,
+		`$${differs.toString(16)}: ${wetHeld.aram[differs]} held vs ${wetOpen.aram[differs]} open`,
+	);
+
+	// The mute takes the voice's echo send with it: the DSP sends after VxVOL.
+	const mutedHeld = always(wet, 0b1);
+	check("a muted channel sends no echo", peak(mutedHeld.pcm) === 0, `peak ${peak(mutedHeld.pcm).toFixed(5)}`);
+
+	// Released partway: the dry mix comes back at the song's own level.
+	const released = render(dry, 0, 32000);
+	const dryOpen = render(dry, Infinity, Infinity);
+	const tail = (samples: Int16Array) => samples.subarray(48000 * SPC_CHANNELS);
+	check(
+		"released, the dry mix comes back as it was",
+		rms(tail(released.pcm)) === rms(tail(dryOpen.pcm)),
+		`${rms(tail(released.pcm)).toFixed(5)} vs ${rms(tail(dryOpen.pcm)).toFixed(5)}`,
+	);
+
+	// The voices are reported at the main volume the driver wrote, not the held 0.
+	emu.holdMainVolume(true);
+	renderMuted(dry, 0, 32000, () => 0);
+	const volumes = new Int8Array(18);
+	emu.voiceVolumes(volumes);
+	const regs = emu.dspRegisters();
+	check(
+		"voiceVolumes reports the driver's MVOL under the hold",
+		volumes[16] === 0x7f && volumes[17] === 0x7f && regs[0x0c] === 0 && regs[0x1c] === 0,
+		`${volumes[16]},${volumes[17]} reported, ${regs[0x0c]},${regs[0x1c]} in the DSP`,
+	);
+	emu.holdMainVolume(false);
+	check("and releasing puts the DSP's back", regs[0x0c] === 0x7f && regs[0x1c] === 0x7f, `${regs[0x0c]},${regs[0x1c]}`);
 }
