@@ -260,8 +260,12 @@ kept channels play (a library file only where the stock group does not already n
 - **Cuts.** The text is written one pass through an order at a time, each with its octave stated
   afresh, so a pass's text depends only on the driver state it starts under. A pass that comes round
   again in the same state is a label loop (`(n)[ … ]`, then `(n)` or `(n)k`), unless it or the pass
-  after it opens on a tie, which a loop's body cannot start or end on. `/` and the song's start
-  state the next note's settings ahead of everything (`SST0511`).
+  after it opens on a tie, which a loop's body cannot start or end on, or it strikes no note: a looped
+  silence is Finalize's to write. The passes written out between loops are one run, and a rest
+  directly after a rest, or a tie directly after a note or tie, is joined into it (`joinHeld`), so a
+  module that jumps from row to row still writes one length; under `q7F` the join keys off where
+  the pieces did. The piece a `$DD` follows is never joined, since the slide starts with it. `/` and
+  the song's start state the next note's settings ahead of everything (`SST0511`).
 
 `modtest`, `s3mtest`, `xmtest` and `ittest` pin all of it against the compiler and the walk, and seeded busy songs at
 several factors against the editor's diagnostics.

@@ -58,3 +58,56 @@ section("loops: repeated orders");
 	check("a pass that opens on a tie is written out", !/\(\d+\)\[\^/.test(imp.written.text), imp.written.text);
 	check("and raises nothing", problems(imp.song).length === 0, problems(imp.song).join("; "));
 }
+
+section("loops: a pass to each row");
+
+{
+	// Rows 0-7 of order 0 each jump to the next row of the same order (B00 with Dxx), so every row is a
+	// pass of its own: channel 1 holds a note across them and channel 2 rests through them.
+	const cells: [number, number, Cell][] = [[0, 0, { period: C2, sample: 1 }]];
+	for (let row = 0; row < 8; row++) {
+		cells.push([row, 2, { effect: 0x0b, param: 0 }], [row, 3, { effect: 0x0d, param: row + 1 }]);
+	}
+
+	cells.push([8, 1, { period: C2, sample: 2 }], [16, 0, { period: PERIODS[19], sample: 1 }]);
+	const after = pattern([
+		[0, 0, { period: C2, sample: 1 }],
+		[8, 1, { period: C2, sample: 2 }],
+	]);
+	const bytes = modBytes({ samples: SAMPLES, orders: [0, 1], patterns: [pattern(cells), after] });
+	/** The rests a channel writes before its first note. */
+	const restsBefore = (text: string, n: number): number => {
+		const tokens = text
+			.slice(text.indexOf(`#${n} `))
+			.split("\n")
+			.slice(1)
+			.join(" ")
+			.split(/\s+/);
+		const first = tokens.findIndex((t) => /^[a-g]/.test(t));
+		return tokens.slice(0, first).filter((t) => t.startsWith("r")).length;
+	};
+
+	for (const passLoops of [true, false]) {
+		const imp = imported(bytes, { passLoops });
+		const text = imp.written.text;
+		const mode = passLoops ? "pass loops" : "flat";
+		check(`${mode}: every row of the stretch is a pass`, imp.mod.play.segments.length >= 9);
+		check(`${mode}: no rest directly after a rest`, !/(^|\s)r[\d.=^]+\s+r[\d=]/m.test(text), text);
+		check(`${mode}: no tie directly after a note or tie`, !/(^|\s)([a-g][+-]?|\^)[\d.=^]+\s+\^/m.test(text), text);
+		check(`${mode}: channel 2 rests through the stretch in one rest`, restsBefore(text, 1) === 1, text);
+		check(`${mode}: no label loop of rests alone`, !/\(\d+\)\[\s*(r[\d.=^]+\s*)+\]/.test(text), text);
+		check(`${mode}: raises nothing`, problems(imp.song).length === 0, problems(imp.song).join("; "));
+		for (const channel of [0, 1]) {
+			const walked = played(imp.song, channel);
+			const expected = imp.mod.play.channels[channel].keyOn.flatMap((on, t) => (on ? [t * 2] : []));
+			check(
+				`${mode}: channel ${channel + 1}'s key-ons walked at their ticks`,
+				walked.map((n) => n.tick).join() === expected.join(),
+				`${walked.map((n) => n.tick).join()} / ${expected.join()}`,
+			);
+		}
+
+		const held = played(imp.song, 0)[0];
+		check(`${mode}: channel 1's note held across the passes`, held?.ticks === 16 * 12, String(held?.ticks));
+	}
+}

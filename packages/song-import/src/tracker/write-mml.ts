@@ -24,7 +24,8 @@
  *
  * The text is cut at every pass through an order. A cut that comes round again in the same state is
  * written once as a label loop and called after that, which is where a module's repeats save the ARAM
- * its samples need.
+ * its samples need. The cuts written out between loops are one run, so a rest or a held note across
+ * many short passes is one length.
  */
 
 import { NOTE_MIN, NSPC_VELOCITY_OFFSET, VELOCITY_VALUES } from "@amk/core/hardcoded-tables";
@@ -275,6 +276,70 @@ function arpeggioText(param: number): string {
 /** An arpeggio of the note alone: the pitch returns to it and holds while legato lasts. */
 const HOLD = -1;
 
+/** A rest, or a note or tie that sounds, in driver ticks: what a token directly after it of its kind can be joined into. */
+interface Held {
+	kind: "rest" | "sound";
+	/** `r`, `^` or the note's letter. */
+	head: string;
+	ticks: number;
+}
+
+/** A token of a channel's text, or a line break where `text` is null. */
+interface Item {
+	text: string | null;
+	held?: Held;
+}
+
+const LINE: Item = { text: null };
+
+/**
+ * `items` with each rest directly after a rest, and each tie directly after a note or tie, joined
+ * into the one before: `r8 r8` is `r4`, `c8 ^8` is `c4`. Under `q7F` a note keys off a tick before
+ * its last piece ends whatever the pieces, so the join plays the same. A line break does not part
+ * two pieces; any command does.
+ */
+function joinHeld(items: readonly Item[]): Item[] {
+	const out: Item[] = [];
+	let last = -1;
+	for (const item of items) {
+		if (item.text === null) {
+			out.push(item);
+			continue;
+		}
+
+		const before = last >= 0 ? out[last].held : undefined;
+		const held = item.held;
+		if (held && before?.kind === held.kind && (held.kind === "rest" || held.head === "^")) {
+			const ticks = before.ticks + held.ticks;
+			const text = before.kind === "rest" ? `r${spellRestTicks(ticks)}` : `${before.head}${spellTicks(ticks)}`;
+			out[last] = { text, held: { ...before, ticks } };
+			continue;
+		}
+
+		last = out.length;
+		out.push(item);
+	}
+
+	return out;
+}
+
+/** `items` as text, a line to each stretch between breaks that holds a token. */
+function render(items: readonly Item[]): string {
+	const lines: string[][] = [[]];
+	for (const item of items) {
+		if (item.text === null) {
+			lines.push([]);
+		} else {
+			lines[lines.length - 1].push(item.text);
+		}
+	}
+
+	return lines
+		.filter((line) => line.length > 0)
+		.map((line) => line.join(" "))
+		.join("\n");
+}
+
 interface ChannelState {
 	instrument: number | null;
 	volume: number | null;
@@ -320,6 +385,10 @@ interface Context {
 /** One cut of a channel's text. */
 interface Cut {
 	body: string;
+	/** The body's tokens and line breaks, rests and ties joined. */
+	items: Item[];
+	/** The cut strikes a note: one that does not is no loop's body, since a looped silence is Finalize's to write. */
+	strikes: boolean;
 	/** The state it was written under: two cuts alike in this and the body play alike. */
 	key: string;
 	/** The cut opens on a tie, which a loop's body cannot. */
@@ -332,7 +401,7 @@ interface Cut {
 class ChannelWriter {
 	private state: ChannelState = { ...FORGOTTEN };
 	private octave: number | null = null;
-	private tokens: { tick: number; text: string }[] = [];
+	private tokens: { tick: number; text: string; held?: Held }[] = [];
 	private next = 0;
 	private tempoWritten = -1;
 	/** Each note's key at its key-on, from o1 c, folded by octaves into what the instrument plays. */
@@ -441,8 +510,8 @@ class ChannelWriter {
 		this.state = { ...FORGOTTEN };
 	}
 
-	private push(tick: number, text: string): void {
-		this.tokens.push({ tick, text });
+	private push(tick: number, text: string, held?: Held): void {
+		this.tokens.push({ tick, text, held });
 	}
 
 	/** The key a note sounds at on tick `t`, fractional through a slide. */
@@ -601,6 +670,7 @@ class ChannelWriter {
 
 		let cursor = from;
 		let opensOnTie = false;
+		let strikes = false;
 		for (let i = this.next; i < this.ctx.notes.length && this.ctx.notes[i].start < to; i++) {
 			const note = this.ctx.notes[i];
 			const s = Math.max(from, note.start);
@@ -613,6 +683,7 @@ class ChannelWriter {
 				opensOnTie = true;
 			}
 
+			strikes ||= note.start >= from;
 			this.notePart(note, s, e);
 			cursor = e;
 		}
@@ -621,7 +692,8 @@ class ChannelWriter {
 			this.rest(cursor, to);
 		}
 
-		return { body: this.lines(from, to), key, opensOnTie, restates };
+		const items = joinHeld(this.lines(from, to));
+		return { body: render(items), items, strikes, key, opensOnTie, restates };
 	}
 
 	/** A rest from `from` to `to`, split where a tempo changes inside it. */
@@ -629,7 +701,8 @@ class ChannelWriter {
 		let at = from;
 		for (let t = from + 1; t <= to; t++) {
 			if (t === to || this.ctx.tempoAt(t)) {
-				this.push(at, `r${spellRestTicks((t - at) * DRIVER_TICKS)}`);
+				const ticks = (t - at) * DRIVER_TICKS;
+				this.push(at, `r${spellRestTicks(ticks)}`, { kind: "rest", head: "r", ticks });
 				if (t < to) {
 					this.tempo(t);
 				}
@@ -754,45 +827,41 @@ class ChannelWriter {
 			const head = at === s && struck ? (spellNote(written, octave) ?? "c") : "^";
 			const length = (until - at) * DRIVER_TICKS;
 			const slide = slides.get(at);
-			// A piece a `$DD` follows is one frame long enough to hold the slide and two ticks more.
+			// A piece a `$DD` follows is one frame long enough to hold the slide and two ticks more. The
+			// slide starts at that piece, so nothing is joined into it.
 			if (slide && length >= 3) {
 				const piece = Math.min(ONE_FRAME, length);
 				this.push(at, `${head}${spellTicks(piece)}`);
 				const duration = Math.max(1, Math.min(slide.duration, piece - 2, 255));
 				this.push(at, `$DD $00 $${hex2(duration)} $${hex2(NOTE_MIN + slide.target)}`);
 				if (piece < length) {
-					this.push(at, `^${spellTicks(length - piece)}`);
+					this.push(at, `^${spellTicks(length - piece)}`, { kind: "sound", head: "^", ticks: length - piece });
 				}
 			} else {
-				this.push(at, `${head}${spellTicks(length)}`);
+				this.push(at, `${head}${spellTicks(length)}`, { kind: "sound", head, ticks: length });
 			}
 
 			at = until;
 		}
 	}
 
-	/** The cut's tokens, a line to every sixteen of its rows. */
-	private lines(from: number, to: number): string {
+	/** The cut's tokens, with a line break at every sixteenth of its rows. */
+	private lines(from: number, to: number): Item[] {
 		const breaks = this.ctx.rowStarts
 			.filter((t) => t >= from && t < to)
 			.filter((_, i) => i > 0 && i % ROWS_A_LINE === 0);
-		const lines: string[][] = [[]];
+		const items: Item[] = [];
 		let b = 0;
 		for (const token of this.tokens) {
 			while (b < breaks.length && token.tick >= breaks[b]) {
 				b++;
-				if (lines[lines.length - 1].length > 0) {
-					lines.push([]);
-				}
+				items.push(LINE);
 			}
 
-			lines[lines.length - 1].push(token.text);
+			items.push({ text: token.text, held: token.held });
 		}
 
-		return lines
-			.filter((line) => line.length > 0)
-			.map((line) => line.join(" "))
-			.join("\n");
+		return items;
 	}
 }
 
@@ -965,7 +1034,7 @@ export function writeTrackerSong(
 		!(cutsOf[n + 1]?.opensOnTie ?? false) &&
 		cutsOf[n].prefix.length === 0 &&
 		!cutsOf[n].restates &&
-		cutsOf[n].body.length > 0;
+		cutsOf[n].strikes;
 	for (const cutsOf of written) {
 		cutsOf.forEach((cut, n) => {
 			if (loopable(cutsOf, n)) {
@@ -980,12 +1049,19 @@ export function writeTrackerSong(
 		const parts: string[] = [];
 		// The label being played, its body when this is where it is defined, and how many times in a row.
 		let lastCall: { label: number; body: string | null; count: number } | null = null;
-		const flush = (): void => {
+		const flushCall = (): void => {
 			if (lastCall) {
 				const head = lastCall.body === null ? `(${lastCall.label})` : `(${lastCall.label})[${lastCall.body}]`;
 				parts.push(lastCall.count > 1 ? `${head}${lastCall.count}` : head);
 				lastCall = null;
 			}
+		};
+		// The cuts written out since the last call or `/`, as one run, so a rest or tie joins across them.
+		let run: Item[] = [];
+		const flush = (): void => {
+			flushCall();
+			parts.push(render(joinHeld(run)));
+			run = [];
 		};
 
 		cutsOf.forEach((cut, n) => {
@@ -996,8 +1072,8 @@ export function writeTrackerSong(
 			}
 
 			if (!loopable(cutsOf, n) || (counts.get(id) ?? 0) < 2) {
-				flush();
-				parts.push(cut.body);
+				flushCall();
+				run.push(LINE, ...cut.items);
 				return;
 			}
 

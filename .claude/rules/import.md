@@ -53,7 +53,9 @@ true.
   one format belongs in its player, not in the writer.
 - **A MOD's repeated passes are label loops** only where a pass and the one after it open on no
   tie, and each pass states its octave afresh, so two passes alike in text and in the driver state
-  they start under play alike. `TrackerSongOptions.passLoops: false` turns them off, for the
+  they start under play alike. A pass that strikes no note is never one, and the passes written
+  out between loops are one run with their rests and ties joined (`joinHeld`), never the piece a
+  `$DD` follows. `TrackerSongOptions.passLoops: false` turns them off, for the
   dialog's Loop Repeated Music, which loops the flat text through `@amk/optimize` instead
   (`.claude/rules/optimizer.md`).
 - **At most eight channels are written**, on `#0` up: one part (or module channel) each, or with

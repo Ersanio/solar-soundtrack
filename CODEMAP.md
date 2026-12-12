@@ -170,11 +170,12 @@ something in the directory, which load by themselves when such a file is opened.
 - `pingpong.ts` — A ping-pong loop laid out as a forward one: the loop, then the loop backwards, since a BRR loop only runs forward.
 - `samples.ts` — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
 - `write-mml.ts` (1000+ lines) — A played tracker module written out as an `#amk 4` song: each kept channel on one of AddmusicK's, or with `share` channels whose notes never overlap taking turns on one, each sample a custom instrument after `#default` (or `#optimized`).
-  - `TRACKER_CHANNEL_LIMIT`:42 `DRIVER_TICKS`:44 `notesOf`:133 `mergeChannels`:181 `volumeOf`:206 `panOf`:215
-  - `panLoudness`:220 `heardAt`:225 `rateOf`:235 `vibratoOf`:240 `tremoloOf`:255 `arpeggioText`:271
-  - `ChannelWriter`:332 `bestFineTune`:410 `forget`:440 `push`:444 `pitchAt`:449 `volumeIn`:459 `vibratoIn`:469
-  - `noteSettings`:486 `setTremolo`:509 `setArpeggio`:518 `setVolume`:534 `setPan`:541 `setVibrato`:548
-  - `setOctave`:555 `tempo`:570 `cut`:582 `rest`:628 `notePart`:643 `lines`:775 `writeTrackerSong`:800
+  - `TRACKER_CHANNEL_LIMIT`:43 `DRIVER_TICKS`:45 `notesOf`:134 `mergeChannels`:182 `volumeOf`:207 `panOf`:216
+  - `panLoudness`:221 `heardAt`:226 `rateOf`:236 `vibratoOf`:241 `tremoloOf`:256 `arpeggioText`:272 `joinHeld`:301
+  - `render`:327 `ChannelWriter`:401 `bestFineTune`:479 `forget`:509 `push`:513 `pitchAt`:518 `volumeIn`:528
+  - `vibratoIn`:538 `noteSettings`:555 `setTremolo`:578 `setArpeggio`:587 `setVolume`:603 `setPan`:610
+  - `setVibrato`:617 `setOctave`:624 `tempo`:639 `cut`:651 `rest`:700 `notePart`:716 `lines`:849
+  - `writeTrackerSong`:869
 
 ## packages/song-import/src/xm
 
