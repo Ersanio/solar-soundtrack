@@ -82,7 +82,7 @@ the AddmusicK line it ports, and its words are under the entry's ID (`amk.0058`)
 `web/src/locale/messages.en.json`. Comparing a message's wording with `Music.cpp` means reading
 that; comparing when it is raised means reading the call site, which carries its own citation.
 
-`SST0731` is one of two places a code covers a song AddmusicK cannot finish rather than one it rejects.
+`SST0731` is one of three places a code covers a song AddmusicK cannot finish rather than one it rejects.
 `Music.cpp:135` counts nested expansion at a single position — that is `AMK0023` here — and so sees
 `"1=1 1"` and not `"1=[q7F @0 a1]"`, whose value starts with `[`: the recursion there runs between
 calls, `getInt` expanding the `a1` that the last expansion delivered, and the buffer outgrows `pos`
@@ -91,14 +91,19 @@ at least one character per dispatch, so a bounded buffer terminates. Scanning th
 own keys instead would refuse `"F=$E7 $0F"`, which contains `F` and terminates, since `getHex` offers
 only the first character of its argument for replacement.
 
-`SST0732` is the other. In an `#am4` song with sample optimisation on, `Music.cpp:1982` reads
+`SST0732` is another. In an `#am4` song with sample optimisation on, `Music.cpp:1982` reads
 `instrumentData` for every raw `$DA`, and while no custom instrument is defined that vector has never
 allocated, so the read goes through a null pointer and AddmusicK crashes. The port has nothing to
 read and would compile on, so it reports an error, as AddmusicK stops; `optimizeSampleUsage: false`
 is `-u`, and builds the song in both.
 
-Both recursion guards latch and stop the scan, which is what `Music.cpp:139`'s fatal `printError`
-does. A diagnostic already filed for the same code, span and message is not filed again: `pos`
+`SST0733` is the third, and is raised beside `AMK0080`. `Music.cpp:731` reports a `/` inside a loop
+and returns before `:747` moves `pos` past it, and the error is not fatal, so AddmusicK's dispatch
+loop reads the same `/` again forever. It is the one dispatch that does not advance `pos`.
+
+Both recursion guards and `SST0733` latch `neverFinishes` and stop the scan, which is what
+`Music.cpp:139`'s fatal `printError` does, and the only end there is to a `/` AddmusicK never gets
+past. A diagnostic already filed for the same code, span and message is not filed again: `pos`
 advances between reports, so text the author wrote cannot raise one span twice, and text that arrived
 by expansion collapses onto its use site by construction.
 

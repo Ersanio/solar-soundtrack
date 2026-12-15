@@ -48,11 +48,12 @@ what went wrong, not by severity, which is each finding's own:
 | `SST08xx` | A note that does not sound as written. `080x` pitched past what its instrument or the driver can play, by itself or by a vibrato, arpeggio or slide. `081x` silent or cut short: an arpeggio never keyed on, an `$EC` cut off, a volume of 0                                                                                                 |
 
 The test between `06xx` and `07xx` is the bytes: if what AddmusicK writes is what the MML says, the
-driver is at fault. `SST0731` and `SST0732` are errors because AddmusicK does not _finish_ on those
-songs rather than not object: a replacement that expands into itself grows AddmusicK's buffer
-forever, so there is no run to be faithful to and nothing to divide with `#path`, and a raw `$DA`
-in an `#am4` song read while no custom instrument is defined crashes AddmusicK when sample
-optimisation is on. `SST0730`, an `$FB` whose count disagrees with its notes, stands beside the
+driver is at fault. `SST0731`, `SST0732` and `SST0733` are errors because AddmusicK does not
+_finish_ on those songs rather than not object: a replacement that expands into itself grows
+AddmusicK's buffer forever, so there is no run to be faithful to and nothing to divide with `#path`,
+a raw `$DA` in an `#am4` song read while no custom instrument is defined crashes AddmusicK when
+sample optimisation is on, and a `/` inside a loop is reported by AddmusicK without end, because it
+never moves past it. `SST0730`, an `$FB` whose count disagrees with its notes, stands beside the
 AMK0151, AMK0152 or AMK0155 AddmusicK raises there without saying why.
 
 Spans are mapped back to the source the author wrote —

@@ -159,6 +159,9 @@ export const SST = {
 	// Music.cpp:1981-1982 reads `instrumentData` for every #am4 `$DA` while optimisation is on, and
 	// before :2632 or :1448 has pushed anything the vector has no storage to read.
 	"0732": (byte: string) => $localize`:@@sst.0732:sst.0732 ${byte}:byte:`,
+	// Music.cpp:731's `error` returns (:25-27) before :747's `pos++`, and globals.cpp:122 quits only on
+	// a fatal error, so AddmusicK dispatches the same `/` forever.
+	"0733": () => $localize`:@@sst.0733:sst.0733`,
 	"0800.high": (highest: string, instrument: string, heard: string) =>
 		$localize`:@@sst.0800.high:sst.0800.high ${highest}:highest: ${instrument}:instrument: ${heard}:heard:`,
 	"0800.low": (limit: string, heard: string) => $localize`:@@sst.0800.low:sst.0800.low ${limit}:limit: ${heard}:heard:`,

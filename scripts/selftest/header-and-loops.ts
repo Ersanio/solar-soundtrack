@@ -1,6 +1,6 @@
 /**
  * `selftest`: the header with an intro and under `#noloop`, loop and label-loop
- * pointers, and relocation to the ARAM address.
+ * pointers, relocation to the ARAM address, and a `/` inside a loop ending the parse.
  */
 
 import "../localize";
@@ -30,6 +30,26 @@ section("intro changes the header shape");
 		);
 		check("loop marker", view.getUint16(4, true) === 0x00ff);
 		check("loop target = base + 2", view.getUint16(6, true) === 0x3e02);
+	}
+}
+
+// Music.cpp:731 leaves `pos` on the `/`, so AddmusicK reports it forever. The
+// port reports it once, says so with SST0733, and stops; a hang here is the failure.
+section("an intro inside a loop stops the parse");
+for (const source of ["#amk 4\n#0 c4 [/]2 c4\n", "#amk 4\n#0 c4 [\n/\n]2 c4\n", "#amk 4\n#0 c4 [d/]2 c4\n"]) {
+	const result = compile(source);
+	const at = source.indexOf("/");
+	const described = result.diagnostics
+		.map((d) => `${d.severity} ${d.code} ${JSON.stringify(source.slice(d.span.start, d.span.end))}`)
+		.join("; ");
+	check(`${JSON.stringify(source)} fails the compile`, !result.ok);
+	for (const code of ["AMK0080", "SST0733"]) {
+		const found = result.diagnostics.filter((d) => d.code === code);
+		check(
+			`${JSON.stringify(source)} raises ${code} once, on the /`,
+			found.length === 1 && found[0].severity === "error" && found[0].span.start === at && found[0].span.end === at + 1,
+			described || "nothing",
+		);
 	}
 }
 

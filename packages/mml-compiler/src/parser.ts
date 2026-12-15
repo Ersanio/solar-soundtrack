@@ -289,8 +289,11 @@ export class AddmusicKParser {
 	private replacementsDirty = false;
 	/** How long the buffer may grow to before expansion is called runaway. */
 	private expansionCeiling = Infinity;
-	/** Latched by either recursion guard: no further expansion, and `scan` stops. */
-	private replacementRunaway = false;
+	/**
+	 * Latched where AddmusicK never gets past a point: either recursion guard,
+	 * or a `/` inside a loop. No further expansion, and `scan` stops.
+	 */
+	private neverFinishes = false;
 
 	// --- diagnostics ---------------------------------------------------------
 	private readonly diagnostics: Diagnostic[] = [];
@@ -356,7 +359,7 @@ export class AddmusicKParser {
 			// SST0714 — Music.cpp:431 tests an unfinished hex command only when the
 			// next character arrives, so one still open here takes the `$00` that
 			// :3053-3059 ends its channel with as an argument.
-			if (this.hexLeft !== 0 && !this.replacementRunaway) {
+			if (this.hexLeft !== 0 && !this.neverFinishes) {
 				this.report(
 					"severe",
 					this.currentHexAt,
@@ -424,10 +427,12 @@ export class AddmusicKParser {
 
 	/** The dispatch loop. Music.cpp:419-492. */
 	private scan(): void {
-		// Music.cpp:139 quits on its recursion guard. Stopping here is the same
-		// answer, and the only one that terminates: a buffer that grows faster
-		// than `pos` advances never ends the loop on its own.
-		while (this.pos < this.text.length - 23 && !this.replacementRunaway) {
+		// Music.cpp:139 quits on its recursion guard, and Music.cpp:731 leaves
+		// `pos` on a `/` inside a loop, so its own loop dispatches that `/`
+		// forever. Stopping here is the one answer that terminates: a buffer that
+		// grows faster than `pos` advances, or a `pos` that never advances, never
+		// ends the loop on its own.
+		while (this.pos < this.text.length - 23 && !this.neverFinishes) {
 			this.doReplacement();
 			const c = this.text[this.pos];
 			const lower = c.toLowerCase();
@@ -788,7 +793,7 @@ export class AddmusicKParser {
 	 * transitive. Like the original this rewrites the buffer in place.
 	 */
 	private doReplacement(): void {
-		if (this.replacements.size === 0 || this.replacementRunaway) {
+		if (this.replacements.size === 0 || this.neverFinishes) {
 			return;
 		}
 
@@ -808,7 +813,7 @@ export class AddmusicKParser {
 						// site; `spanAt` maps it back through `origins`, which for text
 						// that arrived by expansion already names the outermost use.
 						this.errorAt(this.pos, this.pos + find.length, "SST0731", SST["0731"](find));
-						this.replacementRunaway = true;
+						this.neverFinishes = true;
 						return;
 					}
 
@@ -835,7 +840,7 @@ export class AddmusicKParser {
 		// is that: without it the guard re-fires once per dispatch on a buffer
 		// 500 characters longer each time.
 		this.error("AMK0023", AMK["0023"]());
-		this.replacementRunaway = true;
+		this.neverFinishes = true;
 	}
 
 	// =========================================================================
@@ -1778,7 +1783,14 @@ export class AddmusicKParser {
 
 	private parseIntro(): void {
 		if (this.channel === 8) {
-			return this.error("AMK0080", AMK["0080"]());
+			// Music.cpp:731 — `error` returns (:25-27) before :747's `pos++`, and
+			// the error is not fatal, so AddmusicK's dispatch loop reads this same
+			// `/` again, reports it again, and never finishes. SST0733 says so,
+			// and the latch stops the scan where AddmusicK stops making progress.
+			this.error("AMK0080", AMK["0080"]());
+			this.error("SST0733", SST["0733"]());
+			this.neverFinishes = true;
+			return;
 		}
 
 		if (!this.hasIntro) {

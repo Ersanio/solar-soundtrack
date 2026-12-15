@@ -32,30 +32,30 @@ something in the directory, which load by themselves when such a file is opened.
 - `index.ts` — The compiler's entry point: `compiler.compile` parses and links one request and gathers its stats and diagnostics.
 - `link.ts` (300+ lines) — Turns the parser's per-channel byte vectors into the final relocated blob.
 - `parser.ts` (4000+ lines) — AddmusicK MML parser.
-  - `AddmusicKParser`:186 `parse`:322 `stripBOM`:374 `applyTarget`:389 `detectStartingChannel`:413 `scan`:426
-  - `recordCommand`:520 `terminateChannels`:551 `append`:567 `skipSpaces`:571 `getInt`:581
-  - `getIntWithNegative`:594 `getHex`:617 `getPitch`:646 `getNoteLength`:660 `getNoteLengthModifier`:687
-  - `warnRatioBelowAmk4`:721 `divideByTempoRatio`:728 `multiplyByTempoRatio`:745 `parseReplacementDirective`:758
-  - `doReplacement`:790 `parseComment`:850 `parseQMark`:874 `parseHash`:882 `matchWord`:912 `matchPrefix`:923
-  - `parseSpecialDirective`:927 `parseOptionDirective`:1002 `parsePath`:1094 `skipPastBlockEnd`:1116
-  - `parseBlock`:1127 `checkTempoRatio`:1143 `parsePadDefinition`:1162 `parseSampleDefinitions`:1187
-  - `addSampleByName`:1244 `pushSample`:1292 `parseInstrumentDefinitions`:1313 `readInstrumentSample`:1363
-  - `addSampleGroup`:1424 `parseSpcInfo`:1449 `parseLengthField`:1535 `truncateTag`:1559 `getQuotedString`:1576
-  - `parseDefaultLength`:1603 `parseGlobalVolume`:1631 `parseVolume`:1652 `parseFadeableValue`:1674
-  - `parseQuantization`:1712 `parsePan`:1731 `parseIntro`:1779 `parseT`:1813 `parseTempo`:1822
-  - `parseTuningDirective`:1883 `parseOctave`:1936 `parseRaiseOctave`:1950 `parseLowerOctave`:1959
-  - `parseInstrument`:1969 `parseTranspose`:2039 `parseNoise`:2053 `parseVibrato`:2064 `parseTripletOpen`:2125
-  - `parseTripletClose`:2134 `parsePitchSlide`:2143 `parseOpenParen`:2157 `parseSampleLoad`:2173
-  - `parseLabelLoop`:2235 `parseRemoteDefinition`:2328 `parseRemoteCall`:2359 `tryGetIntWithNegative`:2480
-  - `parseLoopStart`:2488 `parseLoopEnd`:2549 `parseStarLoop`:2630 `checkSubloopCount`:2678 `followLoopDrum`:2697
-  - `handleNormalLoopEnter`:2721 `handleSuperLoopEnter`:2736 `handleNormalLoopExit`:2752
-  - `handleSuperLoopExit`:2768 `handleNormalLoopRemoteCall`:2781 `addNoteLength`:2789 `parseNote`:2807
-  - `accumulateTiedLength`:2925 `emitNote`:2966 `emitPendingQuantization`:3008 `parseHexCommand`:3031
-  - `applyTempoRatioToHexArgument`:3391 `parseHFDHex`:3467 `parseHFDInstrumentHack`:3591
-  - `markEchoBufferAllocVCMD`:3622 `estimateSeconds`:3646 `noteSampleUse`:3721 `noteRawInstrumentUse`:3734
-  - `requestedSampleList`:3753 `requestedSampleGroups`:3763 `resolveSampleList`:3772 `reportDroppedSamples`:3799
-  - `isImportantName`:3821 `optimizeSamples`:3843 `spanAt`:3869 `lineOf`:3888 `originAt`:3915 `error`:3927
-  - `report`:3942 `errorAt`:3956 `warn`:3960 `info`:3965 `warnOnce`:3969 `lengths`:3987 `output`:4014
+  - `AddmusicKParser`:186 `parse`:325 `stripBOM`:377 `applyTarget`:392 `detectStartingChannel`:416 `scan`:429
+  - `recordCommand`:525 `terminateChannels`:556 `append`:572 `skipSpaces`:576 `getInt`:586
+  - `getIntWithNegative`:599 `getHex`:622 `getPitch`:651 `getNoteLength`:665 `getNoteLengthModifier`:692
+  - `warnRatioBelowAmk4`:726 `divideByTempoRatio`:733 `multiplyByTempoRatio`:750 `parseReplacementDirective`:763
+  - `doReplacement`:795 `parseComment`:855 `parseQMark`:879 `parseHash`:887 `matchWord`:917 `matchPrefix`:928
+  - `parseSpecialDirective`:932 `parseOptionDirective`:1007 `parsePath`:1099 `skipPastBlockEnd`:1121
+  - `parseBlock`:1132 `checkTempoRatio`:1148 `parsePadDefinition`:1167 `parseSampleDefinitions`:1192
+  - `addSampleByName`:1249 `pushSample`:1297 `parseInstrumentDefinitions`:1318 `readInstrumentSample`:1368
+  - `addSampleGroup`:1429 `parseSpcInfo`:1454 `parseLengthField`:1540 `truncateTag`:1564 `getQuotedString`:1581
+  - `parseDefaultLength`:1608 `parseGlobalVolume`:1636 `parseVolume`:1657 `parseFadeableValue`:1679
+  - `parseQuantization`:1717 `parsePan`:1736 `parseIntro`:1784 `parseT`:1825 `parseTempo`:1834
+  - `parseTuningDirective`:1895 `parseOctave`:1948 `parseRaiseOctave`:1962 `parseLowerOctave`:1971
+  - `parseInstrument`:1981 `parseTranspose`:2051 `parseNoise`:2065 `parseVibrato`:2076 `parseTripletOpen`:2137
+  - `parseTripletClose`:2146 `parsePitchSlide`:2155 `parseOpenParen`:2169 `parseSampleLoad`:2185
+  - `parseLabelLoop`:2247 `parseRemoteDefinition`:2340 `parseRemoteCall`:2371 `tryGetIntWithNegative`:2492
+  - `parseLoopStart`:2500 `parseLoopEnd`:2561 `parseStarLoop`:2642 `checkSubloopCount`:2690 `followLoopDrum`:2709
+  - `handleNormalLoopEnter`:2733 `handleSuperLoopEnter`:2748 `handleNormalLoopExit`:2764
+  - `handleSuperLoopExit`:2780 `handleNormalLoopRemoteCall`:2793 `addNoteLength`:2801 `parseNote`:2819
+  - `accumulateTiedLength`:2937 `emitNote`:2978 `emitPendingQuantization`:3020 `parseHexCommand`:3043
+  - `applyTempoRatioToHexArgument`:3403 `parseHFDHex`:3479 `parseHFDInstrumentHack`:3603
+  - `markEchoBufferAllocVCMD`:3634 `estimateSeconds`:3658 `noteSampleUse`:3733 `noteRawInstrumentUse`:3746
+  - `requestedSampleList`:3765 `requestedSampleGroups`:3775 `resolveSampleList`:3784 `reportDroppedSamples`:3811
+  - `isImportantName`:3833 `optimizeSamples`:3855 `spanAt`:3881 `lineOf`:3900 `originAt`:3927 `error`:3939
+  - `report`:3954 `errorAt`:3968 `warn`:3972 `info`:3977 `warnOnce`:3981 `lengths`:3999 `output`:4026
 - `preprocess.ts` (300+ lines) — Port of `preprocess()` (globals.cpp:735), which runs before the MML scanner.
 
 ## packages/mml-optimizer/src
@@ -429,7 +429,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `audit.ts` — `selftest`: the divergences a line-by-line reading against AddmusicK 1.0.11 found, a case each.
 - `diagnostic-spans.ts` — `selftest`: diagnostic spans point into the source the author wrote, and ARAM overflow is caught.
 - `drum-remap.ts` — `selftest`: which notes the `@21`-`@29` drum remap folds into.
-- `header-and-loops.ts` — `selftest`: the header with an intro and under `#noloop`, loop and label-loop pointers, and relocation to the ARAM address.
+- `header-and-loops.ts` — `selftest`: the header with an intro and under `#noloop`, loop and label-loop pointers, relocation to the ARAM address, and a `/` inside a loop ending the parse.
 - `instruments.ts` — `selftest`: `#instruments` and `@30` upwards.
 - `legacy-targets.ts` — `selftest`: the legacy targets: that they compile, the compatibility prefix, `y`'s surround flags, legacy note behaviour and legacy hex translation.
 - `main.ts` — Byte-level sanity checks for the AddmusicK compiler.
