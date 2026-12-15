@@ -5,16 +5,22 @@
     <li class="hover:bg-raised flex items-start gap-2 px-3 py-1">
       <button
         type="button"
-        class="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 py-1 text-left"
+        class="min-w-0 flex-1 cursor-pointer py-1 text-left"
         (click)="reveal(row.diagnostic)"
       >
-        <span i18n="@@output.problems.line" class="text-ink-muted shrink-0 font-mono text-xs"
+        <!-- Inline, so the message wraps under the line and code rather than beside them. -->
+        <span
+          i18n="@@output.problems.line"
+          class="text-ink-muted mr-2 font-mono text-xs whitespace-nowrap"
           >output.problems.line
           {{
             row.diagnostic.span.line // i18n(ph='line')
           }}</span
         >
-        <span class="shrink-0 font-mono text-xs" [class]="severityClass[row.diagnostic.severity]">
+        <span
+          class="mr-2 font-mono text-xs whitespace-nowrap"
+          [class]="severityClass[row.diagnostic.severity]"
+        >
           {{ row.diagnostic.severity }} {{ row.diagnostic.code }}
         </span>
         <span class="text-ink">{{ row.diagnostic.message }}</span>
