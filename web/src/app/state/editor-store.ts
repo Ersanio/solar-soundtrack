@@ -32,7 +32,7 @@ import { silentArpeggioNotes } from './silent-arpeggio';
 import { readAheadHangs, readAheadMisreads } from './read-ahead-hang';
 import { silentNotes } from './silent-notes';
 import { repeatSettings, repeatTempo } from './repeat-carry';
-import { caretPosition, downloadBlob, errorMessage } from '../util/format';
+import { caretPosition, downloadBlob, errorMessage, hex4 } from '../util/format';
 import { storedZip } from '../util/zip';
 import { dropHeld, keepDraft, openDraft, parsing, settleDraft } from './draft-guard';
 import { DriverStore } from './driver-store';
@@ -422,11 +422,11 @@ export class EditorStore {
     }
 
     if (budget.overflowBytes > 0) {
-      return $localize`:@@status.over-by-b:status.over-by-b ${budget.overflowBytes.toLocaleString()}:count:`;
+      return $localize`:@@status.over-by-b:status.over-by-b ${budget.overflowBytes.toLocaleString()}:count: ${hex4(budget.overflowBytes)}:hex:`;
     }
 
     const percent = ((budget.freeBytes / ARAM_SIZE) * 100).toFixed(0);
-    return $localize`:@@status.b-free:status.b-free ${budget.freeBytes.toLocaleString()}:count: ${percent}:percent:`;
+    return $localize`:@@status.b-free:status.b-free ${budget.freeBytes.toLocaleString()}:count: ${hex4(budget.freeBytes)}:hex: ${percent}:percent:`;
   });
 
   readonly caretLabel = computed(() => {
@@ -527,7 +527,7 @@ export class EditorStore {
     if (result.ok && result.data) {
       return {
         kind: 'ok',
-        text: $localize`:@@status.bytes-ms:status.bytes-ms ${result.data.length}:length: ${elapsedMs.toFixed(1)}:elapsedMs:`,
+        text: $localize`:@@status.bytes-ms:status.bytes-ms ${result.data.length}:length: ${hex4(result.data.length)}:hex: ${elapsedMs.toFixed(1)}:elapsedMs:`,
       };
     }
 

@@ -2,6 +2,7 @@
 
 import { Component, computed, inject } from '@angular/core';
 
+import { ARAM_SIZE } from '@amk/spc/layout';
 import { EditorStore } from '../../state/editor-store';
 import { hex4 } from '../../util/format';
 import { AramBar, type Group, type Segment } from '../aram-bar/aram-bar';
@@ -55,13 +56,28 @@ export class AramBudget {
         bytes: row.bytes,
         detail: row.detail ?? '',
         range: `$${hex4(row.start)}–$${hex4(row.start + Math.max(row.bytes, 1) - 1)}`,
-        size: row.bytes.toLocaleString(),
+        size: `0x${hex4(row.bytes)}`,
       }));
   });
 
   protected readonly segments = computed<Segment[]>(() => budgetSegments(this.store.budget()));
 
   protected readonly overflowing = computed(() => (this.store.budget()?.overflowBytes ?? 0) > 0);
+
+  /** The status bar's free label, in hex alone like the rest of the table. */
+  protected readonly freeLabel = computed(() => {
+    const budget = this.store.budget();
+    if (!budget) {
+      return '';
+    }
+
+    if (budget.overflowBytes > 0) {
+      return $localize`:@@output.aram.over-by:output.aram.over-by ${hex4(budget.overflowBytes)}:hex:`;
+    }
+
+    const percent = ((budget.freeBytes / ARAM_SIZE) * 100).toFixed(0);
+    return $localize`:@@output.aram.free:output.aram.free ${hex4(budget.freeBytes)}:hex: ${percent}:percent:`;
+  });
 
   protected readonly notes = computed(() => {
     const notes: string[] = [];

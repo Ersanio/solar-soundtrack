@@ -41,9 +41,6 @@
         collapsible
         [(open)]="buildOpen"
       >
-        <span sectionAside class="font-mono text-xs" [class.text-danger]="overflowing()">{{
-          store.freeLabel()
-        }}</span>
         <amk-channel-stats />
         <amk-aram-budget />
         <amk-hex-dump />

@@ -98,8 +98,6 @@ export class OutputPane {
     return this.problemsOpen() ? 'h-[40%] shrink-0' : 'shrink-0';
   });
 
-  protected readonly overflowing = computed(() => (this.store.budget()?.overflowBytes ?? 0) > 0);
-
   protected readonly problemsCount = computed(() => this.store.diagnostics().length);
 
   /** Tinted by the worst severity in the list; complete literals, as Tailwind needs. */
