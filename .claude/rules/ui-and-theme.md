@@ -95,10 +95,11 @@ each — and the black keys' colour is also the keyboard's body, which shows bet
 **A light theme needs nothing but tokens.** Nothing outside the theme assumes the ink is the light
 one: the keys have their own tokens, and the controls' material mixes toward `--color-sheen` where
 it means lighter. `ThemeStore` sets `color-scheme: light` on `<html>` whenever the surface's
-relative luminance is above 0.179 and removes it otherwise, so scrollbars, native lists and the
-editor's selection follow a porter's own light theme as well as the preset.
-`mml-theme.ts` keeps `{ dark: true }`: the only base rules that flag picks which the editor shows
-are the caret, the gutters and the tooltip, and `structure` sets all three from tokens.
+relative luminance is above 0.179 and removes it otherwise, so scrollbars and native lists
+follow a porter's own light theme as well as the preset.
+`mml-theme.ts` keeps `{ dark: true }`, and `structure` sets from tokens every base rule that flag
+picks among what the editor shows: the caret, the gutters, the tooltip, the drawn selection, the
+panels and the search matches.
 
 **Juicy Loops' greys are mid-tones**, so the colours the themes share for text — the status
 colours and the coloured `--color-syn-*` — sit lighter than a dark theme's would: 6.1:1 or better

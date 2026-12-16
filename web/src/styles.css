@@ -412,6 +412,22 @@ body {
   font-size: 14px;
 }
 
+/*
+ * The MML editor's Go to line dialog. CodeMirror builds its field and button itself, so they take
+ * the app's material here rather than by class.
+ */
+.cm-editor .cm-dialog .cm-textfield {
+  @apply bg-inset border-edge text-ink h-7 rounded-sm border px-1.5 font-mono text-xs;
+}
+
+.cm-editor .cm-dialog .cm-button {
+  @apply plate text-ink h-7 cursor-pointer rounded-sm border px-2 text-xs;
+}
+
+.cm-editor .cm-dialog .cm-dialog-close {
+  @apply text-ink-muted hover:text-ink cursor-pointer;
+}
+
 /* Keyboard focus stays visible everywhere; components never remove it. */
 :focus-visible {
   outline: 2px solid var(--color-accent);

@@ -1,0 +1,155 @@
+<!-- Laid out as VS Code's find widget: the chevron that opens replace, then find above
+     replace, each field lined up under the other. -->
+<div class="flex min-w-0 items-center gap-1">
+  <button
+    amk-button
+    variant="ghost"
+    size="sm"
+    icon
+    title="source.search.toggle-replace.title"
+    i18n-title="@@source.search.toggle-replace.title"
+    (click)="toggleReplace()"
+  >
+    @if (replaceShown()) {
+      <amk-icon-chevron-down />
+    } @else {
+      <amk-icon-chevron-right />
+    }
+  </button>
+
+  <div class="flex min-w-0 flex-col gap-1">
+    <div class="flex min-w-0 items-center gap-1">
+      <!-- The modes sit inside the field, in a box drawn to look like one. -->
+      <div
+        class="bg-inset flex h-7 w-64 min-w-28 shrink items-center gap-0.5 rounded-sm border pr-0.5"
+        [class.border-edge]="!invalid()"
+        [class.border-danger]="invalid()"
+      >
+        <input
+          #findField
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="source.search.find.placeholder"
+          i18n-placeholder="@@source.search.find.placeholder"
+          class="text-ink placeholder:text-ink-muted min-w-0 flex-1 self-stretch bg-transparent px-1.5 font-mono text-xs"
+          [attr.main-field]="'true'"
+          [value]="query().search"
+          (input)="commit()"
+        />
+        <button
+          amk-toggle
+          size="xs"
+          icon
+          title="source.search.match-case.title"
+          i18n-title="@@source.search.match-case.title"
+          [pressed]="query().caseSensitive"
+          (click)="flip('caseSensitive')"
+        >
+          <amk-icon-match-case />
+        </button>
+        <button
+          amk-toggle
+          size="xs"
+          icon
+          title="source.search.whole-word.title"
+          i18n-title="@@source.search.whole-word.title"
+          [pressed]="query().wholeWord"
+          (click)="flip('wholeWord')"
+        >
+          <amk-icon-whole-word />
+        </button>
+        <button
+          amk-toggle
+          size="xs"
+          icon
+          title="source.search.regexp.title"
+          i18n-title="@@source.search.regexp.title"
+          [pressed]="query().regexp"
+          (click)="flip('regexp')"
+        >
+          <amk-icon-regex />
+        </button>
+      </div>
+
+      <span
+        class="w-20 shrink-0 text-xs whitespace-nowrap tabular-nums"
+        [class.text-ink-muted]="!noResults()"
+        [class.text-danger]="noResults()"
+      >
+        {{ count() }}
+      </span>
+
+      <button
+        amk-button
+        variant="ghost"
+        size="sm"
+        icon
+        title="source.search.previous.title"
+        i18n-title="@@source.search.previous.title"
+        (click)="previous()"
+      >
+        <amk-icon-arrow-up />
+      </button>
+      <button
+        amk-button
+        variant="ghost"
+        size="sm"
+        icon
+        title="source.search.next.title"
+        i18n-title="@@source.search.next.title"
+        (click)="next()"
+      >
+        <amk-icon-arrow-down />
+      </button>
+      <button
+        amk-button
+        variant="ghost"
+        size="sm"
+        icon
+        title="source.search.close.title"
+        i18n-title="@@source.search.close.title"
+        (click)="close()"
+      >
+        <amk-icon-close />
+      </button>
+    </div>
+
+    <!-- Hidden rather than removed, so Ctrl+H can put the caret in it at once. -->
+    <div class="flex min-w-0 items-center gap-1" [class.hidden]="!replaceShown()">
+      <input
+        #replaceField
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="source.search.replace.placeholder"
+        i18n-placeholder="@@source.search.replace.placeholder"
+        class="bg-inset border-edge text-ink placeholder:text-ink-muted h-7 w-64 min-w-28 shrink rounded-sm border px-1.5 font-mono text-xs"
+        [value]="query().replace"
+        (input)="commit()"
+      />
+      <button
+        amk-button
+        variant="ghost"
+        size="sm"
+        icon
+        title="source.search.replace.title"
+        i18n-title="@@source.search.replace.title"
+        (click)="replace()"
+      >
+        <amk-icon-replace />
+      </button>
+      <button
+        amk-button
+        variant="ghost"
+        size="sm"
+        icon
+        title="source.search.replace-all.title"
+        i18n-title="@@source.search.replace-all.title"
+        (click)="replaceEvery()"
+      >
+        <amk-icon-replace-all />
+      </button>
+    </div>
+  </div>
+</div>

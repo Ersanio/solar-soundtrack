@@ -4,6 +4,7 @@ import {
   DestroyRef,
   type ElementRef,
   effect,
+  EnvironmentInjector,
   inject,
   Injector,
   input,
@@ -42,6 +43,7 @@ import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-pal
 import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { commandHover } from '../../codemirror/command-hover';
 import { mmlLanguage } from '../../codemirror/mml-language';
+import { mmlSearch, SEARCH_KEYS } from '../../codemirror/mml-search';
 import { mmlTheme } from '../../codemirror/mml-theme';
 import { playheadField, setPlayhead } from '../../codemirror/playhead';
 import { setUnreachable, unreachableField } from '../../codemirror/unreachable';
@@ -87,6 +89,7 @@ export class SourceView {
   private readonly requests = inject(EditorRequests);
   private readonly playback = inject(Playback);
   private readonly injector = inject(Injector);
+  private readonly environment = inject(EnvironmentInjector);
 
   protected readonly text = {
     wrapOn: $localize`:@@source.wrap.on.title:source.wrap.on.title`,
@@ -133,6 +136,9 @@ export class SourceView {
             // Tab inserts; Shift-Tab stays unbound so keyboard focus can
             // escape backwards.
             { key: 'Tab', run: insertTab },
+            // Before defaultKeymap, so Esc closes the find bar before it
+            // collapses the selection.
+            ...SEARCH_KEYS,
             ...defaultKeymap,
             ...historyKeymap,
           ]),
@@ -141,6 +147,7 @@ export class SourceView {
           this.wrapCompartment.of(this.wordWrap() ? EditorView.lineWrapping : []),
           mmlLanguage,
           mmlTheme,
+          mmlSearch(this.environment),
           commandHover(() => this.store.tokens().commands),
           playheadField,
           unreachableField,

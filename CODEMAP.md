@@ -556,10 +556,17 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `command-hover.ts` — A tooltip naming the command under the pointer, from the same scan the command inspector reads — hover is the quick glance, the panel the full story, and the panel (following the caret) is the keyboard-reachable equivalent of this pointer-only affordance.
 - `mml-language.ts` — `TOKEN_TAGS` holds `@lezer/highlight` tag _names_, so that `@amk/tokens` never depends on CodeMirror; this is the one place they are resolved to `Tag` values.
+- `mml-search.ts` — Find and replace, go to line, and multiple cursors for the source view, the way a stock VS Code has them.
 - `mml-theme.ts` — The editor's look, entirely in terms of the theme variables in `styles.css` so it cannot drift from the rest of the app: 13px mono at `leading-relaxed`, `p-3` padding, `bg-surface`/`text-ink`, no wrapping, and no focus outline of its own — the caret carries focus.
 - `playhead.ts` — The source view's playhead: the spans of the notes that are sounding, marked.
 - `span-marks.ts` — The decoration field `playhead.ts` and `unreachable.ts` share: one effect carries the whole set of spans.
 - `unreachable.ts` — The wavy underline on notes past the end of the song, which never sound (`SST0500`).
+
+## web/src/app/editor/codemirror/search-bar
+
+**Rules:** `state-and-editor.md`
+
+- `search-bar.ts` — The MML editor's find and replace bar, in the slot CodeMirror's search panel would take.
 
 ## web/src/app/editor/command-palette
 
@@ -864,7 +871,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `state-and-editor.md`
 
-- `source-view.ts` (300+ lines) — The MML source, as a CodeMirror view.
+- `source-view.ts` (500+ lines) — The MML source, as a CodeMirror view.
 
 ## web/src/app/editor/views/tracker
 
@@ -1187,7 +1194,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `ui-and-theme.md`
 
-- 30 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `minus`, `palette`, `pause`, `play`, `plus`, `record`, `recording`, `redo`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `tracker`, `undo`, `unlock`, `volume`, `wrap`
+- 37 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `arrow-down`, `arrow-up`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `match-case`, `minus`, `palette`, `pause`, `play`, `plus`, `record`, `recording`, `redo`, `regex`, `replace-all`, `replace`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `tracker`, `undo`, `unlock`, `volume`, `whole-word`, `wrap`
 
 ## web/src/app/shared/menu
 

@@ -9,6 +9,13 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '16 December 2026',
+    items: [
+      'Find and replace in the MML editor (Ctrl+F)',
+      'Multiple cursors in the MML editor (Ctrl+D, Alt+click)',
+    ],
+  },
+  {
     date: '12 December 2026',
     items: ['Add Echo only to the channel mixer: hear just the echo of the song'],
   },

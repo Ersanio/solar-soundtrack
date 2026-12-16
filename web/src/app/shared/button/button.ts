@@ -1,7 +1,7 @@
 import { Component, booleanAttribute, computed, input } from '@angular/core';
 
 export type ButtonVariant = 'default' | 'primary' | 'dark' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 /**
  * Everything a button or a toggle is before its size, variant and transition.
@@ -16,8 +16,12 @@ export const CONTROL_BASE =
 /** Everything a button is before its size and variant. */
 export const BUTTON_BASE = `${CONTROL_BASE} transition-colors`;
 
-/** Heights rather than padding, so every control lands on a 28/32/36px grid. */
+/**
+ * Heights rather than padding, so every control lands on a 28/32/36px grid. `xs` is for a control
+ * set inside a 28px field, as the find bar's toggles are.
+ */
 export const BUTTON_SIZES: Record<ButtonSize, string> = {
+  xs: 'h-5 px-1 text-[11px]',
   sm: 'h-7 px-2 text-xs',
   md: 'h-8 px-3 text-sm',
   lg: 'h-9 px-3 text-sm',
@@ -25,6 +29,7 @@ export const BUTTON_SIZES: Record<ButtonSize, string> = {
 
 /** A square of the same height, for a button holding one glyph and no label. */
 export const BUTTON_ICON_SIZES: Record<ButtonSize, string> = {
+  xs: 'h-5 w-5 px-0',
   sm: 'h-7 w-7 px-0',
   md: 'h-8 w-8 px-0',
   lg: 'h-9 w-9 px-0',

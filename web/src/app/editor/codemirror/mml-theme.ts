@@ -73,6 +73,39 @@ const structure = EditorView.theme(
       textDecorationSkipInk: 'none',
       textUnderlineOffset: '3px',
     },
+    // `drawSelection` draws the caret and the selection, so that more than one
+    // can show. The focused rule is as specific as CodeMirror's own, which it
+    // has to outrank.
+    '.cm-cursor': { borderLeftColor: 'var(--color-accent)' },
+    '.cm-selectionBackground': {
+      backgroundColor: 'color-mix(in srgb, var(--color-control) 22%, transparent)',
+    },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+      backgroundColor: 'color-mix(in srgb, var(--color-control) 38%, transparent)',
+    },
+    // Go to line's strip along the bottom; the find bar floats at the top and
+    // draws its own box. The match the bar is on is lit, as a toggle that is
+    // on is; the playhead keeps the accent to itself.
+    '.cm-panels': { color: 'var(--color-ink)' },
+    '.cm-panels-bottom': {
+      backgroundColor: 'var(--color-raised)',
+      borderTop: '1px solid var(--color-edge)',
+    },
+    '.cm-dialog label': { color: 'var(--color-ink-muted)', fontSize: '12px' },
+    '.cm-searchMatch': {
+      backgroundColor: 'color-mix(in srgb, var(--color-control) 30%, transparent)',
+      outline: '1px solid color-mix(in srgb, var(--color-control) 60%, transparent)',
+    },
+    '.cm-searchMatch-selected': {
+      backgroundColor: 'color-mix(in srgb, var(--color-lit) 45%, transparent)',
+      outlineColor: 'var(--color-lit)',
+    },
+    // Every other copy of the selected text: an outline, so it is not taken
+    // for a selection.
+    '.cm-selectionMatch': {
+      backgroundColor: 'transparent',
+      outline: '1px solid color-mix(in srgb, var(--color-control) 70%, transparent)',
+    },
   },
   { dark: true },
 );
