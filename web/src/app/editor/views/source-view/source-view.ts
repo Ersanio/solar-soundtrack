@@ -18,9 +18,9 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
-  insertTab,
   redo as redoCommand,
   redoDepth,
+  toggleTabFocusMode,
   undo as undoCommand,
   undoDepth,
 } from '@codemirror/commands';
@@ -44,6 +44,7 @@ import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { commandHover } from '../../codemirror/command-hover';
 import { mmlLanguage } from '../../codemirror/mml-language';
 import { mmlSearch, SEARCH_KEYS } from '../../codemirror/mml-search';
+import { indentLines, insertSoftTab, outdentLines, softTabs } from '../../codemirror/soft-tab';
 import { mmlTheme } from '../../codemirror/mml-theme';
 import { playheadField, setPlayhead } from '../../codemirror/playhead';
 import { setUnreachable, unreachableField } from '../../codemirror/unreachable';
@@ -133,13 +134,18 @@ export class SourceView {
                 return true;
               },
             },
-            // Tab inserts; Shift-Tab stays unbound so keyboard focus can
-            // escape backwards.
-            { key: 'Tab', run: insertTab },
+            // Tab inserts spaces and Shift-Tab outdents, as in VS Code;
+            // neither takes focus out of the text (softTabs). Mod-] and
+            // Mod-[ are here so they snap to the same tab stops, ahead of
+            // defaultKeymap's indentMore and indentLess.
+            { key: 'Tab', run: insertSoftTab, shift: outdentLines },
+            { key: 'Mod-]', run: indentLines },
+            { key: 'Mod-[', run: outdentLines },
             // Before defaultKeymap, so Esc closes the find bar before it
             // collapses the selection.
             ...SEARCH_KEYS,
-            ...defaultKeymap,
+            // Less Ctrl-m, which would make Tab move focus.
+            ...defaultKeymap.filter((binding) => binding.run !== toggleTabFocusMode),
             ...historyKeymap,
           ]),
           history(),
@@ -152,6 +158,7 @@ export class SourceView {
           playheadField,
           unreachableField,
           EditorState.tabSize.of(8),
+          softTabs,
           EditorView.contentAttributes.of({
             spellcheck: 'false',
             autocorrect: 'off',

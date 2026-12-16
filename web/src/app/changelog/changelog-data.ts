@@ -13,6 +13,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       'Find and replace in the MML editor (Ctrl+F)',
       'Multiple cursors in the MML editor (Ctrl+D, Alt+click)',
+      'Tab inserts 4 spaces in the MML editor instead of a tab character, and Shift+Tab removes them',
     ],
   },
   {

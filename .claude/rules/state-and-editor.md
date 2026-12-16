@@ -79,8 +79,10 @@ would colour a document differently from `tokenize`. `span-marks.ts` is the deco
 `playhead.ts` and `unreachable.ts` share. `mml-search.ts` is `@codemirror/search` with its panel
 replaced by `search-bar/`, an Angular component made through `createPanel`, and its keymap by
 `SEARCH_KEYS`, which are stock VS Code's. It also turns on multiple selections, and everything
-outside the view reads `selection.main`. `mml-theme.ts` uses only `styles.css` variables, the
-source's colours on `--color-syn-*` tokens of their own.
+outside the view reads `selection.main`. `soft-tab.ts` owns Tab, Shift+Tab, Ctrl+] and Ctrl+[:
+spaces to 4-column stops, never a tab character. Tab never moves focus out of the text:
+`defaultKeymap` goes in without Ctrl+M, and Esc-then-Tab is disarmed. `mml-theme.ts` uses only
+`styles.css` variables, the source's colours on `--color-syn-*` tokens of their own.
 
 ## Samples
 
