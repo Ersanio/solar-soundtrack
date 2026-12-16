@@ -121,16 +121,8 @@ export class SourceView {
         doc: this.store.source(),
         extensions: [
           keymap.of([
-            // Before defaultKeymap, which binds Mod-Enter to insertBlankLine.
-            {
-              key: 'Mod-Enter',
-              run: () => {
-                this.store.compileNow();
-                return true;
-              },
-            },
-            // Before defaultKeymap too, which binds Mod-l to selectLine: the
-            // roll and the tracker wrap a selection in a loop with it.
+            // Before defaultKeymap, which binds Mod-l to selectLine: the roll
+            // and the tracker wrap a selection in a loop with it.
             {
               key: 'Mod-l',
               run: (view) => {
