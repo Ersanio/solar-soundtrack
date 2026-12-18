@@ -62,7 +62,10 @@ column's width.
 A body is never unrolled: it is one text however many passes play it, and a key in any pass edits
 them all (`.claude/rules/loops.md`). Each pass is a bracket in its channel's gutter, one lane per
 depth of nesting — dashed for a `[ ]` playing where it is written, dotted for a `(n)m` or `*`
-recalling one, solid for a `[[ ]]` — with a tag on its first row. A press on either sets
+recalling one, solid for a `[[ ]]` — with a tag on its first row. The tag (`shortTag`) tells a loop
+from a call to it: `[`, `(1)[` and `[[` where one is written, `(1)` and `*` for a call, each with its
+pass's number raised after it, from 1. `TAG_WIDTH` is the tag's room here and in the matrix, whose
+cells wear the same tags. A press on either sets
 `EditorRequests.inspectingLoop` and reveals `LoopPass.caret` quietly, which brings up the loop
 inspector on that construct and not its twin.
 

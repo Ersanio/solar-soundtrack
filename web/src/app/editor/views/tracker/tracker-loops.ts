@@ -190,6 +190,21 @@ function tagOf(construct: LoopConstruct | null, kind: LoopKind): string {
   return kind === 'recall' ? '*' : '[ ]';
 }
 
+/**
+ * The tag as a lane has room for it, the opening bracket alone: `(1)[` is the
+ * loop where it is written and `(1)` a call to it.
+ */
+export function shortTag(pass: LoopPass): string {
+  switch (pass.kind) {
+    case 'sub':
+      return '[[';
+    case 'recall':
+      return pass.tag;
+    case 'declaration':
+      return pass.tag === '[ ]' ? '[' : `${pass.tag}[`;
+  }
+}
+
 /** How many bracket lanes a channel's gutter takes: its deepest nesting over the whole song. */
 export function laneCounts(passes: readonly (readonly LoopPass[])[]): number[] {
   return passes.map((list) => list.reduce((most, pass) => Math.max(most, pass.depth + 1), 0));

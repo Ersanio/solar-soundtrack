@@ -2,7 +2,7 @@
 
 import "../localize";
 import { readLoops } from "@amk/tokens/commands/loops";
-import { type LoopPass, loopPasses, matrixOf } from "../../web/src/app/editor/views/tracker/tracker-loops";
+import { type LoopPass, loopPasses, matrixOf, shortTag } from "../../web/src/app/editor/views/tracker/tracker-loops";
 import { notesByChannel, patternsOf } from "../../web/src/app/editor/views/tracker/tracker-rows";
 import { check, section } from "../harness";
 import { type Built, build, playable } from "../pianorolltest/support";
@@ -85,6 +85,18 @@ expectPasses("passes cut at the song's end", "#amk 2\n#0 o4 [c4 d4]4\n#1 o4 c1 c
 	"[ ] 96+96 2/4 d0 declaration «[c4 d4]4» ^c4",
 	"[ ] 192+48 3/4 d0 declaration «[c4 d4]4» ^c4",
 ]);
+
+section("tags");
+
+function expectTags(name: string, source: string, want: string): void {
+	const built = build(source);
+	const got = typeof built === "string" ? built : passesOf(source, built)[0].map(shortTag).join(" ");
+	check(name, got === want, `want ${want}, got ${got}`);
+}
+
+expectTags("a loop, and a star calling it", "#amk 2\n#0 o4 [c8 d8]2 e4 *2", "[ [ * *");
+expectTags("a labelled loop is told from a call to it", "#amk 2\n#0 o4 (22)[c8 d8]2 e4 (22)2", "(22)[ (22)[ (22) (22)");
+expectTags("a superloop", "#amk 2\n#0 o4 [[c8 d8]]2 e4", "[[ [[");
 
 section("matrix");
 

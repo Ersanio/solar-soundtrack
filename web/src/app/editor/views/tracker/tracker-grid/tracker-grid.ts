@@ -23,6 +23,7 @@ import {
   ROW_HEIGHT,
   type RowView,
   HEADER_HEIGHT,
+  TAG_WIDTH,
 } from '../tracker-view';
 
 /**
@@ -69,6 +70,7 @@ export class TrackerGrid {
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly headerHeight = HEADER_HEIGHT;
+  protected readonly tagWidth = TAG_WIDTH;
   protected readonly playTint = 'bg-accent/20';
 
   private seekTick: number | null = null;

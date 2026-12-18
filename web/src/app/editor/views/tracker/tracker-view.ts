@@ -12,7 +12,13 @@ import {
   CHANNEL_SCOPE,
   CHANNEL_TEXT,
 } from '../../../util/channel-palette';
-import type { GutterRow, LoopKind, LoopPass, MatrixCell } from './tracker-loops';
+import {
+  type GutterRow,
+  type LoopKind,
+  type LoopPass,
+  type MatrixCell,
+  shortTag,
+} from './tracker-loops';
 import {
   type CellEffect,
   type PatternGrid,
@@ -33,6 +39,12 @@ export const HEADER_HEIGHT = 18;
 
 /** One bracket lane, in pixels. */
 const LANE_WIDTH = 6;
+
+/**
+ * A loop tag's width in characters, beside the brackets and in the pattern list:
+ * `(22)[` and a two-digit pass number, whose raised digits are 9px to the font's 13.
+ */
+export const TAG_WIDTH = 6.5;
 
 /** The longest command text a slot is sized for; longer is cut, its tooltip whole. */
 const MAX_TEXT = 6;
@@ -77,7 +89,7 @@ export function columnViews(sources: ColumnSources): ColumnView[] {
     // a character apart, half a character in from each side, and the tag
     // beside the brackets. The pixels are the brackets and the border.
     const slot = sources.asText ? chars : 2;
-    const ch = 0.5 + (tagged ? 4.5 : 0) + 3 + slots * (slot + 0.5) + 0.5;
+    const ch = 0.5 + (tagged ? TAG_WIDTH + 0.5 : 0) + 3 + slots * (slot + 0.5) + 0.5;
     const look = used
       ? `${CHANNEL_BG[channel]} ${CHANNEL_SCOPE[channel]} text-(--on-ch)`
       : 'border-edge text-ink-muted border border-dashed';
@@ -138,8 +150,8 @@ export interface CellView {
   crowded: string | null;
   sustain: string | null;
   lanes: readonly LaneView[];
-  /** The loop tag on a pass's first row, and the pass number past the first. */
-  tag: { pass: LoopPass; text: string; repeat: number | null; title: string } | null;
+  /** The loop tag on a pass's first row, and the pass's number, from 1. */
+  tag: { pass: LoopPass; text: string; repeat: number; title: string } | null;
   /** The command slots, every one drawn: `null` is an empty one. */
   slots: readonly (EffectView | null)[];
   more: { label: string; title: string; heading: string; all: readonly EffectView[] } | null;
@@ -285,7 +297,7 @@ export function rowViews(sources: RowSources): RowView[] {
           ? {
               pass: top.pass,
               text: shortTag(top.pass),
-              repeat: top.pass.pass > 0 ? top.pass.pass + 1 : null,
+              repeat: top.pass.pass + 1,
               title: passTitle(top.pass),
             }
           : null,
@@ -329,15 +341,6 @@ function noteTitle(
   return cell.off ? $localize`:@@tracker.note-off:tracker.note-off` : null;
 }
 
-/** The tag as the gutter has room for it; the tooltip has the whole of it. */
-function shortTag(pass: LoopPass): string {
-  if (pass.kind === 'sub') {
-    return '[[';
-  }
-
-  return pass.tag === '[ ]' ? '[' : pass.tag;
-}
-
 export function passTitle(pass: LoopPass): string {
   return $localize`:@@tracker.loop-pass:tracker.loop-pass ${pass.tag}:tag: ${pass.pass + 1}:pass: ${pass.count}:count:`;
 }
@@ -366,7 +369,7 @@ export function matrixViews(
       if (cell.loop) {
         return {
           text: shortTag(cell.loop),
-          repeat: cell.loop.pass > 0 ? cell.loop.pass + 1 : null,
+          repeat: cell.loop.pass + 1,
           class: CHANNEL_TEXT[channel],
           title: passTitle(cell.loop),
         };

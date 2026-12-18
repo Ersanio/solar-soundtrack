@@ -881,7 +881,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `tracker-camera.ts` — Where the tracker's cursor is left between visits: the tab is rebuilt on every switch, and these outlive it.
 - `tracker-edit.ts` (300+ lines) — A key pressed in the tracker, as one of the roll's gestures on the cursor channel's strip, planned by the roll's own planner.
 - `tracker-instruments.ts` — The song's instruments as the tracker lists them, and which one is in force on a row.
-- `tracker-loops.ts` — The tracker's loops: every pass a channel plays of a body, joined back to the construct that wrote it, and what the pattern matrix names.
+- `tracker-loops.ts` (300+ lines) — The tracker's loops: every pass a channel plays of a body, joined back to the construct that wrote it, and what the pattern matrix names.
 - `tracker-rows.ts` (500+ lines) — The tracker's rows: one pass of the song cut into patterns of rows, and what each channel does on each row.
 - `tracker-settings.ts` — The tracker's own settings — row length, pattern length and its toggles — kept in storage and checked field by field.
 - `tracker-view.ts` (300+ lines) — The tracker as view models — the grid's columns and rows and the pattern matrix — with every class and tooltip resolved, so no template calls a method per row.

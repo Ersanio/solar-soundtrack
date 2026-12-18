@@ -2,7 +2,7 @@ import { Component, ElementRef, afterRenderEffect, inject, input, output } from 
 
 import { CHANNELS } from '../../../../state/transport-view';
 import { CHANNEL_TEXT } from '../../../../util/channel-palette';
-import { HEADER_HEIGHT, type MatrixRowView, ROW_HEIGHT } from '../tracker-view';
+import { HEADER_HEIGHT, type MatrixRowView, ROW_HEIGHT, TAG_WIDTH } from '../tracker-view';
 
 /**
  * The song's patterns, one row each, in FamiTracker's manner: which pattern is
@@ -32,6 +32,7 @@ export class TrackerPatterns {
 
   protected readonly rowHeight = ROW_HEIGHT;
   protected readonly headerHeight = HEADER_HEIGHT;
+  protected readonly tagWidth = TAG_WIDTH;
   protected readonly channels = Array.from({ length: CHANNELS }, (_, channel) => ({
     channel,
     class: CHANNEL_TEXT[channel],

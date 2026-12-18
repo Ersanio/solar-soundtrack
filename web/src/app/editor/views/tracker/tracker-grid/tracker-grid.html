@@ -72,16 +72,14 @@
                     ></span>
                   }
                 </span>
-                <span class="text-ink-muted w-[4ch] shrink-0 truncate">
+                <span class="text-ink-muted shrink-0 truncate" [style.width.ch]="tagWidth">
                   @if (cell.tag; as tag) {
                     <span
                       class="hover:text-ink inline-flex cursor-pointer items-start"
                       [title]="tag.title"
                       (click)="inspectLoop(tag.pass, $event)"
                       >{{ tag.text }}
-                      @if (tag.repeat) {
-                        <sup class="top-0 text-[9px] leading-none">{{ tag.repeat }}</sup>
-                      }
+                      <sup class="top-0 text-[9px] leading-none">{{ tag.repeat }}</sup>
                     </span>
                   }
                 </span>
