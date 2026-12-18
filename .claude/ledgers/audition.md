@@ -82,8 +82,8 @@ and moved away from, with the reason. The rule carries one index line per entry.
   the volume left on, which is the cheap spelling of "let them ring": `L_0D1C` skips a halted voice
   (`main.asm:2503-2505`), so its `VxVOL` is never rewritten again and it rings at a fixed level for
   the whole preview instead of ending. And the park is what keeps the frames where they are — they go
-  over the song's load address and the `$40` phrase table with it, and a voice reading a `$00` walks
-  that table over all eight track pointers (`L_0C01`), which a parked voice never reaches. It lasts
+  over the first phrase's track pointers, and a voice reading a `$00` walks the `$40` phrase table
+  back to them (`L_0C01`), which a parked voice never reaches. It lasts
   127 ticks, so `parkOthers` runs again after every block. The settle stopped muting everything at
   the same time: the other voices keyed on at this tick during the walk the arrival waited for, and
   muting them there took the front off that attack and handed it back a tick later.
@@ -98,6 +98,18 @@ and moved away from, with the reason. The rule carries one index line per entry.
   and takes the attack off the region's first note, where `sawTick` reads `$44` at the top of a pass
   and leaves the driver about to play the tick asked for. One worker and one token with `playNote`,
   so a note press and a box press supersede each other rather than sounding together.
+- **Writing an audition's frames at the song's load address** — the phrase table there is dead once
+  the song has started and every other voice is parked, but it is 4 to 8 bytes long and the
+  `#instruments` table stands right behind it (`buildHeader`, `link.ts`), so any note's frames ran
+  over that. Nothing showed while a note was heard on the instrument in force, whose bytes the driver
+  had already copied. With an `instrument` asked for, the `$DA` in front of the note reads the table
+  as it runs (`!CustomInstrumentPos`, `Commands.asm:121`), so a note typed in the tracker on `@30` or
+  over took its sample, envelope and tuning from its own frames: a `$C7` rest as the sample is bit 7,
+  and noise. The frames go over the first phrase's track pointers instead, which the driver has
+  copied to `$30` and only a `$00` would read again. `auditionNote` reads that address off the song's
+  first word rather than being handed it, so no caller can hand over the one that breaks. Copying the
+  table elsewhere and moving `!CustomInstrumentPos` would need the free ARAM no song is sure to have.
+  `audiotest` holds two custom instruments asked for to the song playing them.
 - **Sounding a carried selection as one span of the song** — `selectionSpan` over the frame's
   selected notes, handed to `auditionSpan` at the slop transition and silent per row after it, on
   the reading that a group of notes is no more one note than a transposed body is. It answers the

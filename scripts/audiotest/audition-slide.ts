@@ -23,7 +23,7 @@ section("that note sliding, as the $DD riding on it says");
 		return true;
 	};
 
-	const scratchAt = driver.manifest.localPos;
+	const songAt = driver.manifest.localPos;
 	const NOTE = 0xa4; // o4 c
 	const UP = 0xb0; // an octave above it
 	const DOWN = 0x98; // an octave below
@@ -40,7 +40,7 @@ section("that note sliding, as the $DD riding on it says");
 
 	const HELD = 96;
 	const sound = (slide: PitchSlide | null, note = NOTE): Int16Array =>
-		auditionNote(emu, spc, { atTicks: 96, channel: 0, note, ticks: HELD, scratchAt, slide }).pcm;
+		auditionNote(emu, spc, { atTicks: 96, channel: 0, note, ticks: HELD, songAt, slide }).pcm;
 
 	// The note's own span, off the buffer rather than off any tempo arithmetic:
 	// `record` stops `AUDITION_TAIL_SECONDS` after the last tick.

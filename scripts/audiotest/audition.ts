@@ -5,7 +5,7 @@ import { compiler } from "@amk/compiler";
 import { buildSpc } from "@amk/spc/export";
 import { auditionNote, auditionFrames } from "@amk/spc/note-audition";
 import { check, section } from "../harness";
-import { peak, rms, driver, compileToSpc, emu, OPTIONS, resolveSamples } from "./support";
+import { peak, rms, crossingRate, driver, compileToSpc, emu, OPTIONS, resolveSamples } from "./support";
 
 section("one note, auditioned where the song is playing");
 {
@@ -23,7 +23,7 @@ section("one note, auditioned where the song is playing");
 		return true;
 	};
 
-	const scratchAt = driver.manifest.localPos;
+	const songAt = driver.manifest.localPos;
 	const NOTE = 0xa4; // o4 c, and what `@0` leaves alone
 
 	// The frames the driver is handed, against what `emitNote` writes for a note
@@ -156,7 +156,7 @@ section("one note, auditioned where the song is playing");
 	};
 
 	const before = play();
-	const audition = auditionNote(emu, spc, { atTicks: 96, channel: 0, note: NOTE, ticks: 192, scratchAt });
+	const audition = auditionNote(emu, spc, { atTicks: 96, channel: 0, note: NOTE, ticks: 192, songAt });
 	const after = play();
 
 	check("the auditioned note is audible", peak(audition.pcm) > 0.01, `peak ${peak(audition.pcm).toFixed(4)}`);
@@ -173,7 +173,7 @@ section("one note, auditioned where the song is playing");
 
 	// A channel the song never touches has no instrument, and `PlaySong` gives
 	// every channel `$FF` before a note is read, so it is still audible.
-	const unused = auditionNote(emu, spc, { atTicks: 96, channel: 5, note: NOTE, ticks: 96, scratchAt });
+	const unused = auditionNote(emu, spc, { atTicks: 96, channel: 5, note: NOTE, ticks: 96, songAt });
 	check("a channel the song never uses still sounds", peak(unused.pcm) > 0.01, `peak ${peak(unused.pcm).toFixed(4)}`);
 
 	// The point of emulating rather than reconstructing: the note is played by
@@ -184,7 +184,7 @@ section("one note, auditioned where the song is playing");
 			channel: 0,
 			note: NOTE,
 			ticks: 96,
-			scratchAt,
+			songAt,
 		}).pcm;
 
 	check("the instrument in force decides the sound", !identical(under("@0"), under("@8")));
@@ -196,7 +196,7 @@ section("one note, auditioned where the song is playing");
 			channel: 0,
 			note: NOTE,
 			ticks: 96,
-			scratchAt,
+			songAt,
 			instrument,
 		}).pcm;
 
@@ -219,15 +219,46 @@ section("one note, auditioned where the song is playing");
 	);
 	check("and none asked for keeps the song's", identical(asked(null), under("@0")));
 
+	// A custom instrument's six bytes sit in the song itself, between its phrase
+	// table and its track pointers, and the `$DA` in front of the note reads them
+	// as it runs (`Commands.asm:121`). So the frames must leave them alone. Two
+	// entries, because the second stands further from the top of the song.
+	const custom = (instrument: string, ask: number | null): Int16Array => {
+		const table = "#instruments\n{\n@17 $44 $44 $44 $44 $44\n@0 $FA $6A $B8 $06 $00\n}\n";
+		const image = compileToSpc(`#amk 4\n${table}#0 t40 o4 v220 q7F ${instrument} l8 c d e f\n`);
+		return auditionNote(emu, image, {
+			atTicks: 48,
+			channel: 0,
+			note: NOTE,
+			ticks: 96,
+			songAt,
+			instrument: ask,
+		}).pcm;
+	};
+
+	for (const instrument of [30, 31]) {
+		const own = custom(`@${instrument}`, null);
+		const heard = custom("@0", instrument);
+		const pitch = (pcm: Int16Array): number => crossingRate(pcm, 0.05, 0.3);
+		check(
+			`a custom instrument asked for, @${instrument}, is heard as the song plays it`,
+			rms(own) > 0.001 &&
+				Math.abs(rms(heard) - rms(own)) < rms(own) / 20 &&
+				Math.abs(pitch(heard) - pitch(own)) < pitch(own) / 20,
+			`rms ${rms(heard).toFixed(4)} against ${rms(own).toFixed(4)}, ` +
+				`${pitch(heard).toFixed(0)} crossings/s against ${pitch(own).toFixed(0)}`,
+		);
+	}
+
 	// A drum the song does not play yet, as the tracker sounds one typed on an `@0`
 	// channel. Optimization blanks every sample the song never plays, so the
 	// previewer's image (`EditorStore.auditionSpc`) carries every one it names.
 	const drum = (text: string, every: boolean): Int16Array => {
-		const result = compiler.compile({ source: text, aramAddress: scratchAt, options: OPTIONS });
+		const result = compiler.compile({ source: text, aramAddress: songAt, options: OPTIONS });
 		const names = every ? (result.stats?.sampleNames ?? []) : (result.sampleList ?? []);
 		const songData = result.data ?? new Uint8Array();
 		const image = buildSpc({ songData, driver, samples: resolveSamples(names) }).spc;
-		return auditionNote(emu, image, { atTicks: 0, channel: 0, note: 0xd8, ticks: 48, scratchAt }).pcm;
+		return auditionNote(emu, image, { atTicks: 0, channel: 0, note: 0xd8, ticks: 48, songAt }).pcm;
 	};
 
 	const own = rms(drum("#amk 2\n#0 @29 c16 c16 r2\n", false));
@@ -245,7 +276,7 @@ section("one note, auditioned where the song is playing");
 	// post-init but pre-`PlaySong`, so the fast-forward runs the driver's first
 	// pass before the note is handed over: until it does there is no track pointer
 	// to aim at the note, no `$FF` volume to hand back, and no `@` read.
-	const atZero = auditionNote(emu, spc, { atTicks: 0, channel: 0, note: NOTE, ticks: 96, scratchAt });
+	const atZero = auditionNote(emu, spc, { atTicks: 0, channel: 0, note: NOTE, ticks: 96, songAt });
 	check("a note auditioned at tick 0 is audible", peak(atZero.pcm) > 0.01, `peak ${peak(atZero.pcm).toFixed(4)}`);
 	check(
 		"the song is started before the note is handed over",
@@ -270,7 +301,7 @@ section("one note, auditioned where the song is playing");
 			channel: 0,
 			note: NOTE,
 			ticks: 96,
-			scratchAt,
+			songAt,
 		}).pcm;
 
 	check("an echo buffer to clear does not swallow the first tick", !identical(echoed("@0"), echoed("@8")));
@@ -289,7 +320,7 @@ section("one note, auditioned where the song is playing");
 			channel: 0,
 			note: NOTE,
 			ticks: 96,
-			scratchAt,
+			songAt,
 		});
 
 		check(
@@ -307,7 +338,7 @@ section("one note, auditioned where the song is playing");
 			channel: 0,
 			note: NOTE,
 			ticks: 192,
-			scratchAt,
+			songAt,
 		});
 
 		const floor = peak(pcm) * 32768 * 0.05;
@@ -331,7 +362,7 @@ section("one note, auditioned where the song is playing");
 
 	// The two guards `worklet.ts`'s seek states, restated in `note-audition.ts`:
 	// a target this song never reaches has to return rather than spin.
-	const far = auditionNote(emu, spc, { atTicks: 10_000_000, channel: 0, note: NOTE, ticks: 96, scratchAt });
+	const far = auditionNote(emu, spc, { atTicks: 10_000_000, channel: 0, note: NOTE, ticks: 96, songAt });
 	check("a tick the song never reaches still returns", far.reachedTicks > 0, `${far.reachedTicks} ticks`);
 
 	// The mixer's mask, held through the fast-forward the way `worklet.ts` holds
@@ -350,7 +381,7 @@ section("one note, auditioned where the song is playing");
 	const wetPristine = wet.slice();
 
 	const heard = (image: Uint8Array, silenced: number) =>
-		auditionNote(emu, image, { atTicks: 96, channel: 0, note: NOTE, ticks: 96, scratchAt, silenced });
+		auditionNote(emu, image, { atTicks: 96, channel: 0, note: NOTE, ticks: 96, songAt, silenced });
 
 	const open = heard(wet, 0);
 	const hushed = heard(wet, 0b10);
@@ -395,7 +426,7 @@ section("one note, auditioned where the song is playing");
 		`${hushed.reachedTicks}/${hushed.heldTicks} vs ${open.reachedTicks}/${open.heldTicks}`,
 	);
 
-	const unmasked = auditionNote(emu, wet, { atTicks: 96, channel: 0, note: NOTE, ticks: 96, scratchAt });
+	const unmasked = auditionNote(emu, wet, { atTicks: 96, channel: 0, note: NOTE, ticks: 96, songAt });
 	check("no mask at all is the same as an empty one", identical(unmasked.pcm, open.pcm));
 
 	// Honouring it would mute the target through the fast-forward and the

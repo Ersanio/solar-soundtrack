@@ -23,7 +23,9 @@ handed to the driver are the ones `emitNote` would write for a note of that leng
 played under the instrument and the `q` the song left standing rather than under a default, that a
 channel the song never uses is still audible, that a drum the song does not play yet sounds as the
 song's own drum does on an image of every sample the song names (`auditionSpc`'s) where its
-optimized samples leave it all but silent, and that the emulator is left exactly as it was found
+optimized samples leave it all but silent, that a custom instrument asked for is heard as the song
+plays it — its six bytes sit in the song, and the `$DA` in front of the note reads them after the
+frames are written — and that the emulator is left exactly as it was found
 — the caller's SPC image unwritten and the song rendering byte for byte the same afterwards, which
 is what "a note can be auditioned while the song plays" rests on. Last of all, that the **mixer's
 mask decides what is heard under the note**: the other seven voices are parked rather than halted,

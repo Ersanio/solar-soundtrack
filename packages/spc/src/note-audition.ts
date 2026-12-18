@@ -27,6 +27,7 @@
  * note-off to.
  */
 
+import { word } from "@amk/core/bytes";
 import { NOTE_REST, NOTE_TIE, VCMD, noteFrames } from "@amk/core/hardcoded-tables";
 import type { PitchSlide } from "./song-walk";
 import { type CoreSnapshot, SPC_CHANNELS, SPC_SAMPLE_RATE, type SpcCore } from "./wasm-host";
@@ -129,14 +130,17 @@ export interface NoteAuditionRequest {
 	/** How long the note is held, in music ticks. */
 	ticks: number;
 	/**
-	 * ARAM address of a few bytes the driver can be pointed at.
+	 * The song's load address in ARAM.
 	 *
-	 * The song's own load address is the natural answer: every other voice is
-	 * parked before this is written, and the `$40` phrase table is only read when
-	 * a voice reaches `$00` (`L_0C01`), which a parked voice never does. Free
-	 * space no ARAM budget can take away.
+	 * The note's frames are written into the song, which is space no ARAM budget
+	 * can take away: over the first phrase's track pointers, whose address is the
+	 * song's first word. The driver copied those into `$30` as the song started
+	 * (`L_0C24`) and reads them again only when a voice reaches `$00` (`L_0C01`),
+	 * which a parked voice never does. Not at the load address itself, because the
+	 * `#instruments` table stands between the two (`buildHeader`, `link.ts`) and a
+	 * `$DA` of `@30` or over reads it as it runs (`Commands.asm:121`).
 	 */
-	scratchAt: number;
+	songAt: number;
 	/**
 	 * The `$DD` this note plays, as `song-walk.ts` read it, or nothing.
 	 *
@@ -328,13 +332,13 @@ export function auditionFrames(
  * 3. **Park the other seven** with {@link parkOthers}, so they sound what they
  *    are playing at that tick and read no further music data. Nothing else
  *    parses from here, which is what makes the note repeatable and what frees
- *    the song block to write into.
- * 4. **Hand the target voice the note** — the frames at `scratchAt`, the pointer
- *    moved there, the duration counter forced to 1. A `slide` rides in those
- *    frames; `$90+x` needs no clearing first, since `NoteVCMD` reloads it from
- *    `$0300+x` on every key-on (`main.asm:465-466`) and the note about to sound
- *    is a key-on. A voice under an `$EE` pitch envelope is the exception, and
- *    does not bend in the song either.
+ *    the first phrase's track pointers to write over.
+ * 4. **Hand the target voice the note** — the frames where those pointers were
+ *    (`songAt`), the voice pointed there, the duration counter forced to 1. A
+ *    `slide` rides in those frames; `$90+x` needs no clearing first, since
+ *    `NoteVCMD` reloads it from `$0300+x` on every key-on (`main.asm:465-466`)
+ *    and the note about to sound is a key-on. A voice under an `$EE` pitch
+ *    envelope is the exception, and does not bend in the song either.
  * 5. **Unmute it at no volume**, so it stays silent until the new note keys on
  *    and the driver writes its `VxVOL` (`SpcCore.unmuteOnNextWrite`).
  * 6. **Count the note's ticks off the driver's tempo**, the same `sawTick`
@@ -346,7 +350,7 @@ export function auditionNote(
 	request: NoteAuditionRequest,
 	from: AuditionCheckpoint | null = null,
 ): AuditionedNote {
-	const { channel, note, scratchAt } = request;
+	const { channel, note } = request;
 	// At least one tick, whatever is asked for. The dump's PC is the driver's main
 	// loop with the song index still in `$F6`, and it takes four passes of the main
 	// loop to become a song: `ReadInputRegister` copies `$F6` into `$02` only after
@@ -399,6 +403,7 @@ export function auditionNote(
 		voiceHasQuantization(aram, channel) ? null : DEFAULT_Q,
 		request.slide ?? null,
 	);
+	const scratchAt = word(aram, request.songAt);
 	aram.set(prefix, scratchAt);
 	aram.set(frames, scratchAt + prefix.length);
 
@@ -416,10 +421,10 @@ export function auditionNote(
  * reading another byte of music data.
  *
  * That second half is what the note rests on. The frames are written over the
- * song's load address, which is where the `$40` phrase table sits, and a voice
- * that reads a `$00` walks it (`L_0C01`) — reinstalling all eight track pointers
- * from a table the audition has just written its own note over. A parked voice
- * never reaches a `$00`, so what the phrase table now holds never matters.
+ * first phrase's track pointers, and a voice that reads a `$00` walks the `$40`
+ * phrase table back to them (`L_0C01`) — pointing all eight voices wherever the
+ * audition's own note happens to say. A parked voice never reaches a `$00`, so
+ * what stands there now never matters.
  *
  * Called again after every block, because a park is only 127 ticks and a whole
  * note at an ordinary tempo is longer than that.

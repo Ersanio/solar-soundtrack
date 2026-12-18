@@ -26,7 +26,7 @@ section("that note with the rest of the song under it");
 		return true;
 	};
 
-	const scratchAt = driver.manifest.localPos;
+	const songAt = driver.manifest.localPos;
 	const NOTE = 0xa4;
 
 	// `#0` is the one auditioned; the other three hold a chord under it, `l1` so
@@ -40,7 +40,7 @@ section("that note with the rest of the song under it");
 
 	const spc = compileToSpc(CHORD);
 	const pristine = spc.slice();
-	const asked = { atTicks: 96, channel: 0, note: NOTE, ticks: 192, scratchAt };
+	const asked = { atTicks: 96, channel: 0, note: NOTE, ticks: 192, songAt };
 	const under = (silenced?: number) => auditionNote(emu, spc, { ...asked, silenced }).pcm;
 
 	const everything = under();
@@ -114,7 +114,7 @@ section("that note handed over on a tick the whole song fetches on");
 		return Math.sqrt(sum / (length - from));
 	};
 
-	const scratchAt = driver.manifest.localPos;
+	const songAt = driver.manifest.localPos;
 	const NOTE = 0xa4; // o4 c, two octaves under what the song below plays
 	const AT = 96;
 	const HELD = 192;
@@ -136,7 +136,7 @@ section("that note handed over on a tick the whole song fetches on");
 	const together = compileToSpc(fetchingTogether("@8"));
 	const spread = Array.from(
 		{ length: VOICES },
-		(_, channel) => auditionNote(emu, together, { atTicks: AT, channel, note: NOTE, ticks: HELD, scratchAt }).pcm,
+		(_, channel) => auditionNote(emu, together, { atTicks: AT, channel, note: NOTE, ticks: HELD, songAt }).pcm,
 	);
 
 	// Every one of them has to be heard at all. A hand-over that lands inside the
@@ -180,7 +180,7 @@ section("that note handed over on a tick the whole song fetches on");
 			channel: VOICES - 1,
 			note: NOTE,
 			ticks: HELD,
-			scratchAt,
+			songAt,
 		}).pcm;
 
 	check("and hears the @ written immediately in front of it", !identical(late("@8"), late("@0")));
@@ -197,7 +197,7 @@ section("that note handed over on a tick the whole song fetches on");
 	const bare = Array.from(
 		{ length: VOICES },
 		(_, channel) =>
-			auditionNote(emu, together, { atTicks: AT, channel, note: NOTE, ticks: HELD, scratchAt, silenced: 0xff }).pcm,
+			auditionNote(emu, together, { atTicks: AT, channel, note: NOTE, ticks: HELD, songAt, silenced: 0xff }).pcm,
 	);
 	const pitches = bare.map((pcm) => [crossingRate(pcm, 0.05, 0.2), crossingRate(pcm, 0.6, 0.75)] as const);
 	const drifted = pitches.findIndex(

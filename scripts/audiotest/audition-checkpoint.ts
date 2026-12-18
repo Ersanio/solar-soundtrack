@@ -10,7 +10,7 @@ import { driver, compileToSpc, emu, firstDifference } from "./support";
 
 section("a note auditioned from a checkpoint");
 {
-	const scratchAt = driver.manifest.localPos;
+	const songAt = driver.manifest.localPos;
 	const NOTE = 0xa4;
 
 	// Four channels, so the hand-over waits on a different voice's fetch per
@@ -31,7 +31,7 @@ section("a note auditioned from a checkpoint");
 		[3, 0],
 		[1, 0b0100],
 	] as const) {
-		const asked = { atTicks: 200, channel, note: NOTE, ticks: 48, scratchAt, silenced };
+		const asked = { atTicks: 200, channel, note: NOTE, ticks: 48, songAt, silenced };
 		const fromTop = auditionNote(emu, spc, asked);
 		const checkpoint = prepareCheckpoint(emu, spc, { atTicks: 168, silenced });
 		const resumed = auditionNote(emu, spc, asked, checkpoint);
@@ -59,7 +59,7 @@ section("a note auditioned from a checkpoint");
 
 	// A checkpoint run on from an earlier one is the checkpoint a run from the top
 	// leaves, which is what following a moving position costs a cell at a time.
-	const asked = { atTicks: 200, channel: 0, note: NOTE, ticks: 48, scratchAt };
+	const asked = { atTicks: 200, channel: 0, note: NOTE, ticks: 48, songAt };
 	const fromTop = auditionNote(emu, spc, asked);
 	const first = prepareCheckpoint(emu, spc, { atTicks: 96 });
 	const second = prepareCheckpoint(emu, spc, { atTicks: 192 }, first);

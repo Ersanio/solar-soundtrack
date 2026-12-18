@@ -338,9 +338,9 @@ export class Audition {
   private noteFor(
     request: NotePlay,
   ): { spc: Uint8Array; song: number; wasmUrl: string; note: NoteAuditionRequest } | null {
-    const scratchAt = this.editor.aramAddress();
+    const songAt = this.editor.aramAddress();
     const spc = this.songImage();
-    if (!spc || !this.image || scratchAt === null || typeof Worker === 'undefined') {
+    if (!spc || !this.image || songAt === null || typeof Worker === 'undefined') {
       return null;
     }
 
@@ -378,7 +378,7 @@ export class Audition {
         ticks: request.ticks ?? AUDITION_TICKS,
         slide: request.slide ?? null,
         instrument: request.instrument ?? null,
-        scratchAt,
+        songAt,
         // Read here rather than taken from the caller, so nothing can route a
         // preview around the mixer. The target's own bit is never set — a
         // silenced channel was refused above.
