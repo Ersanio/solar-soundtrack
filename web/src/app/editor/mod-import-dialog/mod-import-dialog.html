@@ -1,4 +1,101 @@
 <amk-modal wide [heading]="heading()" (closed)="onClosed()">
+  @if (preview(); as player) {
+    <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
+    <div class="flex flex-col gap-2" modalTop>
+      <div class="flex items-center gap-2">
+        <amk-button-group pill>
+          <button
+            amk-button
+            variant="dark"
+            size="md"
+            icon
+            [title]="player.state() === 'playing' ? text.pause : text.play"
+            [disabled]="!canImport()"
+            (click)="player.toggle()"
+          >
+            @if (player.state() === 'playing') {
+              <amk-icon-pause class="text-accent" />
+            } @else {
+              <amk-icon-play />
+            }
+          </button>
+          <button
+            amk-button
+            variant="dark"
+            size="md"
+            icon
+            i18n-title="@@import.preview.stop.title"
+            title="import.preview.stop.title"
+            [disabled]="player.state() === 'idle'"
+            (click)="player.stop()"
+          >
+            <amk-icon-stop />
+          </button>
+        </amk-button-group>
+
+        <input
+          type="range"
+          min="0"
+          step="1"
+          class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          i18n-title="@@import.preview.seek.title"
+          title="import.preview.seek.title"
+          [max]="player.durationTicks()"
+          [value]="player.position()"
+          [disabled]="!player.canSeek() || !canImport()"
+          (input)="onScrub($event)"
+          (change)="player.commitScrub()"
+          (pointerup)="player.commitScrub()"
+          (pointercancel)="player.commitScrub()"
+        />
+
+        <span
+          class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
+        >
+          {{ player.clock() }}
+        </span>
+      </div>
+
+      @if (previewError(); as problem) {
+        <p class="text-danger text-xs">{{ problem }}</p>
+      }
+
+      @if (budget(); as budget) {
+        <amk-sample-budget [used]="budget.used" [available]="budget.available" />
+      }
+
+      @if (saved() > 0) {
+        <p i18n="@@import.mod.loop-repeats.saved" class="text-ink-muted text-xs">
+          import.mod.loop-repeats.saved
+          {{
+            saved() // i18n(ph='bytes')
+          }}
+        </p>
+      }
+
+      @if (replacing() > 0) {
+        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
+          import.mod.replaces
+          {{
+            replacing() // i18n(ph='count')
+          }}
+        </p>
+      }
+
+      @if (warnings().length > 0) {
+        <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
+          @for (warning of warnings(); track $index) {
+            <li>{{ warning }}</li>
+          }
+        </ul>
+      }
+
+      @if (error(); as error) {
+        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
+      }
+    </div>
+  }
+
   @if (refusal(); as why) {
     <p class="text-danger text-sm leading-relaxed">{{ why }}</p>
   } @else {
@@ -174,23 +271,18 @@
               <th i18n="@@import.mod.column.sample" class="px-2 py-1 font-medium">
                 import.mod.column.sample
               </th>
-              <th i18n="@@import.mod.column.frames" class="px-2 py-1 text-right font-medium">
-                import.mod.column.frames
-              </th>
-              <th i18n="@@import.mod.column.loop" class="px-2 py-1 font-medium">
-                import.mod.column.loop
-              </th>
               <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
                 import.column.notes
               </th>
-              <th i18n="@@import.mod.column.rate" class="px-2 py-1 font-medium">
+              <!-- Takes what the others leave, for the sliders. -->
+              <th i18n="@@import.mod.column.rate" class="w-full px-2 py-1 font-medium">
                 import.mod.column.rate
               </th>
-              <th i18n="@@import.mod.column.c2" class="px-2 py-1 text-right font-medium">
+              <th
+                i18n="@@import.mod.column.c2"
+                class="px-2 py-1 text-right font-medium whitespace-nowrap"
+              >
                 import.mod.column.c2
-              </th>
-              <th i18n="@@import.mod.column.size" class="px-2 py-1 text-right font-medium">
-                import.mod.column.size
               </th>
             </tr>
           </thead>
@@ -198,24 +290,17 @@
             @for (row of sampleRows(); track row.index) {
               <tr class="border-edge border-t">
                 <td class="text-ink px-2 py-1">
-                  <div class="flex items-center gap-1.5">
-                    <button
-                      amk-button
-                      size="sm"
-                      class="shrink-0 font-mono"
-                      [title]="
-                        row.sounding
-                          ? text.stopHearing
-                          : row.replaced
-                            ? text.hearLibrary
-                            : text.hear
-                      "
-                      [disabled]="!row.playable"
-                      (click)="toggleSample(row.index)"
-                    >
-                      {{ row.sounding ? '■' : '▶' }}
-                    </button>
-                    <div class="max-w-48 truncate" [title]="row.name">
+                  <div class="flex items-center gap-2">
+                    <amk-sample-plays
+                      [sounding]="row.sounding"
+                      [soundingOriginal]="row.soundingOriginal"
+                      [playable]="row.playable"
+                      [sampleTitle]="row.replaced ? text.hearLibrary : text.hear"
+                      [originalTitle]="text.hearOriginal"
+                      (sample)="toggleSample(row.index)"
+                      (original)="toggleOriginal(row.index)"
+                    />
+                    <div class="w-max max-w-48 break-words">
                       <span class="text-ink-muted mr-1 font-mono tabular-nums">{{
                         row.index
                       }}</span>
@@ -226,29 +311,23 @@
                     </div>
                   </div>
                 </td>
-                <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.frames }}</td>
-                <td class="text-ink-muted px-2 py-1 font-mono whitespace-nowrap">{{ row.loop }}</td>
                 <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.notes }}</td>
                 <td class="px-2 py-1">
-                  <div class="flex items-center gap-1">
+                  <div class="flex flex-wrap items-center gap-1">
                     <select
-                      class="bg-inset border-edge text-ink h-6 max-w-40 cursor-pointer rounded-md border px-1 text-xs"
+                      class="bg-inset border-edge text-ink h-6 cursor-pointer rounded-md border px-1 text-xs"
                       i18n-title="@@import.mod.rate.title"
                       title="import.mod.rate.title"
+                      [class.w-full]="!row.replaced"
+                      [class.flex-1]="row.replaced"
                       (change)="setChoice(row.index, $event)"
                     >
                       <option value="auto" [selected]="row.choice === 'auto'">
-                        {{ row.autoLabel }}
+                        {{ text.auto }}
                       </option>
-                      @for (option of row.options; track option.value) {
-                        <option
-                          [value]="option.value"
-                          [selected]="option.value === row.choice"
-                          [disabled]="option.disabled"
-                        >
-                          {{ option.label }}
-                        </option>
-                      }
+                      <option value="hand" [selected]="row.choice === 'hand'">
+                        {{ text.byHand }}
+                      </option>
                       <option value="drop" [selected]="row.choice === 'drop'">
                         {{ text.drop }}
                       </option>
@@ -265,6 +344,14 @@
                         </optgroup>
                       }
                     </select>
+                    @if (row.factor; as factor) {
+                      <amk-resample-slider
+                        class="w-full"
+                        [original]="row.original"
+                        [factor]="factor"
+                        (commit)="choose(row.index, $event)"
+                      />
+                    }
                     @if (row.replaced) {
                       <input
                         type="number"
@@ -293,133 +380,11 @@
                 <td class="px-2 py-1 text-right font-mono whitespace-nowrap tabular-nums">
                   {{ row.rate }}
                 </td>
-                <td
-                  class="text-ink-muted px-2 py-1 text-right font-mono whitespace-nowrap tabular-nums"
-                >
-                  {{ row.size }}
-                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-
-      @if (budget(); as budget) {
-        <div class="flex items-center gap-2">
-          <div class="bg-inset h-2 flex-1 overflow-hidden rounded-full">
-            <div
-              class="h-full rounded-full"
-              [class.bg-accent]="!budget.over"
-              [class.bg-danger]="budget.over"
-              [style.width.%]="budget.percent"
-            ></div>
-          </div>
-          <span
-            i18n="@@import.mod.budget"
-            class="text-xs whitespace-nowrap"
-            [class.text-danger]="budget.over"
-            [class.text-ink-muted]="!budget.over"
-          >
-            import.mod.budget
-            {{
-              budget.used // i18n(ph='used')
-            }}
-            {{
-              budget.available // i18n(ph='available')
-            }}
-          </span>
-        </div>
-      }
-
-      @if (saved() > 0) {
-        <p i18n="@@import.mod.loop-repeats.saved" class="text-ink-muted text-xs">
-          import.mod.loop-repeats.saved
-          {{
-            saved() // i18n(ph='bytes')
-          }}
-        </p>
-      }
-
-      @if (replacing() > 0) {
-        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
-          import.mod.replaces
-          {{
-            replacing() // i18n(ph='count')
-          }}
-        </p>
-      }
-
-      @if (warnings().length > 0) {
-        <ul class="text-warn flex flex-col gap-0.5 text-xs leading-relaxed">
-          @for (warning of warnings(); track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      @if (error(); as error) {
-        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
-      }
-
-      @if (preview(); as player) {
-        <div class="flex items-center gap-2">
-          <amk-button-group pill>
-            <button
-              amk-button
-              variant="dark"
-              size="md"
-              icon
-              [title]="player.state() === 'playing' ? text.pause : text.play"
-              [disabled]="!canImport()"
-              (click)="player.toggle()"
-            >
-              @if (player.state() === 'playing') {
-                <amk-icon-pause class="text-accent" />
-              } @else {
-                <amk-icon-play />
-              }
-            </button>
-            <button
-              amk-button
-              variant="dark"
-              size="md"
-              icon
-              i18n-title="@@import.preview.stop.title"
-              title="import.preview.stop.title"
-              [disabled]="player.state() === 'idle'"
-              (click)="player.stop()"
-            >
-              <amk-icon-stop />
-            </button>
-          </amk-button-group>
-
-          <input
-            type="range"
-            min="0"
-            step="1"
-            class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-            i18n-title="@@import.preview.seek.title"
-            title="import.preview.seek.title"
-            [max]="player.durationTicks()"
-            [value]="player.position()"
-            [disabled]="!player.canSeek() || !canImport()"
-            (input)="onScrub($event)"
-            (change)="player.commitScrub()"
-            (pointerup)="player.commitScrub()"
-            (pointercancel)="player.commitScrub()"
-          />
-
-          <span
-            class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
-          >
-            {{ player.clock() }}
-          </span>
-        </div>
-
-        @if (previewError(); as problem) {
-          <p class="text-danger text-xs">{{ problem }}</p>
-        }
-      }
     </div>
   }
 

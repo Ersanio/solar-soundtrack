@@ -10,6 +10,7 @@
 
 import type { CompileResult, Diagnostic } from '@amk/core/types';
 import type { SongTimeline } from '@amk/spc/song-walk';
+import type { SplitBanks } from '../../../state/bank-lists';
 import type { TokenIndex } from '@amk/tokens';
 import type { Edit } from '@amk/tokens/edits';
 import { arpeggioFixes } from './arpeggio-fixes';
@@ -57,6 +58,8 @@ export interface FixContext {
   readonly sampleNames: readonly string[];
   /** The library's sample groups, by name. */
   readonly sampleGroups: Readonly<Record<string, readonly string[]>>;
+  /** The banks the library took apart, and the file each slot went to. */
+  readonly banks?: SplitBanks;
 }
 
 /** What one family of fixes is handed. */

@@ -1,4 +1,79 @@
 <amk-modal wide [heading]="heading()" (closed)="onClosed()">
+  @if (preview(); as player) {
+    <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
+    <div class="flex flex-col gap-2" modalTop>
+      <div class="flex items-center gap-2">
+        <amk-button-group pill>
+          <button
+            amk-button
+            variant="dark"
+            size="md"
+            icon
+            [title]="player.state() === 'playing' ? text.pause : text.play"
+            [disabled]="!canImport()"
+            (click)="player.toggle()"
+          >
+            @if (player.state() === 'playing') {
+              <amk-icon-pause class="text-accent" />
+            } @else {
+              <amk-icon-play />
+            }
+          </button>
+          <button
+            amk-button
+            variant="dark"
+            size="md"
+            icon
+            i18n-title="@@import.preview.stop.title"
+            title="import.preview.stop.title"
+            [disabled]="player.state() === 'idle'"
+            (click)="player.stop()"
+          >
+            <amk-icon-stop />
+          </button>
+        </amk-button-group>
+
+        <input
+          type="range"
+          min="0"
+          step="1"
+          class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          i18n-title="@@import.preview.seek.title"
+          title="import.preview.seek.title"
+          [max]="player.durationTicks()"
+          [value]="player.position()"
+          [disabled]="!player.canSeek() || !canImport()"
+          (input)="onScrub($event)"
+          (change)="player.commitScrub()"
+          (pointerup)="player.commitScrub()"
+          (pointercancel)="player.commitScrub()"
+        />
+
+        <span
+          class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
+        >
+          {{ player.clock() }}
+        </span>
+      </div>
+
+      @if (previewError(); as problem) {
+        <p class="text-danger text-xs">{{ problem }}</p>
+      }
+
+      @if (warnings().length > 0) {
+        <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
+          @for (warning of warnings(); track $index) {
+            <li>{{ warning }}</li>
+          }
+        </ul>
+      }
+
+      @if (error(); as error) {
+        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
+      }
+    </div>
+  }
+
   @if (refusal(); as why) {
     <p class="text-danger text-sm leading-relaxed">{{ why }}</p>
   } @else {
@@ -257,78 +332,6 @@
             limit // i18n(ph='limit')
           }}
         </p>
-      }
-
-      @if (warnings().length > 0) {
-        <ul class="text-warn flex flex-col gap-0.5 text-xs leading-relaxed">
-          @for (warning of warnings(); track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      @if (error(); as error) {
-        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
-      }
-
-      @if (preview(); as player) {
-        <div class="flex items-center gap-2">
-          <amk-button-group pill>
-            <button
-              amk-button
-              variant="dark"
-              size="md"
-              icon
-              [title]="player.state() === 'playing' ? text.pause : text.play"
-              [disabled]="!canImport()"
-              (click)="player.toggle()"
-            >
-              @if (player.state() === 'playing') {
-                <amk-icon-pause class="text-accent" />
-              } @else {
-                <amk-icon-play />
-              }
-            </button>
-            <button
-              amk-button
-              variant="dark"
-              size="md"
-              icon
-              i18n-title="@@import.preview.stop.title"
-              title="import.preview.stop.title"
-              [disabled]="player.state() === 'idle'"
-              (click)="player.stop()"
-            >
-              <amk-icon-stop />
-            </button>
-          </amk-button-group>
-
-          <input
-            type="range"
-            min="0"
-            step="1"
-            class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-            i18n-title="@@import.preview.seek.title"
-            title="import.preview.seek.title"
-            [max]="player.durationTicks()"
-            [value]="player.position()"
-            [disabled]="!player.canSeek() || !canImport()"
-            (input)="onScrub($event)"
-            (change)="player.commitScrub()"
-            (pointerup)="player.commitScrub()"
-            (pointercancel)="player.commitScrub()"
-          />
-
-          <span
-            class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
-          >
-            {{ player.clock() }}
-          </span>
-        </div>
-
-        @if (previewError(); as problem) {
-          <p class="text-danger text-xs">{{ problem }}</p>
-        }
       }
     </div>
   }

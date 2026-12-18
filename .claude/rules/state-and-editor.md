@@ -1,16 +1,15 @@
 ---
 paths:
-  - 'web/src/app/state/{editor-store,editor-requests,driver-store,sample-store,draft-guard}.ts'
+  - 'web/src/app/state/{editor-store,editor-requests,driver-store,draft-guard}.ts'
   - 'web/src/app/held-song-banner/**'
   - 'web/src/app/editor/codemirror/**'
   - 'web/src/app/editor/views/source-view/**'
-  - 'web/src/app/editor/views/sample-browser/**'
 ---
 
-# State spine, the source view and the sample library
+# State spine and the source view
 
-Read before changing `EditorStore`, `EditorRequests`, `DriverStore`, `SampleStore`, the CodeMirror
-adapter or the sample browser. `web/CLAUDE.md` has the reasoning behind the write-back path
+Read before changing `EditorStore`, `EditorRequests`, `DriverStore` or the CodeMirror
+adapter. The sample library is `samples.md`. `web/CLAUDE.md` has the reasoning behind the write-back path
 ("Reaching into the editor"); this is what must stay true.
 
 ## `EditorStore` has two readings of the text, at two speeds
@@ -61,6 +60,8 @@ saved. `draft-guard.ts` owns the draft's storage and a mark beside it.
   `applyAll(edits, select, keepsNotes)` is a whole gesture in one transaction and one undo step;
   its ranges must not overlap, and it sets `immediate`, on which the view calls `compileNow()`.
   Both ignore a `null` edit.
+  `applyAll`'s `library` is sample files that change with the text and are undone with it
+  (`samples.md`); a batch that carries one lands even with no edits.
 - Every edit carries `expect`, the text it believes is in the span. The view compares before
   dispatching, so a stale span is an edit that does not take rather than a corrupted document.
   Build edits with `@amk/tokens/edits`, never by slicing strings in a panel.
@@ -83,16 +84,3 @@ outside the view reads `selection.main`. `soft-tab.ts` owns Tab, Shift+Tab, Ctrl
 spaces to 4-column stops, never a tab character. Tab never moves focus out of the text:
 `defaultKeymap` goes in without Ctrl+M, and Esc-then-Tab is disarmed. `mml-theme.ts` uses only
 `styles.css` variables, the source's colours on `--color-syn-*` tokens of their own.
-
-## Samples
-
-`SampleStore` never writes the bundle in `packages/spc/assets/driver/`: a replaced stock file is an
-override in IndexedDB, and the bundled files keep their order, because `INSTRUMENT_TO_SAMPLE` fixes
-which SRCN `@0`-`@29` mean. Its `names`, `groups`, `importantSamples` and `optimize` are read inside
-`compilation`, so the compile tracks the library. `#default` and `#optimized` list the same flat
-names, so the compile's `stats.sampleGroups` says which group each entry came from and `resolve`
-takes it beside the names: an `#optimized` entry gets the bundle's optimized copy unless the porter
-replaced that name. The song decides the set, never a setting: the browser's Use Optimized SMW
-Samples toggle reads `EditorStore.stockGroup` and writes the song (`spliceSampleGroup`), and its
-rows show `optimizedFiles` while the song takes `#optimized`. The browser's rows are built by free functions in
-`sample-rows.ts` as a `computed`, not by methods called per row.

@@ -1,4 +1,4 @@
-<amk-modal #dialog [heading]="text.heading">
+<amk-modal #dialog wide [heading]="text.heading">
   <div class="flex flex-col gap-3 text-xs leading-relaxed">
     <p i18n="@@topbar.finalize.intro" class="text-ink-muted">topbar.finalize.intro</p>
 
@@ -73,13 +73,55 @@
     } @else {
       <p i18n="@@topbar.finalize.cannot" class="text-ink-muted">topbar.finalize.cannot</p>
     }
+
+    @if (samples().length > 0) {
+      <div class="border-edge flex flex-col gap-2 border-t pt-3">
+        <div class="flex items-center justify-between gap-2">
+          <p i18n="@@topbar.finalize.samples" class="text-ink-muted">topbar.finalize.samples</p>
+          <button
+            i18n="@@topbar.finalize.fill"
+            amk-button
+            class="shrink-0"
+            i18n-title="@@topbar.finalize.fill.title"
+            title="topbar.finalize.fill.title"
+            [disabled]="!canFill()"
+            (click)="fill()"
+          >
+            topbar.finalize.fill
+          </button>
+        </div>
+        <ul class="divide-edge border-edge max-h-64 divide-y overflow-auto rounded-md border">
+          @for (sample of samples(); track sample.name) {
+            <li class="flex items-center gap-3 px-2 py-1.5">
+              <span
+                class="text-ink min-w-0 flex-1 truncate font-mono"
+                [class.font-semibold]="sample.moved"
+                [title]="sample.name"
+                >{{ sample.name }}</span
+              >
+              <amk-resample-slider
+                class="w-64 shrink-0"
+                [original]="sample.original"
+                [factor]="sample.factor"
+                (commit)="setFactor(sample.name, $event)"
+              />
+            </li>
+          }
+        </ul>
+        <amk-sample-budget [used]="budget().used" [available]="budget().available" />
+      </div>
+    }
+
+    @if (refusal(); as why) {
+      <p class="text-danger">{{ why }}</p>
+    }
   </div>
 
   <button
     i18n="@@topbar.finalize.apply"
     amk-button
     modalFooter
-    [disabled]="saved() <= 0"
+    [disabled]="!canApply()"
     (click)="apply()"
   >
     topbar.finalize.apply

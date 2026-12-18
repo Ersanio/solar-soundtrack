@@ -1,0 +1,200 @@
+<amk-modal wide [heading]="text.heading" (closed)="onClosed()">
+  <div class="flex flex-col gap-2">
+    @if (repeated() > 0) {
+      <p i18n="@@samples.import.repeats" class="text-ink-muted text-xs">
+        samples.import.repeats
+        {{
+          repeated() // i18n(ph='count')
+        }}
+      </p>
+    }
+
+    <div class="border-edge overflow-auto rounded-md border">
+      <table class="w-full text-xs">
+        <thead class="bg-inset text-ink-muted text-left">
+          <tr>
+            <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
+            <th i18n="@@import.mod.column.sample" class="px-2 py-1 font-medium">
+              import.mod.column.sample
+            </th>
+            @if (hasNotes()) {
+              <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
+                import.column.notes
+              </th>
+            }
+            <!-- Takes what the others leave, for the sliders. -->
+            <th i18n="@@import.mod.column.rate" class="w-full px-2 py-1 font-medium">
+              import.mod.column.rate
+            </th>
+            <th
+              i18n="@@import.mod.column.c2"
+              class="px-2 py-1 text-right font-medium whitespace-nowrap"
+            >
+              import.mod.column.c2
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (group of groups(); track group.index) {
+            <tr class="border-edge bg-inset/50 border-t">
+              <td class="px-2 py-1">
+                @if (group.count > 0) {
+                  <button
+                    i18n="@@samples.import.keep-all"
+                    amk-toggle
+                    class="whitespace-nowrap"
+                    i18n-title="@@samples.import.keep-all.title"
+                    title="samples.import.keep-all.title"
+                    [pressed]="group.allKept"
+                    [disabled]="!group.canKeepAll"
+                    (click)="toggleAll(group.index, !group.allKept)"
+                  >
+                    samples.import.keep-all
+                  </button>
+                }
+              </td>
+              <td class="px-2 py-1" [attr.colspan]="hasNotes() ? 4 : 3">
+                @if (group.file === null) {
+                  <span i18n="@@samples.import.recordings" class="text-ink font-semibold">
+                    samples.import.recordings
+                  </span>
+                } @else {
+                  <span class="text-ink font-semibold break-all">{{ group.file }}</span>
+                }
+                @if (group.refusal; as why) {
+                  <p class="text-danger leading-relaxed">{{ why }}</p>
+                } @else if (group.allRepeats) {
+                  <p i18n="@@samples.import.all-repeats" class="text-ink-muted">
+                    samples.import.all-repeats
+                  </p>
+                } @else if (group.file === null) {
+                  <span
+                    i18n="@@samples.import.recordings.count"
+                    class="text-ink-muted ml-2 whitespace-nowrap"
+                  >
+                    samples.import.recordings.count
+                    {{
+                      group.count // i18n(ph='count')
+                    }}
+                  </span>
+                } @else {
+                  <span i18n="@@samples.import.file" class="text-ink-muted ml-2 whitespace-nowrap">
+                    samples.import.file
+                    {{
+                      group.format // i18n(ph='format')
+                    }}
+                    {{
+                      group.count // i18n(ph='count')
+                    }}
+                  </span>
+                }
+              </td>
+            </tr>
+            @for (row of group.rows; track row.sample.name) {
+              <tr class="border-edge border-t" [class.opacity-50]="!row.on">
+                <td class="px-2 py-1">
+                  <button
+                    i18n="@@import.keep"
+                    amk-toggle
+                    [pressed]="row.on"
+                    (click)="toggleKeep(row.sample)"
+                  >
+                    import.keep
+                  </button>
+                </td>
+                <td class="text-ink px-2 py-1">
+                  <div class="flex items-center gap-2">
+                    <amk-sample-plays
+                      [sounding]="row.sounding"
+                      [soundingOriginal]="row.soundingOriginal"
+                      [sampleTitle]="text.hear"
+                      [originalTitle]="text.hearOriginal"
+                      (sample)="toggleSample(row.sample)"
+                      (original)="toggleOriginal(row.sample)"
+                    />
+                    <div class="w-max max-w-48 break-words">
+                      <span class="text-ink-muted mr-1 font-mono tabular-nums">{{
+                        row.sample.number
+                      }}</span>
+                      {{ row.label }}
+                      @if (row.repeats; as repeats) {
+                        <span class="text-ink-muted ml-1">{{ repeats }}</span>
+                      }
+                      @if (row.held; as held) {
+                        <p i18n="@@samples.import.held" class="text-warn">
+                          samples.import.held
+                          {{
+                            held // i18n(ph='name')
+                          }}
+                        </p>
+                      }
+                    </div>
+                  </div>
+                </td>
+                @if (hasNotes()) {
+                  <td class="px-2 py-1 text-right font-mono tabular-nums">
+                    {{ row.sample.notes }}
+                  </td>
+                }
+                <td class="px-2 py-1">
+                  <div class="flex items-center gap-2">
+                    <amk-resample-slider
+                      class="min-w-0 flex-1"
+                      [original]="row.original"
+                      [factor]="row.factor"
+                      (commit)="setFactor(row.sample, $event)"
+                    />
+                    @if (row.looped !== null) {
+                      <button
+                        i18n="@@samples.import.loop"
+                        amk-toggle
+                        i18n-title="@@samples.import.loop.title"
+                        title="samples.import.loop.title"
+                        [pressed]="row.looped"
+                        (click)="toggleLoop(row.sample)"
+                      >
+                        samples.import.loop
+                      </button>
+                    }
+                  </div>
+                </td>
+                <td class="px-2 py-1 text-right font-mono whitespace-nowrap tabular-nums">
+                  {{ row.rate }}
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (replacing() > 0) {
+      <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
+        import.mod.replaces
+        {{
+          replacing() // i18n(ph='count')
+        }}
+      </p>
+    }
+  </div>
+
+  <button i18n="@@import.cancel" amk-button size="sm" variant="ghost" modalFooter (click)="close()">
+    import.cancel
+  </button>
+  <button
+    i18n="@@samples.import.confirm"
+    amk-button
+    size="sm"
+    variant="primary"
+    modalFooter
+    i18n-title="@@samples.import.confirm.title"
+    title="samples.import.confirm.title"
+    [disabled]="!canImport()"
+    (click)="confirm()"
+  >
+    samples.import.confirm
+    {{
+      count() // i18n(ph='count')
+    }}
+  </button>
+</amk-modal>

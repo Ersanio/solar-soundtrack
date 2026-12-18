@@ -39,23 +39,23 @@ something in the directory, which load by themselves when such a file is opened.
   - `doReplacement`:795 `parseComment`:855 `parseQMark`:879 `parseHash`:887 `matchWord`:917 `matchPrefix`:928
   - `parseSpecialDirective`:932 `parseOptionDirective`:1007 `parsePath`:1099 `skipPastBlockEnd`:1121
   - `parseBlock`:1132 `checkTempoRatio`:1148 `parsePadDefinition`:1167 `parseSampleDefinitions`:1192
-  - `addSampleByName`:1249 `pushSample`:1297 `parseInstrumentDefinitions`:1318 `readInstrumentSample`:1368
-  - `addSampleGroup`:1429 `parseSpcInfo`:1454 `parseLengthField`:1540 `truncateTag`:1564 `getQuotedString`:1581
-  - `parseDefaultLength`:1608 `parseGlobalVolume`:1636 `parseVolume`:1657 `parseFadeableValue`:1679
-  - `parseQuantization`:1717 `parsePan`:1736 `parseIntro`:1784 `parseT`:1825 `parseTempo`:1834
-  - `parseTuningDirective`:1895 `parseOctave`:1948 `parseRaiseOctave`:1962 `parseLowerOctave`:1971
-  - `parseInstrument`:1981 `parseTranspose`:2051 `parseNoise`:2065 `parseVibrato`:2076 `parseTripletOpen`:2137
-  - `parseTripletClose`:2146 `parsePitchSlide`:2155 `parseOpenParen`:2169 `parseSampleLoad`:2185
-  - `parseLabelLoop`:2247 `parseRemoteDefinition`:2340 `parseRemoteCall`:2371 `tryGetIntWithNegative`:2492
-  - `parseLoopStart`:2500 `parseLoopEnd`:2561 `parseStarLoop`:2642 `checkSubloopCount`:2690 `followLoopDrum`:2709
-  - `handleNormalLoopEnter`:2733 `handleSuperLoopEnter`:2748 `handleNormalLoopExit`:2764
-  - `handleSuperLoopExit`:2780 `handleNormalLoopRemoteCall`:2793 `addNoteLength`:2801 `parseNote`:2819
-  - `accumulateTiedLength`:2937 `emitNote`:2978 `emitPendingQuantization`:3020 `parseHexCommand`:3043
-  - `applyTempoRatioToHexArgument`:3403 `parseHFDHex`:3479 `parseHFDInstrumentHack`:3603
-  - `markEchoBufferAllocVCMD`:3634 `estimateSeconds`:3658 `noteSampleUse`:3733 `noteRawInstrumentUse`:3746
-  - `requestedSampleList`:3765 `requestedSampleGroups`:3775 `resolveSampleList`:3784 `reportDroppedSamples`:3811
-  - `isImportantName`:3833 `optimizeSamples`:3855 `spanAt`:3881 `lineOf`:3900 `originAt`:3927 `error`:3939
-  - `report`:3954 `errorAt`:3968 `warn`:3972 `info`:3977 `warnOnce`:3981 `lengths`:3999 `output`:4026
+  - `addSampleByName`:1249 `pushSample`:1295 `parseInstrumentDefinitions`:1316 `readInstrumentSample`:1366
+  - `addSampleGroup`:1427 `parseSpcInfo`:1452 `parseLengthField`:1538 `truncateTag`:1562 `getQuotedString`:1579
+  - `parseDefaultLength`:1606 `parseGlobalVolume`:1634 `parseVolume`:1655 `parseFadeableValue`:1677
+  - `parseQuantization`:1715 `parsePan`:1734 `parseIntro`:1782 `parseT`:1823 `parseTempo`:1832
+  - `parseTuningDirective`:1893 `parseOctave`:1946 `parseRaiseOctave`:1960 `parseLowerOctave`:1969
+  - `parseInstrument`:1979 `parseTranspose`:2049 `parseNoise`:2063 `parseVibrato`:2074 `parseTripletOpen`:2135
+  - `parseTripletClose`:2144 `parsePitchSlide`:2153 `parseOpenParen`:2167 `parseSampleLoad`:2183
+  - `parseLabelLoop`:2245 `parseRemoteDefinition`:2338 `parseRemoteCall`:2369 `tryGetIntWithNegative`:2490
+  - `parseLoopStart`:2498 `parseLoopEnd`:2559 `parseStarLoop`:2640 `checkSubloopCount`:2688 `followLoopDrum`:2707
+  - `handleNormalLoopEnter`:2731 `handleSuperLoopEnter`:2746 `handleNormalLoopExit`:2762
+  - `handleSuperLoopExit`:2778 `handleNormalLoopRemoteCall`:2791 `addNoteLength`:2799 `parseNote`:2817
+  - `accumulateTiedLength`:2935 `emitNote`:2976 `emitPendingQuantization`:3018 `parseHexCommand`:3041
+  - `applyTempoRatioToHexArgument`:3401 `parseHFDHex`:3477 `parseHFDInstrumentHack`:3601
+  - `markEchoBufferAllocVCMD`:3632 `estimateSeconds`:3656 `noteSampleUse`:3731 `noteRawInstrumentUse`:3744
+  - `requestedSampleList`:3763 `requestedSampleGroups`:3773 `resolveSampleList`:3782 `reportDroppedSamples`:3809
+  - `isGroupMember`:3831 `isImportantName`:3835 `optimizeSamples`:3852 `spanAt`:3873 `lineOf`:3892 `originAt`:3919
+  - `error`:3931 `report`:3946 `errorAt`:3960 `warn`:3964 `info`:3969 `warnOnce`:3973 `lengths`:3991 `output`:4018
 - `preprocess.ts` (300+ lines) — Port of `preprocess()` (globals.cpp:735), which runs before the MML scanner.
 
 ## packages/mml-optimizer/src
@@ -84,13 +84,13 @@ something in the directory, which load by themselves when such a file is opened.
 - `remote-hazards.ts` — The remote code hazards: a call or a raw `$FC` of a type the driver has no event for, a call whose body holds nothing, and one that runs a label loop's body.
 - `tokens.ts` (2000+ lines) — A resumable scanner over MML source.
   - `TOKEN_TAGS`:67 `VCMD_NAMES`:105 `LETTER_NAMES`:146 `isFade`:189 `LETTER_KINDS`:199 `HEX_ARG_LETTERS`:214
-  - `withReplacement`:229 `matchReplacement`:255 `DEFAULT_TARGET`:284 `startState`:458 `copyState`:485 `step`:557
-  - `stepInner`:568 `scanNoteBody`:909 `scanNumber`:913 `scanHash`:932 `scanString`:988 `define`:1024
-  - `scanExpansion`:1051 `scanHex`:1094 `tokenize`:1534 `gatherInstruments`:1618 `splitLengthText`:1707
-  - `dotsApplied`:1717 `applyDots`:1725 `applyTriplet`:1741 `denominatorFor`:1755 `resolveNoteSegment`:1783
-  - `noteLengthTicks`:1842 `resolveDefaultLength`:1855 `digitSpan`:1892 `gatherNoteLength`:1920
-  - `startingChannel`:2017 `gather`:2034 `nameForNote`:2332 `numberValue`:2345 `vcmdName`:2362 `expectedArgs`:2413
-  - `commandStartingAt`:2502 `commandAt`:2541
+  - `withReplacement`:229 `matchReplacement`:255 `DEFAULT_TARGET`:284 `startState`:458 `copyState`:485 `step`:560
+  - `stepInner`:571 `scanNoteBody`:921 `scanNumber`:925 `scanHash`:944 `scanString`:1000 `define`:1036
+  - `scanExpansion`:1063 `scanHex`:1106 `tokenize`:1546 `gatherInstruments`:1630 `splitLengthText`:1719
+  - `dotsApplied`:1729 `applyDots`:1737 `applyTriplet`:1753 `denominatorFor`:1767 `resolveNoteSegment`:1795
+  - `noteLengthTicks`:1854 `resolveDefaultLength`:1867 `digitSpan`:1904 `gatherNoteLength`:1932
+  - `startingChannel`:2029 `gather`:2046 `nameForNote`:2344 `numberValue`:2357 `vcmdName`:2374 `expectedArgs`:2425
+  - `commandStartingAt`:2514 `commandAt`:2553
 - `value-hazards.ts` — The value hazards: one command whose values compile clean and then do nothing or break the song — a vibrato or tremolo of rate 0, a fade over 0 ticks, a `$F4` or `$FA` sub-command with no handler, a `$FA $7F` preset past the driver's eight or one of the user presets it never built, a pan past the driver's table, `y`'s surround 2, an echo delay past `$0F`, a noise clock or pitch multiplier of 0, a raw `$DA` past either instrument table or the drum table, and an `@19` or `@20`.
 
 ## packages/mml-tokens/src/commands
@@ -119,6 +119,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `s3m.ts` — Importing an S3M: read, played as Scream Tracker 3 plays it, and handed to the tracker importer, which writes it as a song with its samples planned for BRR.
 - `tracker.ts` — Importing a tracker module, whatever its format: its songs found, the chosen one's play summed up for the dialog, then written as an `#amk 4` song as often as the porter changes what to keep.
 - `umx.ts` — An Unreal package (`.umx`) unwrapped to the tracker module its `Music` object holds.
+- `wav.ts` — A `.wav` recording read as a sample: its frames as 16-bit mono, the rate they play at, and the loop a sample editor saved in it.
 - `xm.ts` — Importing an XM: read, played as FastTracker II plays it, and handed to the tracker importer, which writes it as a song with its samples planned for BRR.
 
 ## packages/song-import/src/it
@@ -409,6 +410,20 @@ something in the directory, which load by themselves when such a file is opened.
 - `spelling.ts` — `pianorolltest`: the spellings the roll and the compiler have to agree on.
 - `support.ts` (750+ lines) — What every `pianorolltest` section shares: the driver, building and stripping a song, applying edits, and the `expect*` checks.
 
+## scripts/resampletest
+
+**Rules:** `harnesses/*.md`
+
+- `banks.ts` — A bank taken apart into `.brr` files, the songs that name it, and the fix that lists its samples instead.
+- `fill.ts` — The ARAM a song has left, spent on its most resampled samples.
+- `main.ts` — Samples resampled after they are in: what a file is resampled from, the song retuned with it, a stock instrument given an entry of its own, banks taken apart, recordings read, the samples of picked files, and the ARAM left over filled.
+- `originals.ts` — What a sample is resampled from, and the file it makes.
+- `retune.ts` — A song's tunings following a resampled sample of its own, and coming back.
+- `sources.ts` (300+ lines) — The samples of picked banks and tracker modules: what is listed, named and left out as a duplicate, and what a bank's slots go to.
+- `stock.ts` — Stock instruments given entries of their own: every one of them, in every place an `@` can stand.
+- `support.ts` — What every `resampletest` section shares: sample files, a song compiled beside them, and what each of its notes sounds like.
+- `wav.ts` — A `.wav` read as a sample: its frames at every width, its channels, its loop, and what is refused.
+
 ## scripts/s3mtest
 
 **Rules:** `harnesses/*.md`
@@ -589,7 +604,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `optimizer.md`
 
-- `finalize-dialog.ts` — The top bar's Finalize: the open song optimized to compile smaller, shown before it replaces the document.
+- `finalize-dialog.ts` — The top bar's Finalize: the open song optimized to compile smaller, and its samples resampled into the ARAM that leaves, both shown before they replace anything.
 - `optimize-text.ts` — The optimizer run on a text as the editor compiles it, with the samples it brings beside the library's.
 
 ## web/src/app/editor/history-buttons
@@ -605,12 +620,50 @@ something in the directory, which load by themselves when such a file is opened.
 - `import-drums.ts` — The Import dialog's drum map: the porter's sound for each GM drum key, kept in storage across imports.
 - `import-preview.ts` — The Import dialog's preview: the candidate song on a player of its own, with a playhead in driver ticks and a seek bar over them.
 - `import-text.ts` — What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called.
+- `read-module.ts` — A tracker module read for a dialog, whatever its format: what it holds or why it cannot be read, and what its samples are called.
 
 ## web/src/app/editor/mod-import-dialog
 
 **Rules:** `import.md`
 
 - `mod-import-dialog.ts` (750+ lines) — The Import dialog for a tracker module (a MOD, an S3M, an XM or an IT, or a UMX holding one): its channels to keep, each sample's resampling, and a preview of the song they make before it replaces the document and its samples join the library.
+
+## web/src/app/editor/resample
+
+**Rules:** `samples.md`
+
+- `bank-split.ts` — A `.bnk` sample bank taken apart into `.brr` files, one for each slot that holds a sample.
+- `drum-hits.ts` — Drum hits written as notes on an `#instruments` entry.
+- `fill.ts` — Raising a song's most resampled samples into the ARAM it has left.
+- `retune.ts` — Tunings that follow a resampled sample: each scaled with the rate, and the value its rounding lost kept.
+- `sample-files.ts` — A sample as the files a porter can take away: its `.brr`, and itself and its original as `.wav`.
+- `sample-original.ts` — What a library sample is resampled from, and the `.brr` it makes at a factor: an import's PCM, or the bytes of a `.brr` that arrived on its own.
+- `sample-sources.ts` (300+ lines) — The samples in the files a porter picks to add to the library: a tracker module's, a `.bnk` bank's, or a `.wav` recording.
+- `song-rewrite.ts` (500+ lines) — A song rewritten for samples that have been resampled: every tuning that plays one scaled with it, and a stock instrument that plays one given an `#instruments` entry of its own to be tuned in.
+
+## web/src/app/editor/resample/resample-slider
+
+**Rules:** `samples.md`
+
+- `resample-slider.ts` — How much of its original a sample keeps, in percent, with the ARAM it takes at that.
+
+## web/src/app/editor/resample/sample-budget
+
+**Rules:** `samples.md`
+
+- `sample-budget.ts` — A bar of the ARAM a song's own samples take against what it has for them.
+
+## web/src/app/editor/resample/sample-plays
+
+**Rules:** `samples.md`
+
+- `sample-plays.ts` — An import row's two buttons: hear the sample as it will be encoded, over hearing it as the file holds it.
+
+## web/src/app/editor/sample-import-dialog
+
+**Rules:** `samples.md`
+
+- `sample-import-dialog.ts` (300+ lines) — The Samples page's Import dialog: the samples of the tracker modules, banks and recordings picked there, each to keep or leave, hear, loop and resample, before they join the library.
 
 ## web/src/app/editor/scope-mini
 
@@ -813,34 +866,28 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/editor/views/sample-browser/audition-button
 
-**Rules:** `audition.md`, `state-and-editor.md`
+**Rules:** `audition.md`, `samples.md`
 
-- `audition-button.ts` — Play one sample, or stop the one that is playing.
+- `audition-button.ts` — Play one sample, or what it was resampled from, at the same pitch; or stop it if it is sounding.
 
 ## web/src/app/editor/views/sample-browser
 
-**Rules:** `state-and-editor.md`
+**Rules:** `samples.md`
 
 - `sample-browser.ts` — The sample library, as a file browser.
 - `sample-rows.ts` — Turns the min/max envelope into a single closed SVG path, top edge left to right and bottom edge back again, in a 0..1 by -1..1 viewBox.
 
 ## web/src/app/editor/views/sample-browser/sample-row
 
-**Rules:** `state-and-editor.md`
+**Rules:** `samples.md`
 
-- `sample-row.ts` — One entry of the library: a `.brr` sample, or a `.bnk` bank and its slots.
+- `sample-row.ts` — One `.brr` of the library.
 
 ## web/src/app/editor/views/sample-browser/sample-wave
 
-**Rules:** `state-and-editor.md`
+**Rules:** `samples.md`
 
 - `sample-wave.ts` — A sample's min/max envelope, drawn, with its loop point and, while it is auditioned, a playhead.
-
-## web/src/app/editor/views/sample-browser/slot-row
-
-**Rules:** `state-and-editor.md`
-
-- `slot-row.ts` — One slot of an opened bank.
 
 ## web/src/app/editor/views/song-inspector/build-stats
 
@@ -1131,7 +1178,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `length-fixes.ts` — SST0500's two fixes, for a song that ends before some of its channels do: Pad lengthens every channel that ends early, so all of it is heard, and Trim cuts what can never be heard, so the song keeps its length.
 - `name-fixes.ts` — Fixes to a name AddmusicK could not find: a sample, a sample group or an `#spc` field whose only fault is letter case, or a sample missing its extension.
 - `repeat-fixes.ts` — Fixes for a setting that carries into the song's repeat (`SST0510`-`SST0512`): the first pass's setting written again where the loop starts, the remote code reset the message names written there, or a toggle switched back at the end of the song.
-- `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first where a stock instrument reaches past the list's end.
+- `sample-fixes.ts` — Fixes to the `#samples` list: a sample the song uses added to it, `#default` put first where a stock instrument reaches past the list's end, and a bank's samples listed one by one.
 - `text-fixes.ts` — Fixes that change spelling and nothing else: a stray character deleted, upper-case note letters lowered.
 - `value-fixes.ts` — Fixes that rewrite one command's values to ones that do what was written: a still vibrato's or tremolo's depth zeroed, a fade over 0 ticks given 1, `y`'s surround written as what it compiles to, an echo delay written as the four bits the driver keeps, a `$F5`'s last coefficient a step off `$80`, a tremolo depth that freezes the song written as `$FE`, a tempo of 255 written as 254, and a raw `$DA` written as the `@` AddmusicK counts its sample for.
 
@@ -1195,7 +1242,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `ui-and-theme.md`
 
-- 37 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `arrow-down`, `arrow-up`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `match-case`, `minus`, `palette`, `pause`, `play`, `plus`, `record`, `recording`, `redo`, `regex`, `replace-all`, `replace`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `tracker`, `undo`, `unlock`, `volume`, `whole-word`, `wrap`
+- 39 icon components, `icon-<name>.ts`, one glyph each: `analysis`, `arrow-down`, `arrow-up`, `book`, `chevron-down`, `chevron-right`, `close`, `download`, `file-export`, `file-import`, `github`, `lock`, `loop`, `match-case`, `minus`, `palette`, `pause`, `pin`, `play`, `plus`, `record`, `recording`, `redo`, `regex`, `replace-all`, `replace`, `roll`, `samples`, `scope`, `source`, `stop`, `suppress`, `tracker`, `undo`, `unlock`, `unpin`, `volume`, `whole-word`, `wrap`
 
 ## web/src/app/shared/menu
 
@@ -1260,10 +1307,11 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/state
 
-**Rules:** `audition.md`, `commands-in-the-roll.md`, `problems.md`, `song-inspector.md`, `state-and-editor.md`, `transport-and-clock.md`, `ui-and-theme.md`
+**Rules:** `audition.md`, `commands-in-the-roll.md`, `problems.md`, `samples.md`, `song-inspector.md`, `state-and-editor.md`, `transport-and-clock.md`, `ui-and-theme.md`
 
 - `analysis.worker.ts` — Runs {@link analyseSong} off the page.
 - `audition.ts` (750+ lines) — Playing one sample, one note of the song, or one stretch of it, on its own AudioContext.
+- `bank-lists.ts` — `SST0591` — a song whose `#samples` lists a sample bank, which the library keeps as a `.brr` for each sample in it.
 - `clock-measurer.ts` — Measures how fast the song really runs on the emulator, and raises `SST0501` when the driver falls behind.
 - `clock.worker.ts` — Runs {@link measureClock} off the page.
 - `command-timeline.ts` — Every command that takes effect, and the tick it runs at.
@@ -1285,8 +1333,9 @@ something in the directory, which load by themselves when such a file is opened.
 - `read-ahead-hang.ts` — `SST0603` and `SST0604` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.
+- `resampler.ts` — Resamples the library's files, the open song retuned with them.
 - `sample-song.ts` — The song a fresh editor opens on.
-- `sample-store.ts` (500+ lines) — The sample library: the bundled `.brr` files plus whatever the user has uploaded over or alongside them.
+- `sample-store.ts` (750+ lines) — The sample library: the bundled `.brr` files plus whatever the user has uploaded over or alongside them.
 - `silent-arpeggio.ts` — `SST0810` — a note under an arpeggio that never takes a step, and so is never keyed on.
 - `silent-notes.ts` — `SST0812` — a note whose volume works out to 0 on both sides, so it plays nothing.
 - `song-analyzer.ts` — Plays the song on a worker for the Song Inspector, and holds what it heard.
@@ -1334,12 +1383,12 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/util
 
-**Rules:** `piano-roll-view.md`, `ui-and-theme.md`
+**Rules:** `piano-roll-view.md`, `samples.md`, `ui-and-theme.md`
 
 - `channel-palette.ts` — The eight music channels' colours, as Tailwind class names.
 - `format.ts` — Formatting helpers shared by the editor's panels.
 - `hex.pipe.ts` — Hex formatting for templates.
-- `idb.ts` — A minimal key/value store over IndexedDB, for the sample library.
+- `idb.ts` — A minimal key/value store over IndexedDB, for the sample library: the files, and beside them the records of the samples that have an original to be resampled from.
 - `math.ts` — Arithmetic the app shares: `clamp` is `@amk/core`'s, under the path the app imports it by.
 - `on-change.ts` — Runs `handler` when `source` changes value, and never on the value it starts at.
 - `storage.ts` — `localStorage`, for code that would rather carry on without it.

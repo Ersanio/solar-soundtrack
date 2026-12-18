@@ -81,3 +81,9 @@ and moved away from, with the reason. The rule carries one index line per entry.
   data, so the one place a porter can hear the fault was the one place it did not happen. The drop
   is reproduced, `SST0720` names it, and `optimizeSamples` keeps only the raw-only sample AddmusicK
   keeps too, one no group lists.
+- **A sample's importance taken from the host alone** — every file had a lock in the sample browser, and
+  a name written out in `#samples` was reclaimed when unplayed unless its lock was closed, the lock being a
+  plainer sign of intent than a typed filename. AddmusicK loads such a file whatever plays it
+  (`Music.cpp:2726`, `globals.cpp:614`) and has no way to say otherwise, so the ARAM shown free was more than
+  the real build has, and a song could fit here and not there. The host's mark now stands only for a
+  group's `!`.

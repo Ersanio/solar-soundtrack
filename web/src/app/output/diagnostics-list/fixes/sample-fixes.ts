@@ -1,14 +1,14 @@
 /**
- * Fixes to the `#samples` list: a sample the song uses added to it, and `#default` put first
- * where a stock instrument reaches past the list's end.
+ * Fixes to the `#samples` list: a sample the song uses added to it, `#default` put first where a
+ * stock instrument reaches past the list's end, and a bank's samples listed one by one.
  */
 
-import type { Edit } from '@amk/tokens/edits';
-import { insertAt } from '@amk/tokens/edits';
-import type { Token } from '@amk/tokens';
-import type { CompiledSong, Fix, FixRequest } from './fixes';
+import { EMPTY_SAMPLE_NAME, bankSlotName } from '@amk/core/hardcoded-tables';
+import { insertAt, spliceRange } from '@amk/tokens/edits';
+import { listedBanks } from '../../../state/bank-lists';
+import type { Fix, FixRequest } from './fixes';
 import {
-  blockAfter,
+  appendEntry,
   directives,
   eolOf,
   firstChannelMarker,
@@ -16,6 +16,8 @@ import {
   lineEnd,
   lineStart,
   makeFix,
+  onlyBlock,
+  prependEntry,
   quoted,
   textOf,
   tokenBefore,
@@ -23,45 +25,6 @@ import {
 
 /** The group every stock instrument's sample is in, and so the one the list has to open with. */
 const DEFAULT_GROUP = '#default';
-
-/** The song's one `#samples` block, or `null` where it has none or more than one. */
-function samplesBlock(song: CompiledSong): { directive: Token; open: Token; close: Token } | null {
-  const found = directives(song.index, song.text, '#samples');
-  const block = found.length === 1 ? blockAfter(song.index, song.text, found[0]) : null;
-  return block && { directive: found[0], ...block };
-}
-
-/** The indentation of an entry inside the block, or a tab where it has none on a line of its own. */
-function entryIndent(song: CompiledSong, open: Token, close: Token): string {
-  const entry = song.index.tokens.find(
-    (token) =>
-      token.start > open.end &&
-      token.end <= close.start &&
-      song.text.slice(lineStart(song.text, token.start), token.start).trim() === '',
-  );
-  return entry === undefined ? '\t' : indentOf(song.text, entry.start);
-}
-
-/** `entry` written as the block's last entry, on a line of its own where the `}` is on one. */
-function appendEntry(song: CompiledSong, open: Token, close: Token, entry: string): Edit | null {
-  const start = lineStart(song.text, close.start);
-  if (song.text.slice(start, close.start).trim() === '') {
-    return insertAt(start, `${entryIndent(song, open, close)}${entry}${eolOf(song.text)}`);
-  }
-
-  return insertAt(close.start, `${entry} `);
-}
-
-/** `entry` written as the block's first entry, on a line of its own where the `{` ends one. */
-function prependEntry(song: CompiledSong, open: Token, close: Token, entry: string): Edit | null {
-  const end = lineEnd(song.text, open.end);
-  if (song.text.slice(open.end, end).trim() === '') {
-    const next = song.text.indexOf('\n', open.end) + 1;
-    return insertAt(next, `${entryIndent(song, open, close)}${entry}${eolOf(song.text)}`);
-  }
-
-  return insertAt(open.end, ` ${entry}`);
-}
 
 /**
  * AMK0089, AMK0132: the sample the parser had just read, added to `#samples`. AMK0132's span
@@ -81,7 +44,7 @@ function missingSample({ diagnostic, context }: FixRequest): Fix[] {
 
   const entry = `"${name}"`;
   const summary = $localize`:@@output.fix.add-sample:output.fix.add-sample ${entry}:sample:`;
-  const block = samplesBlock(song);
+  const block = onlyBlock(song, '#samples');
   if (block !== null) {
     // A list written after the use cannot be what the use reads.
     return block.close.start < token.start
@@ -107,7 +70,7 @@ function missingSample({ diagnostic, context }: FixRequest): Fix[] {
 /** AMK0109: `#default` first in the list, so `@0`-`@29` find their samples where they expect. */
 function missingDefault({ context }: FixRequest): Fix[] {
   const song = context.compiled;
-  const block = song && samplesBlock(song);
+  const block = song && onlyBlock(song, '#samples');
   if (!song || !block) {
     return [];
   }
@@ -129,9 +92,51 @@ function missingDefault({ context }: FixRequest): Fix[] {
   ];
 }
 
+/**
+ * SST0591: the bank's samples listed one by one in its place. Every slot keeps its place, a blank
+ * one on the `EMPTY.brr` AddmusicK ships, so no sample number in the song moves.
+ */
+function splitBank({ diagnostic, context }: FixRequest): Fix[] {
+  const { text, index } = context.live;
+  const banks = context.banks ?? new Map<string, readonly (string | null)[]>();
+  const listed = listedBanks(text, index, banks).find(
+    ({ token }) => token.start === diagnostic.span.start,
+  );
+  if (!listed) {
+    return [];
+  }
+
+  const { bank, token } = listed;
+  const files = banks.get(bank) ?? [];
+  const alone =
+    text.slice(lineStart(text, token.start), token.start).trim() === '' &&
+    /^\s*(;|$)/.test(text.slice(token.end, lineEnd(text, token.end)));
+  const list = files
+    .map((file) => `"${file ?? EMPTY_SAMPLE_NAME}"`)
+    .join(alone ? `${eolOf(text)}${indentOf(text, token.start)}` : ' ');
+  const slots = new Map(files.map((file, slot) => [`"${bankSlotName(bank, slot)}"`, file]));
+  return [
+    makeFix(text, $localize`:@@output.fix.split-bank:output.fix.split-bank ${bank}:bank:`, [
+      spliceRange(text, token, list),
+      ...index.tokens
+        .filter((each) => each.kind === 'string' && slots.has(textOf(text, each)))
+        .map((each) =>
+          spliceRange(text, each, `"${slots.get(textOf(text, each)) ?? EMPTY_SAMPLE_NAME}"`),
+        ),
+    ]),
+  ];
+}
+
 export const sampleFixes = {
-  codes: new Set(['AMK0089', 'AMK0109', 'AMK0132']),
+  codes: new Set(['AMK0089', 'AMK0109', 'AMK0132', 'SST0591']),
   fixes(request: FixRequest): readonly Fix[] {
-    return request.diagnostic.code === 'AMK0109' ? missingDefault(request) : missingSample(request);
+    switch (request.diagnostic.code) {
+      case 'AMK0109':
+        return missingDefault(request);
+      case 'SST0591':
+        return splitBank(request);
+      default:
+        return missingSample(request);
+    }
   },
 };

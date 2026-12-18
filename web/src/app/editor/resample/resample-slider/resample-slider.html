@@ -1,0 +1,10 @@
+<amk-slider
+  i18n-label="@@samples.resample.label"
+  label="samples.resample.label"
+  [value]="standing()"
+  [stops]="stops()"
+  [disabled]="disabled() || stops().length < 2"
+  [valueLabel]="readout()"
+  (preview)="dragged.set($event)"
+  (commit)="onCommit($event)"
+/>

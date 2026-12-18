@@ -70,7 +70,7 @@ const INDICATOR_OFF = 'text-ink-muted hover:not-disabled:text-ink';
  * ```
  *
  * The `indicator` variant is a glyph with no plate, which takes `--color-led`
- * when on, as a small light rather than a plate — a sample's keep lock.
+ * when on, as a small light rather than a plate — a sample's lock or pin.
  *
  * ```html
  * <button amk-toggle [pressed]="loop()" (click)="loop.set(!loop())">Loop</button>

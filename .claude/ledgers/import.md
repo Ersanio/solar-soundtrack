@@ -59,3 +59,6 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **Every sample slot its own BRR** — a module that lists one sample under several slots wrote it to
   ARAM once a slot. Copies share the first's file (`copiesOf`) and keep instruments of their own,
   since a copy's rate can differ (XMSNES merges them the same way).
+- **A sample's factor from a list of fractions** — a select of 1/1 down to 1/8 beside Auto's own
+  thousandths. ARAM fills at whatever the song leaves, so the factor wanted was nearly always between two
+  of them. The slider stops at each size the sample can come to (`sizeStops`).

@@ -64,6 +64,9 @@ const MIN_HELD_SECONDS = 0.12;
 /** Held keys take their tokens from here up, clear of the one-at-a-time previews'. */
 const FIRST_KEY_TOKEN = 0x4000_0000;
 
+/** What {@link Audition.playing} calls a sample's original, beside the sample under its own name. */
+export const originalKey = (name: string): string => `${name} (original)`;
+
 /** One held key: rendering, or sounding through a gain of its own. */
 interface HeldVoice {
   /** The key came back up before the render did. */
@@ -194,11 +197,17 @@ export class Audition {
    * other question, and answers it by playing the song.
    *
    * With a `loopFrame` it plays once and then repeats from that frame to the end until stopped,
-   * as the DSP repeats a sample whose last block sets the loop flag.
+   * as the DSP repeats a sample whose last block sets the loop flag. `rate` is the frames a second
+   * it plays at, 32000 being what the DSP plays a sample at untuned.
    */
-  play(name: string, pcm: Int16Array, loopFrame: number | null = null): void {
+  play(
+    name: string,
+    pcm: Int16Array,
+    loopFrame: number | null = null,
+    rate = SPC_SAMPLE_RATE,
+  ): void {
     this.stop();
-    this.start(name, pcm, 1, loopFrame);
+    this.start(name, pcm, 1, loopFrame, rate);
   }
 
   /**
@@ -484,6 +493,7 @@ export class Audition {
     pcm: Int16Array,
     channels: number,
     loopFrame: number | null = null,
+    rate = SPC_SAMPLE_RATE,
   ): void {
     try {
       const source = this.sourceOf(pcm, channels);
@@ -499,6 +509,9 @@ export class Audition {
         source.loopEnd = frames / SPC_SAMPLE_RATE;
       }
 
+      // The buffer is at the DSP's rate whatever the sample's: one built at a rate of its own would
+      // be refused below 8 kHz by some browsers.
+      source.playbackRate.value = rate / SPC_SAMPLE_RATE;
       const context = this.audio();
       source.connect(this.output());
       source.onended = () => {
@@ -513,7 +526,7 @@ export class Audition {
       this.source.set(source);
       this.playing.set(name);
       if (name !== null) {
-        this.follow(source, context.currentTime, frames, loop);
+        this.follow(source, context.currentTime, frames, loop, rate);
       }
 
       void context.resume();
@@ -528,6 +541,7 @@ export class Audition {
     startedAt: number,
     frames: number,
     loop: number | null,
+    rate: number,
   ): void {
     const step = (): void => {
       if (this.source() !== source) {
@@ -537,7 +551,7 @@ export class Audition {
 
       const context = this.audio();
       const heard = context.currentTime - startedAt - (context.outputLatency || 0);
-      let frame = Math.max(0, heard * SPC_SAMPLE_RATE);
+      let frame = Math.max(0, heard * rate);
       if (loop !== null && frame >= frames) {
         frame = loop + ((frame - loop) % (frames - loop));
       }

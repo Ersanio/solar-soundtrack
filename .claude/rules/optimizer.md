@@ -39,6 +39,15 @@ must stay true.
 - **Labels** are numbered above every label the song uses and every remote slot (`(!k)` is label
   `k - 1`), defined at the first use in text order (AMK0115), counted to 255 at most.
 
+## Finalize's samples
+
+Under the loop savings, Finalize lists the porter's own samples the song loads, each with a slider, and
+**Fill free ARAM** raises the most resampled first (`editor/resample/fill.ts`) into what the looped song
+leaves. Nothing moves until it is pressed, and none is lowered. Apply plans the samples on the optimized
+text (`Resampler.plan`) and makes the whole thing one undo step; it works with only samples moved, or
+with no music to loop. `compareSongs`' last argument, `Renumbered`, is for that service's own proof:
+a song whose instruments moved to other numbers and still play alike (`samples.md`).
+
 ## Porter techniques
 
 From hand-finalized songs, and what the optimizer does with each:

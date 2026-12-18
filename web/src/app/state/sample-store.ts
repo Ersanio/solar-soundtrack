@@ -8,13 +8,20 @@ import {
   emptySample,
   loopFrame,
   parseBrr,
-  parseSampleBank,
   peaks,
   validateBrr,
   validateSampleBank,
   validateName,
 } from '@amk/spc/brr';
-import { clear, del, loadAll, put, storageFailure } from '../util/idb';
+import { brrFile, isBankName, splitBank } from '../editor/resample/bank-split';
+import {
+  type SampleOriginal,
+  type SampleRecord,
+  isRecordOf,
+  originalPcm,
+  sampledRate,
+} from '../editor/resample/sample-original';
+import { type StoreName, del, loadAll, put, storageFailure } from '../util/idb';
 import { readStored, writeStored } from '../util/storage';
 import { DriverStore } from './driver-store';
 
@@ -28,36 +35,31 @@ interface StoredSettings {
   optimize?: boolean;
   /** Explicit importance, overriding the driver bundle's defaults. */
   important?: Record<string, boolean>;
+  /** The added files {@link SampleStore.reset} leaves. */
+  pinned?: string[];
+  /** The stored files in the order they were added, which the database sorts by name. */
+  order?: string[];
+  /** Each bank taken apart on its way in: the file every slot went to, `null` for a blank one. */
+  banks?: Record<string, (string | null)[]>;
 }
 
-/** A slot as decoded from the bank's bytes, before importance is layered on. */
-type DecodedSlot = Omit<SampleSlot, 'important'>;
-
-/** One slot of a `.bnk` bank, as the browser shows it. */
-export interface SampleSlot {
-  /** Position in the bank, which is also its SRCN once the bank is loaded. */
-  index: number;
-  /** The resolvable name, `bankSlotName(bank, index)`. */
+/** One file of the library with what is kept beside it, or its absence: what an undo puts back. */
+export interface LibraryEntry {
   name: string;
-  /** Length of the BRR data, header-free. Zero for a blank directory entry. */
-  bytes: number;
-  empty: boolean;
-  blocks: number;
-  /** `null` where the last block does not set the loop flag, whatever the header says. */
-  loopOffset: number | null;
-  frames: number;
-  envelope: Float32Array;
-  important: boolean;
+  /** `null` where the library holds no file of the porter's under the name. */
+  bytes: Uint8Array | null;
+  record: SampleRecord | null;
+}
+
+/** Files put in place of others: what an edit to the song brings with it, and what undoing it puts back. */
+export interface LibraryChange {
+  before: LibraryEntry[];
+  after: LibraryEntry[];
 }
 
 export interface SampleFile {
   name: string;
-  /**
-   * `sample` — one `.brr`, one entry in the sample directory.
-   * `bank` — one `.bnk`, which contributes {@link SampleSlot}s instead.
-   */
-  kind: 'sample' | 'bank';
-  /** The raw uploaded file. For a `.brr` that includes the loop header. */
+  /** The raw file, its loop header included. */
   bytes: Uint8Array;
   /**
    * `stock` — as shipped in `the driver bundle's samples/`.
@@ -67,22 +69,20 @@ export interface SampleFile {
   source: 'stock' | 'override' | 'user';
   /** Why the file is unusable, or `null`. Invalid files are listed, not dropped. */
   error: string | null;
-  /** Kept in ARAM even when the song never plays it. Banks defer to their slots. */
+  /** Of a bundled name: kept in ARAM even when the song never plays it. */
   important: boolean;
-
-  // --- kind 'sample' -------------------------------------------------------
+  /** Of an added file: left by {@link SampleStore.reset}. */
+  pinned: boolean;
+  /** What it is resampled from: the file itself where nothing better is kept. `null` for an unusable file. */
+  original: SampleOriginal | null;
+  /** The factor it stands at, 1 for a file that is its own original. */
+  factor: number;
   blocks: number;
   /** `null` where the last block does not set the loop flag, whatever the header says. */
   loopOffset: number | null;
   frames: number;
   /** `WAVEFORM_BUCKETS * 2` min/max pairs in -1..1, for drawing. */
   envelope: Float32Array;
-
-  // --- kind 'bank' ---------------------------------------------------------
-  /** Directory entries the bank contributes, blanks included. */
-  slotCount: number;
-  /** How many of those actually hold a sample. */
-  usedSlots: number;
 }
 
 /**
@@ -98,6 +98,9 @@ export interface SampleFile {
  * `INSTRUMENT_TO_SAMPLE` (`@amk/core`'s `hardcoded-tables.ts`) hardcodes that
  * `@0`-`@29` mean specific SRCNs. Replacing a file's *bytes* changes what `@0`
  * sounds like, which is the point; changing the *list* is `#samples`'s job.
+ *
+ * A `.bnk` is never kept: it is taken apart into a `.brr` a slot as it arrives, and `banks`
+ * remembers which, so a song that names the bank still finds its samples.
  */
 @Service()
 export class SampleStore {
@@ -106,8 +109,17 @@ export class SampleStore {
   /** User bytes by filename. Empty until IndexedDB has been read. */
   private readonly overrides = signal<Map<string, Uint8Array>>(new Map());
 
+  /** What each resampled file is resampled from. A file missing here is its own original. */
+  private readonly records = signal<ReadonlyMap<string, SampleRecord>>(new Map());
+
+  /** The files each bank was taken apart into, by slot. */
+  private readonly banks = signal<ReadonlyMap<string, readonly (string | null)[]>>(new Map());
+
   /** Set once the initial read finishes, so the persisting effect can't race it. */
   private readonly hydrated = signal(false);
+
+  /** The order the last session left the files in, until {@link hydrate} has put them back in it. */
+  private storedOrder: readonly string[] = [];
 
   /** Why samples will not survive a reload, or `null`. */
   readonly storageError = signal<string | null>(null);
@@ -132,6 +144,9 @@ export class SampleStore {
 
   /** Importance the user set explicitly, overriding the bundle's defaults. */
   private readonly importantOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
+
+  /** The added files a reset leaves. */
+  private readonly pinned = signal<ReadonlySet<string>>(new Set());
 
   /**
    * Samples the driver bundle ships as important — the `!`-marked names from
@@ -160,6 +175,23 @@ export class SampleStore {
     return [...names];
   });
 
+  setPinned(name: string, pinned: boolean): void {
+    this.pinned.update((before) => {
+      const now = new Set(before);
+      if (pinned) {
+        now.add(name);
+      } else {
+        now.delete(name);
+      }
+
+      return now;
+    });
+  }
+
+  /**
+   * Locks a bundled name, or unlocks it. An added file has no lock: AddmusicK loads whatever a song
+   * names itself in `#samples` (Music.cpp:2726).
+   */
   setImportant(name: string, important: boolean): void {
     const next = new Map(this.importantOverrides());
     // Storing the bundle's own answer would pin it, so a later manifest change
@@ -175,7 +207,7 @@ export class SampleStore {
 
   /**
    * Every file in the library, sorted with the bundled set first in its own
-   * order and user uploads after, alphabetically.
+   * order and user uploads after, in the order they were added.
    *
    * Everything here is derived from bytes, and every entry costs a `decodeBrr`
    * plus a `peaks` pass. Importance is layered on by {@link files} instead of
@@ -200,11 +232,11 @@ export class SampleStore {
       out.push(
         override
           ? this.describe(sample.sampleName, override, 'override')
-          : this.describeParsed(sample.sampleName, rebuild(sample), sample, 'stock'),
+          : this.describeParsed(sample.sampleName, brrFile(sample), sample, 'stock'),
       );
     }
 
-    const extra = [...overrides.keys()].filter((name) => !stockNames.has(name)).sort();
+    const extra = [...overrides.keys()].filter((name) => !stockNames.has(name));
     for (const name of extra) {
       out.push(this.describe(name, overrides.get(name)!, 'user'));
     }
@@ -212,23 +244,18 @@ export class SampleStore {
     return out;
   }
 
-  /** {@link described}, with each row's current importance. */
-  readonly files = computed<SampleFile[]>(() => this.withImportance(this.described()));
+  /** {@link described}, with each row's current lock or pin. */
+  readonly files = computed<SampleFile[]>(() => this.withMarks(this.described()));
 
   /** {@link files} with the stock rows' `#optimized` copies. */
-  readonly optimizedFiles = computed<SampleFile[]>(() =>
-    this.withImportance(this.describedOptimized()),
-  );
+  readonly optimizedFiles = computed<SampleFile[]>(() => this.withMarks(this.describedOptimized()));
 
-  private withImportance(files: readonly SampleFile[]): SampleFile[] {
+  private withMarks(files: readonly SampleFile[]): SampleFile[] {
+    const pinned = this.pinned();
     return files.map((file) => ({
       ...file,
-      // A bank has no importance of its own; each slot carries one, so the row
-      // reports whether *any* slot is pinned rather than inventing an answer.
-      important:
-        file.kind === 'bank'
-          ? this.decodedSlots(file.name).some((slot) => this.isImportant(slot.name))
-          : this.isImportant(file.name),
+      important: file.source !== 'user' && this.isImportant(file.name),
+      pinned: file.source === 'user' && pinned.has(file.name),
     }));
   }
 
@@ -239,17 +266,61 @@ export class SampleStore {
       .map((file) => file.name),
   );
 
-  /** Names whose bytes or lock differ from the bundle — what `resetAll` puts back. */
-  readonly resetCount = computed(() => {
-    const names = new Set(this.overrides().keys());
-    const defaults = this.defaultImportant();
-    for (const [name, important] of this.importantOverrides()) {
-      if (important !== defaults.has(name)) {
-        names.add(name);
+  /**
+   * {@link names}, and what a song may also name though the library lists no such file: a bank taken
+   * apart into its samples, and the `EMPTY.brr` AddmusicK ships (globals.cpp:589).
+   */
+  readonly compilerNames = computed(() => [
+    ...this.names(),
+    EMPTY_SAMPLE_NAME,
+    ...this.splitBanks().keys(),
+  ]);
+
+  /**
+   * The banks with a sample of the porter's still in the library, or with none but bundled ones, and
+   * the file each slot went to.
+   */
+  readonly splitBanks = computed<ReadonlyMap<string, readonly (string | null)[]>>(() => {
+    const files = this.overrides();
+    const stock = new Set(this.stock().map((sample) => sample.sampleName));
+    return new Map(
+      [...this.banks()].filter(
+        ([, slots]) =>
+          slots.some((name) => name && files.has(name)) ||
+          slots.every((name) => name === null || stock.has(name)),
+      ),
+    );
+  });
+
+  /** The file behind each of the compiler's names for a bank's slots. */
+  private readonly bankAliases = computed<ReadonlyMap<string, string>>(() => {
+    const out = new Map<string, string>();
+    for (const [bank, slots] of this.splitBanks()) {
+      for (const [slot, file] of slots.entries()) {
+        if (file !== null) {
+          out.set(bankSlotName(bank, slot), file);
+        }
       }
     }
 
-    return names.size;
+    return out;
+  });
+
+  /** The library file a compiled name stands for: the one a bank's slot went to, or the name itself. */
+  fileOf(name: string): string {
+    return this.bankAliases().get(name) ?? name;
+  }
+
+  /** Names {@link reset} can put back: the added files not pinned, and the bundled ones whose bytes or lock differ. */
+  readonly changed = computed<ReadonlySet<string>>(() => {
+    const defaults = this.defaultImportant();
+    return new Set(
+      this.files()
+        .filter(({ name, source, important, pinned }) =>
+          source === 'user' ? !pinned : source === 'override' || important !== defaults.has(name),
+        )
+        .map(({ name }) => name),
+    );
   });
 
   /**
@@ -271,19 +342,16 @@ export class SampleStore {
     }
 
     for (const [name, bytes] of overrides) {
-      if (isBank(name)) {
-        // A bank is one file but 64 resolvable names, so every slot goes in.
-        if (validateSampleBank(bytes) === null) {
-          for (const slot of parseSampleBank(bytes, (index) => bankSlotName(name, index))) {
-            map.set(slot.sampleName, slot);
-          }
-        }
-
-        continue;
-      }
-
       if (validateBrr(bytes) === null) {
         map.set(name, parseBrr(name, bytes));
+      }
+    }
+
+    // The sample itself rather than a copy, for the identity above.
+    for (const [alias, file] of this.bankAliases()) {
+      const sample = map.get(file);
+      if (sample) {
+        map.set(alias, sample);
       }
     }
 
@@ -361,6 +429,7 @@ export class SampleStore {
     // empty map is never written back over a populated database.
     effect(() => {
       this.overrides();
+      this.records();
       if (!this.hydrated()) {
         return;
       }
@@ -375,6 +444,10 @@ export class SampleStore {
       const settings: StoredSettings = {
         optimize: this.optimize(),
         important: Object.fromEntries(this.importantOverrides()),
+        pinned: [...this.pinned()],
+        // Until the files are read back there is only the last session's order to write.
+        order: this.hydrated() ? [...this.overrides().keys()] : [...this.storedOrder],
+        banks: Object.fromEntries([...this.banks()].map(([bank, slots]) => [bank, [...slots]])),
       };
       // A refusal is silent here: `storageError` already says persistence is
       // unavailable, and the library still works for this session.
@@ -409,69 +482,179 @@ export class SampleStore {
 
       this.importantOverrides.set(overrides);
     }
+
+    if (Array.isArray(stored.pinned)) {
+      this.pinned.set(new Set(stored.pinned.filter((name) => typeof name === 'string')));
+    }
+
+    if (Array.isArray(stored.order)) {
+      this.storedOrder = stored.order.filter((name) => typeof name === 'string');
+    }
+
+    if (stored.banks) {
+      this.banks.set(
+        new Map(Object.entries(stored.banks).filter(([, slots]) => isSlotList(slots))),
+      );
+    }
   }
 
   private async hydrate(): Promise<void> {
-    const stored = await loadAll();
+    const stored = new Map<string, Uint8Array>();
+    const place = new Map(this.storedOrder.map((name, at) => [name, at]));
+    // One the order does not know is older than it, so it comes first.
+    const inOrder = [...(await loadAll('samples'))].sort(
+      ([a], [b]) => (place.get(a) ?? -1) - (place.get(b) ?? -1),
+    );
+    for (const [name, value] of inOrder) {
+      // A database written by a future version, or partially written, should not reach the BRR
+      // parser as something that isn't bytes.
+      if (value instanceof Uint8Array) {
+        stored.set(name, value);
+      }
+    }
+
+    const records = new Map<string, SampleRecord>();
+    for (const [name, value] of await loadAll('originals')) {
+      const bytes = stored.get(name);
+      if (bytes && isRecordOf(value, bytes)) {
+        records.set(name, value);
+      }
+    }
+
+    this.saved = { samples: new Map(stored), originals: new Map(records) };
+    this.splitStored(stored);
     if (stored.size > 0) {
       // Merged, not replaced: a file uploaded while the read was in flight wins.
-      this.overrides.update((current) => new Map([...stored, ...current]));
+      const current = this.overrides();
+      this.records.update(
+        (now) => new Map([...[...records].filter(([name]) => !current.has(name)), ...now]),
+      );
+      this.overrides.set(new Map([...stored, ...current]));
     }
 
     this.hydrated.set(true);
     this.storageError.set(storageFailure());
   }
 
+  /** Takes apart the banks among the files read back. */
+  private splitStored(stored: Map<string, Uint8Array>): void {
+    for (const [bank, bytes] of [...stored]) {
+      if (!isBankName(bank) || validateSampleBank(bytes) !== null) {
+        continue;
+      }
+
+      const { files, slots } = splitBank(bank, bytes, (name) => !stored.has(name));
+      for (const file of files) {
+        stored.set(file.name, file.bytes);
+      }
+
+      this.banks.update((banks) => new Map(banks).set(bank, slots));
+      stored.delete(bank);
+    }
+  }
+
+  /** What each store holds, by the values last written to it. */
+  private saved: Record<StoreName, Map<string, unknown>> = {
+    samples: new Map(),
+    originals: new Map(),
+  };
+
   /** The save in flight. Each one waits for the last, so two can never interleave. */
   private saving: Promise<void> = Promise.resolve();
 
   /**
-   * Writes the library as it stands when this save's turn comes.
-   *
-   * A save is a clear and then a put per file, so two running at once could
-   * leave a file behind that the later one had dropped. Run in turn, and each
-   * reading the latest map, the last save to run is always the latest library.
+   * Writes the library as it stands when this save's turn comes: what changed since the last one,
+   * since an import's originals run to megabytes and a slider changes one sample.
    */
   private async persist(): Promise<void> {
-    await clear();
-    for (const [name, bytes] of this.overrides()) {
-      await put(name, bytes);
-    }
-
+    await this.mirror('samples', this.overrides());
+    await this.mirror('originals', this.records());
     this.storageError.set(storageFailure());
   }
 
+  private async mirror(store: StoreName, now: ReadonlyMap<string, unknown>): Promise<void> {
+    const saved = this.saved[store];
+    for (const name of [...saved.keys()]) {
+      if (!now.has(name)) {
+        saved.delete(name);
+        await del(store, name);
+      }
+    }
+
+    for (const [name, value] of now) {
+      if (saved.get(name) !== value) {
+        saved.set(name, value);
+        await put(store, name, value);
+      }
+    }
+  }
+
   /**
-   * Adds or replaces files. Rejected names are reported; bad *contents* are
+   * Adds or replaces `.brr` files. Rejected names are reported; bad *contents* are
    * kept so the browser can show why, since "I uploaded it and it vanished" is
    * worse than a row with an error on it.
    */
-  async upload(files: readonly File[]): Promise<string[]> {
-    const rejected: string[] = [];
-    const next = new Map(this.overrides());
-
-    for (const file of files) {
-      const problem = validateName(file.name) ?? extensionProblem(file.name);
-      if (problem) {
-        rejected.push(problem);
-        continue;
-      }
-
-      next.set(file.name, new Uint8Array(await file.arrayBuffer()));
-    }
-
-    this.overrides.set(next);
-    return rejected;
+  upload(files: readonly { name: string; bytes: Uint8Array }[]): string[] {
+    const problems = files.map(({ name }) => validateName(name) ?? extensionProblem(name));
+    this.add(files.filter((_, i) => problems[i] === null));
+    return problems.filter((problem) => problem !== null);
   }
 
-  /** Adds or replaces files the app made itself, such as an import's samples, by name. */
-  add(files: readonly { name: string; bytes: Uint8Array }[]): void {
-    const next = new Map(this.overrides());
-    for (const file of files) {
-      next.set(file.name, file.bytes);
+  /**
+   * Remembers which file each slot of `bank` went to, `null` for a blank one. `undefined` is a slot
+   * whose sample was not taken, which stays with the file it went to before, if any.
+   */
+  addBank(bank: string, slots: readonly (string | null | undefined)[]): void {
+    const before = this.banks().get(bank);
+    const now = slots.map((file, slot) => (file === undefined ? (before?.[slot] ?? null) : file));
+    this.banks.update((banks) => new Map(banks).set(bank, now));
+  }
+
+  /** Adds or replaces files by name, an import's with what each is resampled from. */
+  add(files: readonly { name: string; bytes: Uint8Array; record?: SampleRecord }[]): void {
+    this.restore(files.map(({ name, bytes, record }) => ({ name, bytes, record: record ?? null })));
+  }
+
+  /** The porter's file under `name` as it stands, for {@link restore} to put back. */
+  entry(name: string): LibraryEntry {
+    return {
+      name,
+      bytes: this.overrides().get(name) ?? null,
+      record: this.records().get(name) ?? null,
+    };
+  }
+
+  /** Sets every entry's file and record, or takes away what an entry says is not there. */
+  restore(entries: readonly LibraryEntry[]): void {
+    const files = new Map(this.overrides());
+    const records = new Map(this.records());
+    for (const { name, bytes, record } of entries) {
+      if (bytes === null) {
+        files.delete(name);
+      } else {
+        files.set(name, bytes);
+      }
+
+      if (bytes === null || record === null) {
+        records.delete(name);
+      } else {
+        records.set(name, record);
+      }
     }
 
-    this.overrides.set(next);
+    this.overrides.set(files);
+    this.records.set(records);
+  }
+
+  /** Makes `change`, unless a file it names has been changed by something else since. */
+  swap(change: LibraryChange): void {
+    const untouched = change.before.every((entry) => {
+      const now = this.entry(entry.name);
+      return now.bytes === entry.bytes && now.record === entry.record;
+    });
+    if (untouched) {
+      this.restore(change.after);
+    }
   }
 
   /** Whether the library holds a file of this name. */
@@ -504,112 +687,44 @@ export class SampleStore {
     this.setImportant(name, this.defaultImportant().has(name));
   }
 
-  /** Removes a user-uploaded file. No-op for bundled names — use `revert`. */
+  /** Removes a user-uploaded file, and its pin. No-op for bundled names — use `revert`. */
   remove(name: string): void {
     if (this.stock().some((sample) => sample.sampleName === name)) {
       return;
     }
 
     this.drop(name);
+    this.setPinned(name, false);
   }
 
   private drop(name: string): void {
-    const next = new Map(this.overrides());
-    if (!next.delete(name)) {
-      return;
+    if (this.overrides().has(name)) {
+      this.restore([{ name, bytes: null, record: null }]);
     }
-
-    this.overrides.set(next);
-    void del(name);
   }
 
-  /** Restores the bundled library exactly, importance included. */
-  resetAll(): void {
-    this.overrides.set(new Map());
-    this.importantOverrides.set(new Map());
+  /** Restores the bundled library, locks included, but for the pinned files and those of `inUse`, which stay as they are. */
+  reset(inUse: ReadonlySet<string>): void {
+    const pinned = this.files().filter((file) => file.pinned);
+    const keep = new Set([...inUse, ...pinned.map(({ name }) => name)]);
+    const kept = <T>(entries: ReadonlyMap<string, T>): Map<string, T> =>
+      new Map([...entries].filter(([name]) => keep.has(name)));
+    this.overrides.update(kept);
+    this.records.update(kept);
+    this.importantOverrides.update(kept);
+    this.banks.update(
+      (banks) =>
+        new Map([...banks].filter(([, slots]) => slots.some((name) => name && keep.has(name)))),
+    );
   }
 
   private describe(name: string, bytes: Uint8Array, source: SampleFile['source']): SampleFile {
-    if (isBank(name)) {
-      return this.describeBank(name, bytes, source);
-    }
-
-    const error = validateBrr(bytes);
+    const error = isBankName(name) ? validateSampleBank(bytes) : validateBrr(bytes);
     if (error) {
-      return { ...blank(name, bytes, source), kind: 'sample', error };
+      return { ...blank(name, bytes, source), error };
     }
 
     return this.describeParsed(name, bytes, parseBrr(name, bytes), source);
-  }
-
-  private describeBank(name: string, bytes: Uint8Array, source: SampleFile['source']): SampleFile {
-    const error = validateSampleBank(bytes);
-    if (error) {
-      return { ...blank(name, bytes, source), kind: 'bank', error };
-    }
-
-    const slots = this.decodedSlots(name);
-    return {
-      ...blank(name, bytes, source),
-      kind: 'bank',
-      error: null,
-      slotCount: slots.length,
-      usedSlots: slots.filter((slot) => !slot.empty).length,
-    };
-  }
-
-  /**
-   * The decoded slots of an uploaded bank, keyed by the bank's own bytes.
-   *
-   * The cache covers the decode, not just the parse. A bank holds up to 64
-   * samples, and `decodeBrr` plus `peaks` on all of them is far too much to
-   * repeat: `bankSlots` is called once per rendered row, so without this the
-   * whole bank is decoded again on every pass — and during playback the
-   * transport pushes a new position ten times a second.
-   *
-   * Importance is deliberately not in here. It is a boolean the user toggles,
-   * and folding it in would make one checkbox invalidate every waveform.
-   */
-  private readonly slotCache = new Map<
-    string,
-    { bytes: Uint8Array; rows: readonly DecodedSlot[] }
-  >();
-
-  private decodedSlots(name: string): readonly DecodedSlot[] {
-    const bytes = this.overrides().get(name);
-    if (!bytes || validateSampleBank(bytes) !== null) {
-      return [];
-    }
-
-    const cached = this.slotCache.get(name);
-    if (cached?.bytes === bytes) {
-      return cached.rows;
-    }
-
-    const rows = parseSampleBank(bytes, (index) => bankSlotName(name, index)).map((slot, index) => {
-      const pcm = decodeBrr(slot);
-      return {
-        index,
-        name: slot.sampleName,
-        bytes: slot.data.length,
-        empty: slot.data.length === 0,
-        blocks: blockCount(slot),
-        loopOffset: loopFrame(slot) === null ? null : slot.loopOffset,
-        frames: pcm.length,
-        envelope: peaks(pcm, WAVEFORM_BUCKETS),
-      };
-    });
-
-    this.slotCache.set(name, { bytes, rows });
-    return rows;
-  }
-
-  /** The slots of an uploaded bank, waveforms included, importance layered on. */
-  bankSlots(name: string): SampleSlot[] {
-    return this.decodedSlots(name).map((row) => ({
-      ...row,
-      important: this.isImportant(row.name),
-    }));
   }
 
   private describeParsed(
@@ -619,10 +734,11 @@ export class SampleStore {
     source: SampleFile['source'],
   ): SampleFile {
     const pcm = decodeBrr(sample);
+    const record = source === 'stock' ? undefined : this.records().get(name);
     return {
       ...blank(name, bytes, source),
-      kind: 'sample',
-      error: null,
+      original: record?.original ?? { kind: 'brr', bytes },
+      factor: record?.factor ?? 1,
       blocks: blockCount(sample),
       loopOffset: loopFrame(sample) === null ? null : sample.loopOffset,
       frames: pcm.length,
@@ -630,11 +746,31 @@ export class SampleStore {
     };
   }
 
-  /** Decoded PCM and its loop frame for auditioning. Not cached — it is one click, not a render loop. */
-  pcm(name: string, optimized = false): { pcm: Int16Array; loopFrame: number | null } | null {
-    const sample =
-      (optimized ? this.optimizedByName().get(name) : undefined) ?? this.byName().get(name);
-    return sample ? { pcm: decodeBrr(sample), loopFrame: loopFrame(sample) } : null;
+  /**
+   * Decoded PCM, its loop frame and the rate it plays at for its original's pitch, of the sample or
+   * of its original. Not cached — it is one click, not a render loop.
+   */
+  pcm(
+    name: string,
+    optimized = false,
+    of: 'sample' | 'original' = 'sample',
+  ): { pcm: Int16Array; loopFrame: number | null; rate: number } | null {
+    const files = optimized ? this.describedOptimized() : this.described();
+    const file = files.find((each) => each.name === name);
+    if (!file?.original) {
+      return null;
+    }
+
+    if (of === 'original') {
+      return originalPcm(file.original);
+    }
+
+    const sample = parseBrr(name, file.bytes);
+    return {
+      pcm: decodeBrr(sample),
+      loopFrame: loopFrame(sample),
+      rate: sampledRate(file.original, file.factor),
+    };
   }
 }
 
@@ -642,49 +778,33 @@ export class SampleStore {
 function blank(name: string, bytes: Uint8Array, source: SampleFile['source']): SampleFile {
   return {
     name,
-    kind: 'sample',
     bytes,
     source,
     error: null,
     important: false,
+    pinned: false,
+    original: null,
+    factor: 1,
     blocks: 0,
     loopOffset: null,
     frames: 0,
     envelope: new Float32Array(0),
-    slotCount: 0,
-    usedSlots: 0,
   };
 }
 
-const isBank = (name: string): boolean => name.toLowerCase().endsWith('.bnk');
+/** Whether a stored bank's slots are a list of file names and blanks. */
+const isSlotList = (value: unknown): value is (string | null)[] =>
+  Array.isArray(value) && value.every((each) => each === null || typeof each === 'string');
 
 /**
  * Why a filename's extension is unusable, or `null`.
  *
- * `#samples` accepts only `.brr` and `.bnk` (`Music.cpp:2723-2728`), so anything
- * else is worth refusing at upload rather than letting it sit in the library as a
- * file no song can reference.
+ * `#samples` accepts only `.brr` and `.bnk` (`Music.cpp:2723-2728`), and a bank is taken apart
+ * before it gets here, so anything else is worth refusing at upload rather than letting it sit in
+ * the library as a file no song can reference.
  */
 function extensionProblem(name: string): string | null {
-  const lower = name.toLowerCase();
-  if (lower.endsWith('.brr') || lower.endsWith('.bnk')) {
-    return null;
-  }
-
-  return $localize`:@@status.is-neither-a-brr-sample:status.is-neither-a-brr-sample ${name}:name:`;
-}
-
-/**
- * Reassembles the `.brr` file a bundled sample came from.
- *
- * `loadDriver` throws the raw bytes away and keeps only the parsed form, but
- * the browser wants one uniform "here are the bytes" shape for every row, and
- * the file is just the 2-byte loop header followed by the block data.
- */
-function rebuild(sample: BrrSample): Uint8Array {
-  const raw = new Uint8Array(sample.data.length + 2);
-  raw[0] = sample.loopOffset & 0xff;
-  raw[1] = (sample.loopOffset >> 8) & 0xff;
-  raw.set(sample.data, 2);
-  return raw;
+  return name.toLowerCase().endsWith('.brr')
+    ? null
+    : $localize`:@@status.is-neither-a-brr-sample:status.is-neither-a-brr-sample ${name}:name:`;
 }

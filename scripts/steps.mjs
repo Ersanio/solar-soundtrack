@@ -34,6 +34,7 @@ export const HARNESSES = [
   'xmtest',
   'ittest',
   'optimizetest',
+  'resampletest',
   'charttest',
   'pianorolltest',
   'trackertest',

@@ -4,7 +4,7 @@ import { VCMD } from '@amk/core/hardcoded-tables';
 import type { Span } from '@amk/core/types';
 import type { Command, Token, TokenIndex } from '@amk/tokens';
 import { commandScope } from '@amk/tokens/commands/in-force';
-import { type Edit, insertAt, spliceOut, spliceRange } from '@amk/tokens/edits';
+import { type Edit, insertAt, padAround, spliceOut, spliceRange } from '@amk/tokens/edits';
 import type { Fix, FixRequest, ScannedText } from './fixes';
 
 /** The button text of a diagnostic's one fix. */
@@ -160,6 +160,59 @@ export function quoted(text: string, token: Token): string {
 export function indentOf(text: string, offset: number): string {
   const start = lineStart(text, offset);
   return /^[ \t]*/.exec(text.slice(start))?.[0] ?? '';
+}
+
+/** The song's one block under `word`, or `null` where it has none or more than one. */
+export function onlyBlock(
+  song: ScannedText,
+  word: string,
+): { directive: Token; open: Token; close: Token } | null {
+  const found = directives(song.index, song.text, word);
+  const block = found.length === 1 ? blockAfter(song.index, song.text, found[0]) : null;
+  return block && { directive: found[0], ...block };
+}
+
+/** The indentation of an entry inside the block, or a tab where it has none on a line of its own. */
+function entryIndent(song: ScannedText, open: Token, close: Token): string {
+  const entry = song.index.tokens.find(
+    (token) =>
+      token.start > open.end &&
+      token.end <= close.start &&
+      song.text.slice(lineStart(song.text, token.start), token.start).trim() === '',
+  );
+  return entry === undefined ? '\t' : indentOf(song.text, entry.start);
+}
+
+/** `entry` written as the block's last entry, on a line of its own where the `}` is on one. */
+export function appendEntry(
+  song: ScannedText,
+  open: Token,
+  close: Token,
+  entry: string,
+): Edit | null {
+  const start = lineStart(song.text, close.start);
+  if (song.text.slice(start, close.start).trim() === '') {
+    return insertAt(start, `${entryIndent(song, open, close)}${entry}${eolOf(song.text)}`);
+  }
+
+  const { before } = padAround(song.text, close.start);
+  return insertAt(close.start, `${before}${entry} `);
+}
+
+/** `entry` written as the block's first entry, on a line of its own where the `{` ends one. */
+export function prependEntry(
+  song: ScannedText,
+  open: Token,
+  close: Token,
+  entry: string,
+): Edit | null {
+  const end = lineEnd(song.text, open.end);
+  if (song.text.slice(open.end, end).trim() === '') {
+    const next = song.text.indexOf('\n', open.end) + 1;
+    return insertAt(next, `${entryIndent(song, open, close)}${entry}${eolOf(song.text)}`);
+  }
+
+  return insertAt(open.end, ` ${entry}`);
 }
 
 /** The scanned command the diagnostic's span is exactly. */

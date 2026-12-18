@@ -1,5 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  type ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 
+import { detectFormat } from '@amk/import/format';
+import { isWav } from '@amk/import/wav';
 import { ARAM_SIZE } from '@amk/spc/layout';
 import { spliceSampleGroup } from '@amk/tokens/edits';
 import { Button, buttonClass } from '../../../shared/button/button';
@@ -8,9 +19,15 @@ import { Toggle } from '../../../shared/toggle/toggle';
 import { Toolbar } from '../../../shared/toolbar/toolbar';
 import { EditorRequests } from '../../../state/editor-requests';
 import { EditorStore } from '../../../state/editor-store';
+import { Resampler } from '../../../state/resampler';
 import { SampleStore } from '../../../state/sample-store';
 import { downloadBlob } from '../../../util/format';
 import { storedZip } from '../../../util/zip';
+import { HistoryButtons } from '../../history-buttons/history-buttons';
+import { isBankName } from '../../resample/bank-split';
+import { sampleFolders } from '../../resample/sample-files';
+import { type PickedFile, withoutRepeats } from '../../resample/sample-sources';
+import { SampleImportDialog } from '../../sample-import-dialog/sample-import-dialog';
 import { SampleRowView } from './sample-row/sample-row';
 import { type FileRow, fileRow } from './sample-rows';
 
@@ -22,28 +39,74 @@ import { type FileRow, fileRow } from './sample-rows';
  * pretending otherwise would hide the only thing that matters about it.
  *
  * What a row *is* belongs to `sample-row/`, which edits the library itself. What
- * stays here is the shape of the whole list: the upload, the ARAM figure, and
- * the two sets a row is judged against.
+ * stays here is the shape of the whole list: the upload, the ARAM figure, what a
+ * resampling has to say, and which rows the song plays.
  */
 @Component({
   selector: 'amk-sample-browser',
-  imports: [Button, IconDownload, Toggle, Toolbar, SampleRowView],
+  imports: [
+    Button,
+    HistoryButtons,
+    IconDownload,
+    SampleImportDialog,
+    SampleRowView,
+    Toggle,
+    Toolbar,
+  ],
   templateUrl: './sample-browser.html',
   host: { class: 'flex min-h-0 min-w-0 flex-col' },
 })
 export class SampleBrowser {
   protected readonly library = inject(SampleStore);
-  private readonly editor = inject(EditorStore);
+  protected readonly editor = inject(EditorStore);
   private readonly requests = inject(EditorRequests);
+  private readonly resampler = inject(Resampler);
+
+  /** What the last resampling has to say, or why none can be done as the song stands. */
+  protected readonly resampleMessage = computed(() => {
+    const blocked = this.resampler.blocked();
+    return blocked ? { kind: 'refused', text: blocked } : this.resampler.message();
+  });
+
+  private readonly importer = viewChild.required(SampleImportDialog);
+  private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+
+  /** A copy just made and not yet shown: it joins the list's end, out of sight of the row it is of. */
+  protected readonly copied = signal<string | null>(null);
+
+  constructor() {
+    // Sanctioned effect: scrolls to the copy once the library has it and its row is drawn.
+    afterRenderEffect(() => {
+      const copied = this.copied();
+      const at = this.rows().findIndex((row) => row.file.name === copied);
+      if (at >= 0) {
+        this.list().nativeElement.children[at].scrollIntoView({ block: 'nearest' });
+        this.copied.set(null);
+      }
+    });
+
+    // What a resampling said is about the visit it was made on.
+    inject(DestroyRef).onDestroy(() => this.resampler.message.set(null));
+  }
 
   protected readonly addClass = buttonClass('default', 'md');
 
   /** Names rejected on the last upload, shown until the next one. */
   protected readonly rejected = signal<string[]>([]);
 
+  /** The `.brr` files of the last upload left out as the same sample as another of it. */
+  protected readonly leftOut = signal<string[]>([]);
+
+  /** What Reset all would put back: every file changed or locked but those the song plays. */
+  protected readonly resetCount = computed(() => {
+    const keep = this.editor.filesInUse();
+    return [...this.library.changed()].filter((name) => !keep.has(name)).length;
+  });
+
   protected readonly freeBytes = computed(() => this.editor.budget()?.freeBytes ?? 0);
   protected readonly overflowing = computed(() => this.freeBytes() < 0);
 
+  /** Adds the `.brr` files picked, and opens the Import dialog on the banks and tracker modules. */
   protected async onFiles(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const files = [...(input.files ?? [])];
@@ -52,67 +115,50 @@ export class SampleBrowser {
       return;
     }
 
-    this.rejected.set(await this.library.upload(files));
-  }
-
-  protected readonly songFiles = this.editor.songFiles;
-
-  protected downloadSongFiles(): void {
-    const files = this.songFiles();
-    if (files.length === 0) {
-      return;
-    }
-
-    downloadBlob(
-      `${this.editor.fileStem()} samples.zip`,
-      storedZip(files.map((file) => ({ name: file.name, bytes: file.bytes }))),
+    const picked = await Promise.all(
+      files.map(async (file): Promise<PickedFile> => {
+        return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+      }),
     );
-  }
-
-  /** Bank rows the user has opened. Collapsed by default — 64 slots is a lot. */
-  private readonly opened = signal<ReadonlySet<string>>(new Set());
-
-  protected toggleOpen(name: string): void {
-    const next = new Set(this.opened());
-    if (!next.delete(name)) {
-      next.add(name);
+    const holders = picked.filter(holdsSamples);
+    // One the song or the library goes by the name of is added whatever it repeats.
+    const { kept, repeats } = withoutRepeats(
+      picked.filter((file) => !holders.includes(file)),
+      (name) => this.library.has(name) || this.editor.source().includes(`"${name}"`),
+    );
+    this.rejected.set(this.library.upload(kept));
+    this.leftOut.set(
+      repeats.map(
+        ({ name, of }) =>
+          $localize`:@@samples.left-out:samples.left-out ${name}:name: ${of}:other:`,
+      ),
+    );
+    if (holders.length > 0) {
+      this.importer().openWith(holders);
     }
+  }
 
-    this.opened.set(next);
+  /** Saves every file of the list, in the optimized copies where those are what it shows. */
+  protected downloadAll(): void {
+    const optimized = this.usesOptimized();
+    const samples = this.rows().map(({ file: { name, bytes } }) => ({
+      name,
+      bytes,
+      sample: this.library.pcm(name, optimized),
+      original: this.library.pcm(name, optimized, 'original'),
+    }));
+    downloadBlob('Solar Soundtrack samples.zip', storedZip(sampleFolders(samples)));
   }
 
   /**
-   * Names the current song actually asked for, before optimisation emptied any.
-   *
-   * A sample the song never references cannot occupy ARAM however it is marked,
-   * and `keep` on such a row would be a control with nothing to do — so rows say
-   * which side of that line they are on.
+   * What each row is judged against makes the ARAM figure legible: a sample the song plays is loaded
+   * whatever else is true, one it only includes survives just while its lock is closed, and one it
+   * never mentions costs nothing either way.
    */
-  private readonly requested = computed(
-    () => new Set(this.editor.result()?.stats?.sampleNames ?? []),
-  );
-
-  /**
-   * Names the song actually plays, as opposed to merely including.
-   *
-   * These three states are what make the ARAM figure legible: a sample the song
-   * plays is loaded whatever else is true, one it only includes survives just
-   * while `keep` is ticked, and one it never mentions costs nothing either way.
-   */
-  private readonly used = computed(
-    () => new Set(this.editor.result()?.stats?.usedSampleNames ?? []),
-  );
-
   protected readonly rows = computed<FileRow[]>(() => {
-    const context = {
-      requested: this.requested(),
-      used: this.used(),
-      opened: this.opened(),
-      slotsOf: (name: string) => this.library.bankSlots(name),
-    };
-
+    const used = this.editor.playedFiles();
     const files = this.usesOptimized() ? this.library.optimizedFiles() : this.library.files();
-    return files.map((file) => fileRow(file, context));
+    return files.map((file) => fileRow(file, used));
   });
 
   /** Lit while the song's `#samples` takes `#optimized`; the rows then show those copies. */
@@ -134,6 +180,11 @@ export class SampleBrowser {
     this.requests.applyAll(edits, null, true);
   }
 
+  /** What the Import dialog could not add, beside what the pick itself left out. */
+  protected keptOut(why: string): void {
+    this.leftOut.update((left) => [...left, why]);
+  }
+
   protected readonly freeLabel = computed(() => {
     const free = this.freeBytes();
     if (free < 0) {
@@ -142,4 +193,14 @@ export class SampleBrowser {
 
     return $localize`:@@samples.b-free-of:samples.b-free-of ${free.toLocaleString()}:free: ${ARAM_SIZE.toLocaleString()}:size:`;
   });
+}
+
+/** Whether a file is a bank, a recording or a tracker module, whose samples are chosen in a dialog. */
+function holdsSamples({ name, bytes }: PickedFile): boolean {
+  if (isBankName(name) || isWav(bytes)) {
+    return true;
+  }
+
+  const format = name.toLowerCase().endsWith('.brr') ? null : detectFormat(bytes);
+  return format !== null && format !== 'midi';
 }

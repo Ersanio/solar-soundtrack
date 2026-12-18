@@ -1287,16 +1287,14 @@ export class AddmusicKParser {
 	/**
 	 * Appends one name to the sample list, recording whether it is important.
 	 *
-	 * Importance comes from the host and nowhere else. AMK infers it from where a
-	 * name came from — `true` for anything written out in `#samples`
-	 * (`Music.cpp:2726`), the group's own flag for a `#group` member, `true` for
-	 * every bank slot (`globals.cpp:614`) — because a filename was the only signal
-	 * of intent it had. Here the user marks samples directly, and an inference
-	 * would silently override that.
+	 * As AMK has it, a name written out in `#samples` is important
+	 * (`Music.cpp:2726`) and so is every bank slot (`globals.cpp:614`), except that
+	 * a file some group lists takes the group file's `!` instead, however it was
+	 * asked for (`globals.cpp:503-514`, `:539`). That `!` is the host's mark.
 	 */
 	private pushSample(name: string, group: string | null = null): void {
 		this.sampleList.push(name);
-		this.sampleImportant.push(this.isImportantName(name));
+		this.sampleImportant.push(this.isImportantName(name) || !this.isGroupMember(name));
 		// Not AMK's: its group members are paths (`"optimized/00 SMW @0.brr"`), so the file
 		// itself says which copy it is. The host's library is flat and `#default` and
 		// `#optimized` name the same files, so the group is carried beside the name instead.
@@ -3739,7 +3737,7 @@ export class AddmusicKParser {
 	/**
 	 * A sample a raw `$DA` of a driver instrument selects, which AddmusicK does
 	 * not count as used (see the `$DA` note in `parseHexCommand`). The first
-	 * `$DA` to select it is kept for SST0720 and {@link optimizeSamples}. Past the
+	 * `$DA` to select it is kept for SST0720. Past the
 	 * driver's 20 instruments (`InstrumentData.asm:13-33`) the `$DA` plays no
 	 * sample of the list at all, and SST0614 says so.
 	 */
@@ -3830,6 +3828,10 @@ export class AddmusicKParser {
 		}
 	}
 
+	private isGroupMember(name: string): boolean {
+		return Object.values(this.options?.sampleGroups ?? {}).some((members) => members.includes(name));
+	}
+
 	private isImportantName(name: string): boolean {
 		return this.options?.importantSamples?.includes(name) ?? false;
 	}
@@ -3844,21 +3846,11 @@ export class AddmusicKParser {
 	 * at that one entry.
 	 *
 	 * Usage is tracked as AddmusicK tracks it, so a sample only a raw `$DA`
-	 * selects goes too (see the `$DA` note in `parseHexCommand`), unless
-	 * AddmusicK would keep it anyway. It marks a name written out in `#samples`
-	 * important (Music.cpp:2726) and every bank slot (globals.cpp:614), and only a
-	 * group member takes the group file's `!` instead, however it was listed
-	 * (globals.cpp:503-514). A member's `!` is the host's mark, which `important`
-	 * holds; a non-member the host has not marked is kept where a raw `$DA`
-	 * selects it, because AddmusicK keeps it and the song plays it.
+	 * selects goes too (see the `$DA` note in `parseHexCommand`), unless it is
+	 * important ({@link pushSample}).
 	 */
 	private optimizeSamples(names: string[], important: readonly boolean[]): readonly string[] {
-		const members = new Set(Object.values(this.options?.sampleGroups ?? {}).flat());
-		return names.map((name, srcn) =>
-			this.usedSamples[srcn] || important[srcn] || (this.rawInstrumentUse.has(srcn) && !members.has(name))
-				? name
-				: EMPTY_SAMPLE_NAME,
-		);
+		return names.map((name, srcn) => (this.usedSamples[srcn] || important[srcn] ? name : EMPTY_SAMPLE_NAME));
 	}
 
 	// =========================================================================

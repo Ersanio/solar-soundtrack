@@ -2,6 +2,7 @@ import { Service, signal } from '@angular/core';
 
 import type { Span } from '@amk/core/types';
 import type { Edit } from '@amk/tokens/edits';
+import type { LibraryChange } from './sample-store';
 
 /**
  * A span to select, and whether the source view should come forward for it.
@@ -92,6 +93,8 @@ export interface EditBatch {
    * A fix from the Problems list asks for it, so the change is on screen and Ctrl+Z undoes it.
    */
   show: boolean;
+  /** Sample files that change with the text, undone and redone with it, or `null`. */
+  library: LibraryChange | null;
 }
 
 /**
@@ -171,6 +174,7 @@ export class EditorRequests {
         select: null,
         keepsNotes,
         show: false,
+        library: null,
       });
     }
   }
@@ -187,21 +191,24 @@ export class EditorRequests {
    * CodeMirror merges overlapping ones rather than refusing them, so nothing
    * downstream can catch it. `roll-edit.ts` asserts it where the edits are made.
    *
-   * `show` is {@link EditBatch.show}.
+   * `show` is {@link EditBatch.show}, and `library` is {@link EditBatch.library}: a batch that
+   * carries one lands even with no edits, since undoing it is still a step.
    */
   applyAll(
     edits: readonly Edit[] | null,
     select: { anchor: number; head: number } | null = null,
     keepsNotes = false,
     show = false,
+    library: LibraryChange | null = null,
   ): void {
-    if (edits && edits.length > 0) {
+    if (edits && (edits.length > 0 || library)) {
       this.replace.set({
         edits: edits.map(copyEdit),
         immediate: true,
         select: select && { ...select },
         keepsNotes,
         show,
+        library,
       });
     }
   }

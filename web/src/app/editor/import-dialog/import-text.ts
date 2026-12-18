@@ -7,6 +7,7 @@ import type { S3mErrorCode } from '@amk/import/s3m';
 import type { XmErrorCode } from '@amk/import/xm';
 import type { TrackerImportWarning } from '@amk/import/tracker';
 import type { UmxErrorCode } from '@amk/import/umx';
+import type { WavErrorCode } from '@amk/import/wav';
 import type { ItErrorCode } from '@amk/import/it';
 
 export const REFUSALS: Readonly<Record<SmfErrorCode, string>> = {
@@ -165,6 +166,12 @@ export function warningText(warning: ImportWarning, label: (id: string) => strin
 
 export const MOD_REFUSALS: Readonly<Record<ModErrorCode, string>> = {
   'not-mod': $localize`:@@import.refuse.not-mod:import.refuse.not-mod`,
+};
+
+export const WAV_REFUSALS: Readonly<Record<WavErrorCode, string>> = {
+  'not-wav': $localize`:@@import.refuse.wav.damaged:import.refuse.wav.damaged`,
+  compressed: $localize`:@@import.refuse.wav.compressed:import.refuse.wav.compressed`,
+  empty: $localize`:@@import.refuse.wav.empty:import.refuse.wav.empty`,
 };
 
 export const UMX_REFUSALS: Readonly<Record<UmxErrorCode, string>> = {

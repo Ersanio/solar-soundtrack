@@ -544,6 +544,9 @@ const WORD_ARG_DIRECTIVES = new Set(["#option", "#define", "#undef", "#ifdef", "
  */
 const BLOCK_DIRECTIVES = new Set(["#spc", "#samples", "#instruments"]);
 
+/** `tuning[30]=5,-3` past its `t`, which alone takes either case (`parser.ts:parseT`). */
+const TUNING_DIRECTIVE = /^uning\[\d+\]\s*=(?:\s*[+-]?\d+\s*,)*\s*[+-]?\d+/;
+
 /** Notes, rests and ties — the `parser.ts:scan` arm of the dispatch. */
 const isNoteLetter = (c: string): boolean =>
 	c === "c" || c === "d" || c === "e" || c === "f" || c === "g" || c === "a" || c === "b";
@@ -853,6 +856,15 @@ function stepInner(
 	}
 
 	const lower = c.toLowerCase();
+
+	// `parser.ts:parseTuningDirective` — one token, or its `n`, `g` and brackets would read as noise,
+	// a note and a loop.
+	if (lower === "t") {
+		const tuning = TUNING_DIRECTIVE.exec(line.slice(at + 1));
+		if (tuning) {
+			return { kind: "directive", end: at + 1 + tuning[0].length };
+		}
+	}
 
 	if (lower === "r") {
 		return { kind: "rest", end: scanNoteBody(line, at + 1) };

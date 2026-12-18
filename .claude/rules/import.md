@@ -18,8 +18,10 @@ true.
   `@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` for the stock instruments' ranges and the driver's pitch
   and volume arithmetic, and the lint boundary allows nothing more, so a module's samples are planned here (`planSample`) and encoded by the
   caller (`@amk/spc/brr-encode`).
-- **Codes, not words.** A refusal is an `SmfError`, `ModError`, `S3mError`, `XmError`, `ItError` or `UmxError` code, a warning an
+- **Codes, not words.** A refusal is an `SmfError`, `ModError`, `S3mError`, `XmError`, `ItError`, `UmxError` or `WavError` code, a warning an
   `ImportWarning` or `TrackerImportWarning`; `import-text.ts` words them under the `import` i18n group.
+- **A `.wav` is a sample, not a song** (`wav.ts`): `detectFormat` answers `null` for one, so only the Samples
+  page takes it (`samples.md`).
 - **Read once, write often.** `readMidi` does the parsing and the split into parts and takes no
   options; `writeMidi` takes the grid, the parts kept and their instruments and runs on every
   change. A part's `id` does not depend on any option, so a choice survives a new grid.
@@ -74,7 +76,8 @@ true.
 - `top-bar.html`'s Import is a `<label>` round a file input, so the press is the picker's own. Any
   file opens a dialog: `detectFormat` sends a tracker module (MOD, S3M, XM, IT) or a UMX to `ModImportDialog`, the
   tracker dialog, and everything else to `ImportDialog`, which says why when it cannot read it. The
-  tracker dialog unwraps a UMX (`unwrapUmx`) and reads the module inside with the format's reader (`READERS`).
+  tracker dialog unwraps a UMX (`unwrapUmx`) and reads the module inside with the format's reader (`readModule`, shared with the Samples page's
+  Import dialog, `samples.md`).
 - The candidate is a `computed` chain: written, compiled with `EditorStore.compileText`, assembled
   with `EditorStore.spcFor`, walked for its clock. Import is held back while it has no SPC.
 - **The preview is a third `AudioContext`** (`import-preview.ts`), not `Playback` or `Audition`:
@@ -92,6 +95,8 @@ true.
   across imports (`solar-soundtrack.import-drums`), each entry checked as it is read.
 - Import replaces the whole document through `EditorRequests.applyAll` with `show`, one undo step
   back to the song that was open, as `held-song-banner.ts` does.
+- Both dialogs hold the preview's transport, the ARAM bar and every message over the scrolling part
+  (`modalTop`), so the song can be heard from any row.
 - **The tracker dialog** (`mod-import-dialog/`), for any tracker module, is the MIDI dialog's shape on the same preview and
   candidate chain (`import-candidate.ts`), with the song's samples passed beside the library
   (`EditorStore.compileText`'s extra names, `SampleStore.resolveWith`) until Import adds them
@@ -100,8 +105,10 @@ true.
   factor of their own are in. The room is measured on a write with every Auto sample at 1 and the
   factor found from it (`fitFactor`), then measured again on a write at that factor and the factor
   lowered where it no longer fits, since each instrument's tuning, and so the octave its notes are
-  written in, moves with the factor (`firstFactor`, `autoFactor`). A factor whose BRR would pass 64 KB
-  is offered disabled. With **Loop Repeated Music** (on by default) every one of those writes is
+  written in, moves with the factor (`firstFactor`, `autoFactor`). A sample's own factor is a slider
+  over the sizes it can come to (`amk-resample-slider`, shared with the Samples page and Finalize), which stops where its BRR
+  would pass 64 KB; moving it is what sets the sample by hand. Each sample joins the library with the
+  module's PCM beside it (`SampleRecord`, `samples.md`), and can be heard as the module holds it. With **Loop Repeated Music** (on by default) every one of those writes is
   written flat and optimized (`write`, memoised by text), so the room is measured on the song as it
   will be; one the optimizer cannot shorten, such as one too long to compile even flat, is written
   with the pass loops and optimized from there. Each encoding is
@@ -134,3 +141,4 @@ entry goes there, with its line here, in the same change.
 - **Songs found by an order walk apart from the player** — `findSongs`
 - **Pan mapped straight onto y** — `panOf`, `heardAt`, `yForBalance`
 - **Every sample slot its own BRR** — `copiesOf`, `sameAs`
+- **A sample's factor from a list of fractions** — `sizeStops`, `amk-resample-slider`

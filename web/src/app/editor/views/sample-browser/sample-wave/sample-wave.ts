@@ -1,13 +1,12 @@
 import { Component, computed, inject, input } from '@angular/core';
 
-import { Audition } from '../../../../state/audition';
+import { Audition, originalKey } from '../../../../state/audition';
 
 /**
  * A sample's min/max envelope, drawn, with its loop point and, while it is auditioned, a playhead.
  *
  * The path is built once per row by `sample-rows.ts` and only for a sample that
- * will actually be drawn; this is the box it goes in. Height is the caller's —
- * a bank slot's row is shorter than a file's — so only the aspect is fixed here.
+ * will actually be drawn; this is the box it goes in, whose height is the caller's.
  */
 @Component({
   selector: 'amk-sample-wave',
@@ -60,7 +59,11 @@ export class SampleWave {
   /** The sample's library name, which is how the audition says which one is sounding. */
   readonly name = input.required<string>();
 
-  protected readonly head = computed(() =>
-    this.audition.playing() === this.name() ? this.audition.sampleHead() : null,
-  );
+  /** Its original's playhead too: that is the same sound, spread over as much of the width. */
+  protected readonly head = computed(() => {
+    const playing = this.audition.playing();
+    return playing === this.name() || playing === originalKey(this.name())
+      ? this.audition.sampleHead()
+      : null;
+  });
 }

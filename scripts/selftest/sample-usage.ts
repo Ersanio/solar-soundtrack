@@ -106,34 +106,39 @@ section("#samples with a .bnk sample bank");
 		played.ok && names(played)[5] === "zelda.bnk:05",
 		`${names(played)[5]}`,
 	);
-	check("its unplayed neighbours do not", names(played)[6] === "EMPTY.brr", names(played)[6]);
+	check("and so do its unplayed neighbours (globals.cpp:614)", names(played)[6] === "zelda.bnk:06", names(played)[6]);
 }
 
-section("importance comes from the host, not from the syntax");
+section("what is important: a name of no group, and what the host marks of a group's");
 {
 	const names = (result: CompileResult): readonly string[] => result.sampleList ?? [];
 	const kept = (result: CompileResult): number => names(result).filter((n) => n !== "EMPTY.brr").length;
 	const run = (source: string, important: readonly string[] = []) =>
 		compile(source, 0x3e00, { ...LIBRARY, importantSamples: important });
 
-	// The rule AMK uses — a name written out in #samples is important — is gone.
-	// A checkbox is a better signal of intent than having typed a filename.
-	const unmarked = run('#amk 4\n#samples { "kick.brr" "drums/snare.brr" }\n#0 o4 $F3 $00 $02 c4\n');
-	check("an unmarked named sample is reclaimed when unplayed", kept(unmarked) === 1, `${kept(unmarked)} kept`);
+	// Music.cpp:2726 passes `true` for a name written out in #samples.
+	const named = run('#amk 4\n#samples { "kick.brr" "drums/snare.brr" }\n#0 o4 $F3 $00 $02 c4\n');
+	check("an unplayed sample named in #samples is kept, unmarked", kept(named) === 2, `${kept(named)} kept`);
+	check("at its own SRCN", names(named)[1] === "drums/snare.brr", names(named)[1]);
+	const beside = run('#amk 4\n#samples { #default "kick.brr" }\n#0 o4 @0 c4\n');
+	check(
+		"beside a group too, whose own are reclaimed",
+		names(beside)
+			.filter((n) => n !== "EMPTY.brr")
+			.join() === `${STOCK[0]},kick.brr`,
+		names(beside).join(),
+	);
 
-	const marked = run('#amk 4\n#samples { "kick.brr" "drums/snare.brr" }\n#0 o4 $F3 $00 $02 c4\n', ["drums/snare.brr"]);
-	check("marking it important keeps it", kept(marked) === 2, `${kept(marked)} kept`);
-	check("and it stays at its own SRCN", names(marked)[1] === "drums/snare.brr", names(marked)[1]);
-
-	// Group members are no different — importance is per name, wherever it came from.
+	// A group member takes the group's mark, however it was asked for (globals.cpp:503-514).
+	const stock = `#amk 4\n#samples { "${STOCK[0]}" "${STOCK[1]}" }\n#0 o4 @0 c4\n`;
+	check("a group's member written out is reclaimed", names(run(stock))[1] === "EMPTY.brr", names(run(stock))[1]);
+	check("and kept where it is marked", names(run(stock, [STOCK[1]]))[1] === STOCK[1]);
 	const group = run("#amk 4\n#samples { #optimized }\n#0 o4 @0 c4\n", [STOCK[3]]);
 	check("an important group member is kept", names(group)[3] === STOCK[3], names(group)[3]);
 	check("an unimportant one is not", names(group)[2] === "EMPTY.brr", names(group)[2]);
 
-	// Bank slots take part too.
-	const slot = run('#amk 4\n#samples { "zelda.bnk" }\n#0 o4 c4\n', ["zelda.bnk:07"]);
-	check("an important bank slot is kept", names(slot)[7] === "zelda.bnk:07", names(slot)[7]);
-	check("an unimportant slot is emptied", names(slot)[8] === "EMPTY.brr", names(slot)[8]);
+	const slots = run('#amk 4\n#samples { "zelda.bnk" }\n#0 o4 c4\n');
+	check("every slot of a bank is kept", kept(slots) === 64, `${kept(slots)} kept`);
 
 	// The implicit `#default` fallback never goes through `pushSample`, so its
 	// importance is honoured separately — most songs omit `#samples`.

@@ -14,6 +14,7 @@
 
 @if (open() && !disabled()) {
   <div
+    #panel
     class="border-edge bg-raised absolute top-full right-0 z-20 mt-2 flex min-w-40 flex-col gap-0.5 rounded-md border p-1 shadow-lg *:w-full *:justify-start"
     (keydown)="onKeydown($event)"
     (click)="onPanelClick($event)"

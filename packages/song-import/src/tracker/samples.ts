@@ -21,6 +21,19 @@ const DSP_HZ = 32_000;
 /** The highest key a letter can be written at, o6 a (`$C5`), counted from o1 c. */
 export const HIGHEST_KEY = 69;
 
+/** What planning reads of a sample: how long it is, and its loop. A {@link TrackerSample} is one. */
+export interface SampleShape {
+	pcm: { readonly length: number };
+	/** In frames; `loopLength` 0 means the sample plays once. */
+	loopStart: number;
+	loopLength: number;
+}
+
+/** A {@link SampleShape} with the frames themselves, which resampling reads. */
+export interface ResampleSource extends SampleShape {
+	pcm: Int16Array;
+}
+
 /** A sample planned at a factor: its PCM, and the loop on a block. */
 export interface PlannedSample {
 	pcm: Int16Array;
@@ -35,21 +48,18 @@ export interface PlannedSample {
  * loop by raising the factor would raise it for the whole sample: a 1-frame loop holding a sample's
  * last value would make the sample sixteen times longer.
  */
-function loopRepeats(sample: TrackerSample, factor: number): number {
+function loopRepeats(sample: SampleShape, factor: number): number {
 	return Math.max(1, Math.ceil(BLOCK / (sample.loopLength * factor)));
 }
 
 /** The loop's length after resampling, its repeats laid end to end: whole blocks, at least one. */
-function loopFrames(sample: TrackerSample, factor: number): number {
+function loopFrames(sample: SampleShape, factor: number): number {
 	const repeated = loopRepeats(sample, factor) * sample.loopLength;
 	return Math.max(BLOCK, Math.round((repeated * factor) / BLOCK) * BLOCK);
 }
 
 /** What resampling `sample` by `factor` makes, without doing it: frames, whether it loops, and the factor it ends up at. */
-export function plannedFrames(
-	sample: TrackerSample,
-	factor: number,
-): { frames: number; loops: boolean; factor: number } {
+export function plannedFrames(sample: SampleShape, factor: number): { frames: number; loops: boolean; factor: number } {
 	if (sample.pcm.length === 0) {
 		return { frames: 0, loops: false, factor };
 	}
@@ -85,7 +95,7 @@ function blackman(x: number): number {
 }
 
 /** `sample` resampled by `factor` (above 0, at most 1 bar a short loop's rounding), with its loop on a block and a one-shot's end faded. */
-export function planSample(sample: TrackerSample, factor: number): PlannedSample {
+export function planSample(sample: ResampleSource, factor: number): PlannedSample {
 	const plan = plannedFrames(sample, factor);
 	const k = plan.factor;
 	const source = sample.pcm;

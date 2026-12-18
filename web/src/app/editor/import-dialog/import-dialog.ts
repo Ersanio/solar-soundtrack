@@ -306,14 +306,17 @@ export class ImportDialog {
       }
     }
 
-    this.preview.set(
-      new ImportPreview(
-        () => this.mixer.volume() / 100,
-        () => stopAll(this.playback, this.audition),
-        (error) => this.previewError.set(errorMessage(error)),
-      ),
-    );
-    this.preview()?.load(this.candidate().song);
+    if (this.refusal() === null) {
+      this.preview.set(
+        new ImportPreview(
+          () => this.mixer.volume() / 100,
+          () => stopAll(this.playback, this.audition),
+          (error) => this.previewError.set(errorMessage(error)),
+        ),
+      );
+      this.preview()?.load(this.candidate().song);
+    }
+
     this.modal().open();
   }
 

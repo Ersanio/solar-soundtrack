@@ -9,6 +9,17 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '18 December 2026',
+    items: [
+      'Add resampling: Stock and imported samples can be resampled to reduce them in size and quality',
+      "Finalize can resample the song's samples to fill newly freed up ARAM",
+      'Download samples as .brr, .wav, or its original as .wav',
+      'Import samples through .mod, .s3m, .xm, .it, .umx, .bnk and .wav files',
+      'Pin custom samples so they cannot be cleared when resetting the list',
+      'Custom samples are calculated in the ARAM budget when loaded through #samples, even if they are not played by any instrument',
+    ],
+  },
+  {
     date: '16 December 2026',
     items: [
       'Find and replace in the MML editor (Ctrl+F)',

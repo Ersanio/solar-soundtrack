@@ -18,6 +18,7 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
+  invertedEffects,
   redo as redoCommand,
   redoDepth,
   toggleTabFocusMode,
@@ -25,7 +26,7 @@ import {
   undoDepth,
 } from '@codemirror/commands';
 import { setDiagnostics } from '@codemirror/lint';
-import { Compartment, EditorSelection, EditorState } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, StateEffect } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
 
 import type { Severity } from '@amk/core/types';
@@ -37,6 +38,7 @@ import { Toolbar } from '../../../shared/toolbar/toolbar';
 import { type EditBatch, EditorRequests, type Insertion } from '../../../state/editor-requests';
 import { EditorStore } from '../../../state/editor-store';
 import { Playback } from '../../../state/playback';
+import { type LibraryChange, SampleStore } from '../../../state/sample-store';
 import { clamp } from '../../../util/math';
 import { CommandPalette } from '../../command-palette/command-palette';
 import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
@@ -61,6 +63,20 @@ const LINT_SEVERITY: Record<Severity, 'error' | 'warning' | 'info'> = {
   warning: 'warning',
   info: 'info',
 };
+
+/**
+ * Sample files changed along with the text. On the transaction rather than beside it, so an undo or
+ * a redo of the text carries the files too.
+ */
+const changeLibrary = StateEffect.define<LibraryChange>();
+
+const libraryHistory = invertedEffects.of((transaction) =>
+  transaction.effects
+    .filter((each) => each.is(changeLibrary))
+    .map(({ value }) => changeLibrary.of({ before: value.after, after: value.before }))
+    // Two steps taken close together are undone as one, last first.
+    .reverse(),
+);
 
 /**
  * The MML source, as a CodeMirror view.
@@ -89,6 +105,7 @@ export class SourceView {
   protected readonly store = inject(EditorStore);
   private readonly requests = inject(EditorRequests);
   private readonly playback = inject(Playback);
+  private readonly library = inject(SampleStore);
   private readonly injector = inject(Injector);
   private readonly environment = inject(EnvironmentInjector);
 
@@ -149,6 +166,7 @@ export class SourceView {
             ...historyKeymap,
           ]),
           history(),
+          libraryHistory,
           lineNumbers(),
           this.wrapCompartment.of(this.wordWrap() ? EditorView.lineWrapping : []),
           mmlLanguage,
@@ -167,6 +185,15 @@ export class SourceView {
           EditorView.updateListener.of((update) => {
             if (update.docChanged) {
               this.store.edit(update.state.doc.toString());
+            }
+
+            const changes = update.transactions
+              .flatMap((transaction) => transaction.effects)
+              .filter((each) => each.is(changeLibrary));
+            if (changes.length > 0) {
+              changes.forEach(({ value }) => this.library.swap(value));
+              // Not after the debounce: until it, the new samples would sound at the old tuning.
+              this.store.compileNow();
             }
 
             if (update.docChanged || update.selectionSet) {
@@ -386,6 +413,8 @@ export class SourceView {
       insert: edit.text,
     }));
 
+    const effects = batch.library ? changeLibrary.of(batch.library) : [];
+
     // A carried selection is named in the post-batch document and retargets the
     // inspector through the update listener — no focus and no tab switch, the
     // quiet reveal's contract.
@@ -396,13 +425,14 @@ export class SourceView {
       );
       this.view.dispatch({
         changes,
+        effects,
         selection: EditorSelection.range(
           clamp(batch.select.anchor, 0, length),
           clamp(batch.select.head, 0, length),
         ),
       });
     } else {
-      this.view.dispatch({ changes });
+      this.view.dispatch({ changes, effects });
     }
 
     // Here rather than where the batch was asked for, and only now that it has

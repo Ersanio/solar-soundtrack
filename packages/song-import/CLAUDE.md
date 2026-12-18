@@ -10,7 +10,7 @@ Depends on `@amk/core` (the MML spellers' tables, `DEFAULT_TRANSPOSE`, the veloc
 playing true, and the volume it plays a note at), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
 PCM of each sample planned for BRR; encoding, compiling, walking and playing the result is the
 caller's. It returns **codes and values, never words**: a refusal is an `SmfError`, `ModError`,
-`S3mError`, `XmError`, `ItError` or `UmxError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
+`S3mError`, `XmError`, `ItError`, `UmxError` or `WavError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
 
 | Module                   | What it is                                                             |
 | ------------------------ | ---------------------------------------------------------------------- |
@@ -44,6 +44,7 @@ caller's. It returns **codes and values, never words**: a refusal is an `SmfErro
 | `it/play.ts`             | The song played tick by tick as Impulse Tracker 2 plays it             |
 | `tracker/pingpong.ts`    | A ping-pong loop laid out forward, as a BRR loop runs                  |
 | `umx.ts`                 | An Unreal package unwrapped to the module its Music object holds       |
+| `wav.ts`                 | `readWav`: a recording's frames, rate and saved loop                   |
 
 ## Reading
 
@@ -367,3 +368,13 @@ module is taken, and the module's format is read from its signature, since the n
 it can be wrong. Music that is recorded audio (MP2, Ogg, WAV) has no notes and is refused as
 `audio`. The tracker dialog reads any of the four formats unwrapped and names the format it refuses.
 `modtest`'s `umx` section builds packages at each version's layout.
+
+## WAV
+
+`wav.ts` reads a recording as one sample, for the Samples page; `detectFormat` does not know it, since it
+holds no song. Chunks are walked whatever their order, a size past the end of the file cut to it and
+a `data` size of 0 read to the end, as a recorder that was stopped leaves it. PCM of 8 to 32 bits and
+32- and 64-bit float are read, under `WAVE_FORMAT_EXTENSIBLE` too, by the bytes a value is stored in,
+and the channels are averaged to one. The loop is the `smpl` chunk's first that lies in the frames,
+its end inclusive, a ping-pong one laid out forward; a one-frame loop is taken for none.
+`resampletest`'s `wav` section builds each kind.

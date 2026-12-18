@@ -3,26 +3,31 @@ import { Component, inject, input, output } from '@angular/core';
 import { Button } from '../../../../shared/button/button';
 import { IconDownload } from '../../../../shared/icons/icon-download';
 import { IconLock } from '../../../../shared/icons/icon-lock';
+import { IconPin } from '../../../../shared/icons/icon-pin';
 import { IconUnlock } from '../../../../shared/icons/icon-unlock';
+import { IconUnpin } from '../../../../shared/icons/icon-unpin';
+import { Menu } from '../../../../shared/menu/menu';
 import { Toggle } from '../../../../shared/toggle/toggle';
+import { EditorStore } from '../../../../state/editor-store';
+import { Resampler } from '../../../../state/resampler';
 import { SampleStore } from '../../../../state/sample-store';
 import { downloadBlob } from '../../../../util/format';
+import { ResampleSlider } from '../../../resample/resample-slider/resample-slider';
+import { sampleStem, sampleWav } from '../../../resample/sample-files';
 import { AuditionButton } from '../audition-button/audition-button';
 import { SampleWave } from '../sample-wave/sample-wave';
-import { SlotRowView } from '../slot-row/slot-row';
 import type { FileRow } from '../sample-rows';
 
 /**
- * One entry of the library: a `.brr` sample, or a `.bnk` bank and its slots.
+ * One `.brr` of the library.
  *
  * Bundled files and uploads draw the same because they behave the same — a
  * bundled name whose bytes have been replaced is still SRCN 4. What differs is
- * the escape hatch, and that is the one thing this branches on: bundled files
- * revert, uploads delete.
+ * that the porter's own files are resampled in place and can be taken away
+ * again: bundled names revert, uploads delete. A bundled file is resampled as a
+ * copy, which is a file of the porter's.
  *
  * An attribute on the `<li>`, so the browser's `<ul>` keeps dividing its rows.
- * Opening a bank is the parent's business — the open set outlives any one row —
- * so that leaves as an output while the library edits are taken here.
  */
 @Component({
   selector: 'li[amk-sample-row]',
@@ -31,26 +36,46 @@ import type { FileRow } from '../sample-rows';
     Button,
     IconDownload,
     IconLock,
+    IconPin,
     IconUnlock,
+    IconUnpin,
+    Menu,
+    ResampleSlider,
     SampleWave,
-    SlotRowView,
     Toggle,
   ],
   templateUrl: './sample-row.html',
-  host: { class: 'hover:bg-raised block px-3 py-2' },
+  host: { class: 'block px-3 py-2', '[class.bg-ink/5]': 'row().used' },
 })
 export class SampleRowView {
   private readonly library = inject(SampleStore);
+  private readonly editor = inject(EditorStore);
+  protected readonly resampler = inject(Resampler);
+
+  protected readonly text = {
+    download: $localize`:@@samples.download.title:samples.download.title`,
+  };
 
   readonly row = input.required<FileRow>();
-  /** Its position in the list, which is a plain sample's SRCN. */
+  /** Its position in the list, which is a stock sample's SRCN. */
   readonly index = input.required<number>();
 
-  /** Open or close this bank. The set of open banks belongs to the browser. */
-  readonly toggled = output<string>();
+  /** The name of a bundled file's copy, once one is made. */
+  readonly copied = output<string>();
+
+  protected copyStock(name: string): void {
+    const copy = this.resampler.copyStock(name);
+    if (copy !== null) {
+      this.copied.emit(copy);
+    }
+  }
 
   protected onImportant(name: string, important: boolean): void {
     this.library.setImportant(name, important);
+  }
+
+  protected onPinned(name: string, pinned: boolean): void {
+    this.library.setPinned(name, pinned);
   }
 
   protected revert(name: string): void {
@@ -58,8 +83,16 @@ export class SampleRowView {
   }
 
   /** Saves the file as the library holds it, for AddmusicK's own `samples/` folder. */
-  protected download(name: string, bytes: Uint8Array): void {
+  protected downloadBrr(name: string, bytes: Uint8Array): void {
     downloadBlob(name, bytes);
+  }
+
+  protected downloadWav(name: string, of: 'sample' | 'original'): void {
+    const pcm = this.library.pcm(name, this.editor.stockGroup() === 'optimized', of);
+    if (pcm) {
+      const suffix = of === 'original' ? ' original' : '';
+      downloadBlob(`${sampleStem(name)}${suffix}.wav`, sampleWav(pcm));
+    }
   }
 
   protected remove(name: string): void {

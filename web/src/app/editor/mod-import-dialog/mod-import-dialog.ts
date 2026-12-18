@@ -1,9 +1,5 @@
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 
-import { ItError, readIt } from '@amk/import/it';
-import { ModError, readMod } from '@amk/import/mod';
-import { S3mError, readS3m } from '@amk/import/s3m';
-import { XmError, readXm } from '@amk/import/xm';
 import {
   type LibrarySample,
   TRACKER_CHANNEL_LIMIT,
@@ -17,11 +13,9 @@ import {
   libraryFactor,
   oneEach,
   planSample,
-  plannedFrames,
   withSong,
   writeTracker,
 } from '@amk/import/tracker';
-import { type TrackerFormat, UmxError, isUmx, trackerFormatOf, unwrapUmx } from '@amk/import/umx';
 import { type BrrSample, decodeBrr, emptySample, loopFrame, parseBrr } from '@amk/spc/brr';
 import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
 import { computeSpcLayout } from '@amk/spc/layout';
@@ -33,7 +27,7 @@ import { IconPlay } from '../../shared/icons/icon-play';
 import { IconStop } from '../../shared/icons/icon-stop';
 import { Modal } from '../../shared/modal/modal';
 import { Toggle } from '../../shared/toggle/toggle';
-import { Audition } from '../../state/audition';
+import { Audition, originalKey } from '../../state/audition';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
@@ -46,14 +40,17 @@ import { errorMessage } from '../../util/format';
 import { optimizeText } from '../finalize-dialog/optimize-text';
 import { type Candidate, buildCandidate } from '../import-dialog/import-candidate';
 import { ImportPreview } from '../import-dialog/import-preview';
+import { ResampleSlider } from '../resample/resample-slider/resample-slider';
+import { SampleBudget } from '../resample/sample-budget/sample-budget';
+import { type PcmOriginal, sampledRate, sizeStops, stopAt } from '../resample/sample-original';
+import { SamplePlays } from '../resample/sample-plays/sample-plays';
+import { modWarningText } from '../import-dialog/import-text';
 import {
-  MOD_REFUSALS,
-  IT_REFUSALS,
-  S3M_REFUSALS,
-  XM_REFUSALS,
-  UMX_REFUSALS,
-  modWarningText,
-} from '../import-dialog/import-text';
+  moduleOriginals,
+  moduleSampleName,
+  readModule,
+  stemOf,
+} from '../import-dialog/read-module';
 
 /** A library file played in a sample's place, shifted by semitones from the pitch heard in both. */
 interface LibraryChoice {
@@ -73,6 +70,8 @@ interface Replacement {
   pitched: boolean;
 }
 
+/** The select's value for a factor of the porter's own, which the slider beside it sets. */
+const BY_HAND = 'hand';
 /** The select's value for a library file. */
 const LIBRARY_PREFIX = 'lib:';
 /** How far the semitone shift reaches either way. */
@@ -86,66 +85,10 @@ interface Encoding {
   rate: number;
 }
 
-/** The most BRR a sample may be encoded to: its loop is a 16-bit offset, and no more would fit ARAM. */
-const BRR_LIMIT = 0xffff;
-/** Each format's reader. */
-const READERS: Readonly<Record<TrackerFormat, (bytes: Uint8Array) => TrackerImport>> = {
-  mod: readMod,
-  s3m: readS3m,
-  xm: readXm,
-  it: readIt,
-};
-
-/** Why a file could not be read, in words. */
-function refusalOf(error: unknown): string {
-  if (error instanceof ModError) {
-    return MOD_REFUSALS[error.code];
-  }
-
-  if (error instanceof S3mError) {
-    return S3M_REFUSALS[error.code];
-  }
-
-  if (error instanceof XmError) {
-    return XM_REFUSALS[error.code];
-  }
-
-  if (error instanceof ItError) {
-    return IT_REFUSALS[error.code];
-  }
-
-  if (error instanceof UmxError) {
-    return UMX_REFUSALS[error.code];
-  }
-
-  return errorMessage(error);
-}
-
-/** What the heading calls each format. */
-const FORMAT_NAMES: Readonly<Record<TrackerFormat, string>> = {
-  mod: 'MOD',
-  s3m: 'S3M',
-  xm: 'XM',
-  it: 'IT',
-};
 const CHIP_CLASS =
   'inline-flex h-5 min-w-5 items-center justify-center rounded-[3px] px-1 font-mono text-[10px] leading-none font-semibold text-(--on-ch)';
-/** The factors a sample may be set to, besides Auto and Drop. */
-const FACTORS: readonly { value: number; label: string }[] = [
-  { value: 1, label: '1/1' },
-  { value: 3 / 4, label: '3/4' },
-  { value: 2 / 3, label: '2/3' },
-  { value: 1 / 2, label: '1/2' },
-  { value: 1 / 3, label: '1/3' },
-  { value: 1 / 4, label: '1/4' },
-  { value: 1 / 6, label: '1/6' },
-  { value: 1 / 8, label: '1/8' },
-];
-
 /** How long a looping sample is heard for at least, so a short loop is a tone rather than a click. */
 const LOOP_SECONDS = 2;
-
-const kilobytes = (bytes: number): string => (bytes / 1024).toFixed(1);
 
 /** Decoded `pcm` at `rate` as 32 kHz, interpolated linearly, its loop repeated out to {@link LOOP_SECONDS}. */
 function heardAt(pcm: Int16Array, loopStart: number | null, rate: number): Int16Array {
@@ -196,28 +139,30 @@ function filesOf(mod: TrackerImport, written: WrittenTrackerSong): SampleFile[] 
 const nonEmpty = (text: string | undefined): string | null =>
   text === undefined || text === '' ? null : text;
 
-/** The file name, as a sample name can start: no `#`, `;` or `"`, which MML reads (`validateName`). */
-function stemOf(fileName: string): string {
-  const stem = fileName
-    .replace(/\.[^.]*$/, '')
-    .replace(/[#;"]/g, '')
-    .trim();
-  return stem === '' ? 'Module' : stem;
-}
-
 /**
  * The Import dialog for a tracker module (a MOD, an S3M, an XM or an IT, or a UMX holding one): its channels to
  * keep, each sample's resampling, and a preview of the song they make before it replaces the document
  * and its samples join the library.
  *
  * AddmusicK has far less room for samples than a module carries, so every sample left on Auto shares the
- * one factor that fills what ARAM has left once the song and `#default` are in, and a porter can set a
- * sample's own factor, drop it, or play its notes on a library file, tuned to the pitch heard in both. Every change rewrites, re-encodes and recompiles the candidate, and a
+ * one factor that fills what ARAM has left once the song and `#default` are in, and a porter can slide a
+ * sample to a factor of its own, drop it, or play its notes on a library file, tuned to the pitch heard in both. Every change rewrites, re-encodes and recompiles the candidate, and a
  * playing preview carries on from where it was.
  */
 @Component({
   selector: 'amk-mod-import-dialog',
-  imports: [Button, ButtonGroup, IconPause, IconPlay, IconStop, Modal, Toggle],
+  imports: [
+    Button,
+    ButtonGroup,
+    IconPause,
+    IconPlay,
+    IconStop,
+    Modal,
+    ResampleSlider,
+    SampleBudget,
+    SamplePlays,
+    Toggle,
+  ],
   templateUrl: './mod-import-dialog.html',
   host: { class: 'contents' },
 })
@@ -235,13 +180,13 @@ export class ModImportDialog {
   protected readonly text = {
     play: $localize`:@@import.preview.play.title:import.preview.play.title`,
     pause: $localize`:@@import.preview.pause.title:import.preview.pause.title`,
-    oneShot: $localize`:@@import.mod.sample.one-shot:import.mod.sample.one-shot`,
+    auto: $localize`:@@import.mod.rate.auto:import.mod.rate.auto`,
+    byHand: $localize`:@@import.mod.rate.by-hand:import.mod.rate.by-hand`,
     drop: $localize`:@@import.mod.rate.drop:import.mod.rate.drop`,
-    unused: $localize`:@@import.mod.sample.unused:import.mod.sample.unused`,
     hear: $localize`:@@import.mod.sample.play.title:import.mod.sample.play.title`,
     hearLibrary: $localize`:@@import.mod.sample.play-library.title:import.mod.sample.play-library.title`,
     stopHearing: $localize`:@@import.mod.sample.stop.title:import.mod.sample.stop.title`,
-    inAram: $localize`:@@import.mod.sample.in-aram:import.mod.sample.in-aram`,
+    hearOriginal: $localize`:@@import.mod.sample.play-original.title:import.mod.sample.play-original.title`,
   };
   protected readonly semitoneReach = SEMITONE_REACH;
 
@@ -289,7 +234,7 @@ export class ModImportDialog {
     const own = new Set((this.mod()?.song.samples ?? []).map((s) => this.sampleName(s.index)));
     const files = this.optimized() ? this.library.optimizedFiles() : this.library.files();
     return files
-      .filter((f) => f.kind === 'sample' && f.error === null && f.frames > 0 && !own.has(f.name))
+      .filter((f) => f.error === null && f.frames > 0 && !own.has(f.name))
       .map((f) => ({ value: LIBRARY_PREFIX + f.name, label: f.name.replace(/\.brr$/i, '') }));
   });
 
@@ -383,8 +328,14 @@ export class ModImportDialog {
   });
 
   private sampleName(index: number): string {
-    return `${stemOf(this.fileName())} ${String(index).padStart(2, '0')}.brr`;
+    return moduleSampleName(this.fileName(), index);
   }
+
+  /** Each of the module's samples as it is kept beside its `.brr`. */
+  private readonly originals = computed<readonly PcmOriginal[]>(() => {
+    const mod = this.mod();
+    return mod ? moduleOriginals(mod) : [];
+  });
 
   private choiceOf(index: number): Choice {
     return this.choices().get(index) ?? 'auto';
@@ -579,6 +530,7 @@ export class ModImportDialog {
     return filesOf(mod, written).map((s) => ({
       name: s.name,
       index: s.index,
+      factor: s.factor,
       ...this.encoded(mod, s.index, s.factor),
     }));
   });
@@ -625,12 +577,7 @@ export class ModImportDialog {
       result.stats?.echoBufferSize ?? 0,
     ).freeBytes;
     const available = Math.max(1, used + free);
-    return {
-      used: kilobytes(used),
-      available: kilobytes(available),
-      over: free < 0,
-      percent: Math.min(100, (100 * used) / available),
-    };
+    return { used, available };
   });
 
   protected readonly channelRows = computed(() => {
@@ -665,6 +612,8 @@ export class ModImportDialog {
   private sampleRow(summary: TrackerImport['samples'][number]) {
     return {
       index: summary.index,
+      original: this.originals()[summary.index - 1],
+      soundingOriginal: this.audition.playing() === originalKey(this.sampleName(summary.index)),
       name:
         nonEmpty(summary.name) ??
         $localize`:@@import.mod.sample.unnamed:import.mod.sample.unnamed ${summary.index}:index:`,
@@ -672,10 +621,6 @@ export class ModImportDialog {
         summary.copies.length === 0
           ? null
           : $localize`:@@import.mod.sample.copies:import.mod.sample.copies ${summary.copies.join(', ')}:copies:`,
-      frames: summary.frames.toLocaleString(),
-      loop: summary.loop
-        ? $localize`:@@import.mod.sample.loop:import.mod.sample.loop ${summary.loop.start}:start: ${summary.loop.length}:length:`
-        : this.text.oneShot,
       notes: summary.notes,
     };
   }
@@ -687,71 +632,48 @@ export class ModImportDialog {
       return [];
     }
 
-    const auto = this.autoFactor();
-    const autoLabel = $localize`:@@import.mod.rate.auto:import.mod.rate.auto ${auto.toFixed(2)}:factor:`;
-    const bytes = new Map(this.brrs().map((b) => [b.index, b.sample.data.length]));
+    const encoded = new Set(this.brrs().map((b) => b.index));
     const factors = new Map(filesOf(mod, written).map((s) => [s.index, s.factor]));
     const sounding = this.audition.playing();
     const replacements = this.replacements();
-    const onLibrary = new Set(written.samples.filter((s) => s.library).map((s) => s.index));
     return mod.samples.map((summary) => {
       const choice = this.choiceOf(summary.index);
       const replacement = replacements.get(summary.index);
+      const original = this.originals()[summary.index - 1];
       if (replacement && typeof choice === 'object') {
-        const { file, library } = replacement;
-        const free = !library.listed && this.library.isImportant(library.name);
         return {
           ...this.sampleRow(summary),
           playable: true,
           sounding: sounding === this.sampleName(summary.index),
           choice: LIBRARY_PREFIX + choice.library,
-          autoLabel,
           replaced: true,
           semitones: choice.semitones,
           unpitched: !replacement.pitched,
           rate: `${(replacement.rate / 1000).toFixed(1)} kHz`,
-          options: this.factorOptions.map((option) => ({ ...option, disabled: false })),
-          size: !onLibrary.has(summary.index)
-            ? this.text.unused
-            : free
-              ? this.text.inAram
-              : `${kilobytes(file.data.length)} KB`,
+          factor: null,
         };
       }
 
       const factor = factors.get(summary.index);
-      const size = bytes.get(summary.index);
       return {
         ...this.sampleRow(summary),
-        playable: size !== undefined,
+        playable: encoded.has(summary.index),
         sounding: sounding === this.sampleName(summary.index),
-        choice: typeof choice === 'object' ? LIBRARY_PREFIX + choice.library : String(choice),
-        autoLabel,
+        choice:
+          typeof choice === 'object'
+            ? LIBRARY_PREFIX + choice.library
+            : typeof choice === 'number'
+              ? BY_HAND
+              : choice,
         replaced: false,
         semitones: 0,
         unpitched: false,
         rate:
-          factor === undefined
-            ? ''
-            : `${((mod.song.samples[summary.index - 1].baseHz * factor) / 1000).toFixed(1)} kHz`,
-        options: this.factorOptions.map((option) => {
-          const plan = plannedFrames(mod.song.samples[summary.index - 1], Number(option.value));
-          return { ...option, disabled: brrDataBytes(plan.frames, plan.loops) > BRR_LIMIT };
-        }),
-        size:
-          size === undefined
-            ? choice === 'drop'
-              ? this.text.drop
-              : this.text.unused
-            : `${kilobytes(size)} KB`,
+          factor === undefined ? '' : `${(sampledRate(original, factor) / 1000).toFixed(1)} kHz`,
+        factor: factor ?? null,
       };
     });
   });
-
-  protected readonly factorOptions = FACTORS.map((f) => ({
-    value: String(f.value),
-    label: f.label,
-  }));
 
   protected readonly warnings = computed(() => {
     const mod = this.mod();
@@ -790,6 +712,19 @@ export class ModImportDialog {
       const song = this.candidate().song;
       untracked(() => this.preview()?.load(song));
     });
+
+    let last: BrrSample | null = null;
+    // Sanctioned effect: drives the sound from the sample. One resampled while it sounds starts
+    // again as it now is.
+    effect(() => {
+      const playing = this.audition.playing();
+      const entry = this.brrs().find((each) => each.name === playing);
+      const changed = last !== null && entry?.name === last.sampleName && entry.sample !== last;
+      last = entry?.sample ?? null;
+      if (changed) {
+        untracked(() => this.hearSample(entry.index));
+      }
+    });
   }
 
   /** Reads `bytes`, a tracker module or a UMX holding one, and opens the dialog on them, or on why they cannot be read. */
@@ -801,29 +736,26 @@ export class ModImportDialog {
     this.encodings.clear();
     this.fundamentals.clear();
     this.mod.set(null);
-    this.refusal.set(null);
-    this.format.set(isUmx(bytes) ? 'UMX' : FORMAT_NAMES[trackerFormatOf(bytes) ?? 'mod']);
-    try {
-      const inner = isUmx(bytes)
-        ? unwrapUmx(bytes)
-        : { format: trackerFormatOf(bytes) ?? 'mod', bytes };
-      this.format.set(FORMAT_NAMES[inner.format]);
-      const read = READERS[inner.format](inner.bytes);
-      this.keep.set(this.share() ? read.suggestedShared : read.suggested);
-      this.loopAtJump.set(read.play.loopTick > 0);
-      this.mod.set(read);
-    } catch (error) {
-      this.refusal.set(refusalOf(error));
+    const { format, mod, refusal } = readModule(bytes);
+    this.format.set(format);
+    this.refusal.set(refusal);
+    if (mod) {
+      this.keep.set(this.share() ? mod.suggestedShared : mod.suggested);
+      this.loopAtJump.set(mod.play.loopTick > 0);
+      this.mod.set(mod);
     }
 
-    this.preview.set(
-      new ImportPreview(
-        () => this.mixer.volume() / 100,
-        () => stopAll(this.playback, this.audition),
-        (error) => this.previewError.set(errorMessage(error)),
-      ),
-    );
-    this.preview()?.load(this.candidate().song);
+    if (this.refusal() === null) {
+      this.preview.set(
+        new ImportPreview(
+          () => this.mixer.volume() / 100,
+          () => stopAll(this.playback, this.audition),
+          (error) => this.previewError.set(errorMessage(error)),
+        ),
+      );
+      this.preview()?.load(this.candidate().song);
+    }
+
     this.modal().open();
   }
 
@@ -882,12 +814,25 @@ export class ModImportDialog {
           library: value.slice(LIBRARY_PREFIX.length),
           semitones: typeof previous === 'object' ? previous.semitones : 0,
         }
-      : value === 'auto' || value === 'drop'
-        ? value
-        : Number(value);
+      : value === BY_HAND
+        ? this.handFactor(index)
+        : value === 'drop'
+          ? value
+          : 'auto';
+    this.choose(index, choice);
+  }
+
+  protected choose(index: number, choice: Choice): void {
     const next = new Map(this.choices());
     next.set(index, choice);
     this.choices.set(next);
+  }
+
+  /** Where the slider starts for a sample taken over by hand: the size it stands at. */
+  private handFactor(index: number): number {
+    const now = this.sampleRows().find((row) => row.index === index)?.factor ?? this.autoFactor();
+    const original = this.originals()[index - 1];
+    return stopAt(original, sizeStops(original), now).factor;
   }
 
   /** Shifts the library file a sample is played on by whole semitones. */
@@ -899,9 +844,7 @@ export class ModImportDialog {
     }
 
     const semitones = Math.max(-SEMITONE_REACH, Math.min(SEMITONE_REACH, value));
-    const next = new Map(this.choices());
-    next.set(index, { ...choice, semitones });
-    this.choices.set(next);
+    this.choose(index, { ...choice, semitones });
   }
 
   /** Plays a sample as encoded at its factor, or the library file it is played on, at the pitch of its base note, or stops it. */
@@ -909,9 +852,12 @@ export class ModImportDialog {
     const name = this.sampleName(index);
     if (this.audition.playing() === name) {
       this.audition.stop();
-      return;
+    } else {
+      this.hearSample(index);
     }
+  }
 
+  private hearSample(index: number): void {
     const replacement = this.replacements().get(index);
     const entry = this.brrs().find((b) => b.index === index);
     const heard = replacement
@@ -919,17 +865,40 @@ export class ModImportDialog {
       : entry
         ? heardAt(decodeBrr(entry.sample), entry.loopStart, entry.rate)
         : null;
-    if (!heard) {
+    if (heard) {
+      this.hear(this.sampleName(index), heard);
+    }
+  }
+
+  /** Plays a sample as the module holds it, at the pitch {@link toggleSample} plays it at, or stops it. */
+  protected toggleOriginal(index: number): void {
+    const name = originalKey(this.sampleName(index));
+    if (this.audition.playing() === name) {
+      this.audition.stop();
       return;
     }
 
+    const { pcm, loopStart, loopLength, baseHz } = this.originals()[index - 1];
+    const loops = loopLength > 0;
+    this.hear(
+      name,
+      heardAt(
+        loops ? pcm.subarray(0, loopStart + loopLength) : pcm,
+        loops ? loopStart : null,
+        baseHz,
+      ),
+    );
+  }
+
+  /** Plays `pcm` under `name` with everything else that sounds stopped. */
+  private hear(name: string, pcm: Int16Array): void {
     const preview = this.preview();
     if (preview?.state() === 'playing') {
       void preview.toggle();
     }
 
     stopAll(this.playback, this.audition);
-    this.audition.play(name, heard);
+    this.audition.play(name, pcm);
   }
 
   protected setSeparation(event: Event): void {
@@ -940,7 +909,7 @@ export class ModImportDialog {
     this.preview()?.scrubTo(Number((event.target as HTMLInputElement).value));
   }
 
-  /** Adds the samples to the library and replaces the whole document with the song, one undo step back to what was open. */
+  /** Adds the samples to the library, each with the module's own beside it, and replaces the whole document with the song, one undo step back to what was open. */
   protected confirm(): void {
     const written = this.written();
     if (!written || !this.canImport()) {
@@ -948,7 +917,17 @@ export class ModImportDialog {
     }
 
     stopAll(this.playback, this.audition);
-    this.library.add(this.brrs().map((b) => ({ name: b.name, bytes: b.bytes })));
+    this.library.add(
+      this.brrs().map(({ name, bytes, index, factor }) => {
+        const original = this.originals()[index - 1];
+        return {
+          name,
+          bytes,
+          // Copied, since a reader may hand out a view of the whole file and that is what is stored.
+          record: { original: { ...original, pcm: original.pcm.slice() }, factor, tunings: [] },
+        };
+      }),
+    );
     const current = this.store.source();
     this.requests.applyAll(
       [{ span: { start: 0, end: current.length, line: 1 }, text: written.text, expect: current }],
@@ -966,7 +945,10 @@ export class ModImportDialog {
   /** However the dialog closed, the preview stops and lets its audio go. */
   protected onClosed(): void {
     const sounding = this.audition.playing();
-    const own = (this.mod()?.samples ?? []).map((s) => this.sampleName(s.index));
+    const own = (this.mod()?.samples ?? []).flatMap((s) => {
+      const name = this.sampleName(s.index);
+      return [name, originalKey(name)];
+    });
     if (sounding !== null && own.includes(sounding)) {
       this.audition.stop();
     }

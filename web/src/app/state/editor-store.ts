@@ -25,6 +25,7 @@ import { songTarget } from '@amk/tokens/dialect';
 import { commandsInForceOf } from './commands-in-force';
 import { type TimelineCommand, commandTimeline } from './command-timeline';
 import { type SongClock, songClock } from './song-clock';
+import { bankLists } from './bank-lists';
 import { ClockMeasurer, tempoDiagnostic } from './clock-measurer';
 import { pitchEnvelopeCuts } from './pitch-envelope-cut';
 import { pitchRange } from './pitch-range';
@@ -137,7 +138,7 @@ export class EditorStore {
    */
   private compileOptions(): Record<string, unknown> {
     return {
-      sampleNames: this.library.names(),
+      sampleNames: this.library.compilerNames(),
       sampleGroups: this.library.groups(),
       importantSamples: this.library.importantSamples(),
       optimizeSampleUsage: this.library.optimize(),
@@ -230,6 +231,7 @@ export class EditorStore {
       ...(timeline ? silentNotes(timeline, this.result()?.noteMap ?? []) : []), // Notes whose volume works out to 0
       ...(timeline && compiled ? readAheadHangs(timeline, compiled) : []), // A tremolo depth that freezes the song
       ...(timeline && compiled ? readAheadMisreads(timeline, compiled) : []), // One that keys a note off at the wrong time
+      ...bankLists(this.source(), this.tokens(), this.library.splitBanks()), // A bank the library holds as separate samples
       // The driver cannot keep up with the tempo. It stands on the last
       // measurement rather than only on one taken from the current bytes, which
       // is what stops it blinking out on every keystroke; the span comes from
@@ -545,22 +547,47 @@ export class EditorStore {
   readonly canCompile = computed(() => this.drivers.ready());
   readonly canDownload = computed(() => this.result()?.ok === true && this.result()?.data !== null);
 
+  /** The library files the song's `#samples` asks for, before optimisation emptied any. */
+  readonly requestedFiles = computed<ReadonlySet<string>>(
+    () =>
+      new Set((this.result()?.stats?.sampleNames ?? []).map((name) => this.library.fileOf(name))),
+  );
+
+  /** Those of {@link requestedFiles} the song plays, as opposed to merely including. */
+  readonly playedFiles = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        (this.result()?.stats?.usedSampleNames ?? []).map((name) => this.library.fileOf(name)),
+      ),
+  );
+
+  /**
+   * The files a reset of the library leaves: those of {@link playedFiles}, or, where an error can have
+   * hidden some of them, every one the text names, by itself or through its bank.
+   */
+  readonly filesInUse = computed<ReadonlySet<string>>(() => {
+    const played = this.playedFiles();
+    const text = this.source();
+    if (this.result()?.ok || text.trim() === '') {
+      return played;
+    }
+
+    const named = this.library.files().flatMap(({ name }) => (text.includes(name) ? [name] : []));
+    const banked = [...this.library.splitBanks()].flatMap(([bank, slots]) =>
+      text.includes(bank) ? slots.filter((name) => name !== null) : [],
+    );
+    return new Set([...played, ...named, ...banked]);
+  });
+
   /**
    * The song's own files: every upload or replaced file the song asks for, which a porter takes to
-   * AddmusicK beside the MML. A bank counts where the song asks for any of its slots.
+   * AddmusicK beside the MML.
    */
   readonly songFiles = computed(() => {
-    const requested = this.result()?.stats?.sampleNames ?? [];
+    const requested = this.requestedFiles();
     return this.library
       .files()
-      .filter(
-        (file) =>
-          file.source !== 'stock' &&
-          file.error === null &&
-          requested.some(
-            (name) => name === file.name || (file.kind === 'bank' && name.startsWith(file.name)),
-          ),
-      );
+      .filter((file) => file.source !== 'stock' && file.error === null && requested.has(file.name));
   });
 
   /** The name every export of this song shares, before its extension. */
@@ -631,7 +658,7 @@ export class EditorStore {
     const options = this.compileOptions();
     // Samples the text brings that the library does not hold yet, such as an import's.
     if (extraSamples.length > 0) {
-      options['sampleNames'] = [...this.library.names(), ...extraSamples];
+      options['sampleNames'] = [...this.library.compilerNames(), ...extraSamples];
     }
 
     return {

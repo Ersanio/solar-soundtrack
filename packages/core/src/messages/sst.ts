@@ -41,6 +41,7 @@ export const SST = {
 	"0512.velocity.kept": (command: string, channel: number, first: string, q: string) =>
 		$localize`:@@sst.0512.velocity.kept:sst.0512.velocity.kept ${command}:command: ${channel}:channel: ${first}:first: ${q}:q:`,
 	"0590": () => $localize`:@@sst.0590:sst.0590`,
+	"0591": (bank: string) => $localize`:@@sst.0591:sst.0591 ${bank}:bank:`,
 	"0600": () => $localize`:@@sst.0600:sst.0600`,
 	// Commands.asm:556-570 and :667-679: no bounds check, and a `$0000` slot in each table.
 	"0601.empty": (command: string, sub: string) =>

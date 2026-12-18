@@ -1,0 +1,21 @@
+<button
+  amk-button
+  size="sm"
+  class="justify-start"
+  [title]="sounding() ? text.stop : sampleTitle()"
+  [disabled]="!playable()"
+  (click)="sample.emit()"
+>
+  <span class="font-mono">{{ sounding() ? '■' : '▶' }}</span>
+  <ng-container i18n="@@samples.play.sample">samples.play.sample</ng-container>
+</button>
+<button
+  amk-button
+  size="sm"
+  class="justify-start"
+  [title]="soundingOriginal() ? text.stop : originalTitle()"
+  (click)="original.emit()"
+>
+  <span class="font-mono">{{ soundingOriginal() ? '■' : '▶' }}</span>
+  <ng-container i18n="@@samples.play.original">samples.play.original</ng-container>
+</button>

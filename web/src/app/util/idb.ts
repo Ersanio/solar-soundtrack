@@ -1,5 +1,6 @@
 /**
- * A minimal key/value store over IndexedDB, for the sample library.
+ * A minimal key/value store over IndexedDB, for the sample library: the files, and beside them the
+ * records of the samples that have an original to be resampled from.
  *
  * `localStorage` holds the MML draft (`editor-store.ts`) because it is a
  * string. Samples are binary and can run to hundreds of kilobytes each, which
@@ -14,8 +15,11 @@
  */
 
 const DB_NAME = 'solar-soundtrack';
-const DB_VERSION = 1;
-const STORE = 'samples';
+const DB_VERSION = 2;
+const STORES = ['samples', 'originals'] as const;
+
+/** `samples` holds each file's bytes, `originals` a `SampleRecord` for each resampled one. */
+export type StoreName = (typeof STORES)[number];
 
 let opening: Promise<IDBDatabase | null> | undefined;
 let failure: string | null = null;
@@ -38,12 +42,20 @@ function open(): Promise<IDBDatabase | null> {
     }
 
     request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE)) {
-        request.result.createObjectStore(STORE);
+      for (const name of STORES) {
+        if (!request.result.objectStoreNames.contains(name)) {
+          request.result.createObjectStore(name);
+        }
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // A tab on a later version cannot open the database while this one holds it.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+
     request.onerror = () => {
       failure = $localize`:@@error.storage.indexeddb-is-unavailable-private-browsing:error.storage.indexeddb-is-unavailable-private-browsing`;
       resolve(null);
@@ -64,6 +76,7 @@ export function storageFailure(): string | null {
 }
 
 function run<T>(
+  name: StoreName,
   mode: IDBTransactionMode,
   body: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T | null> {
@@ -76,7 +89,7 @@ function run<T>(
         }
 
         try {
-          const request = body(db.transaction(STORE, mode).objectStore(STORE));
+          const request = body(db.transaction(name, mode).objectStore(name));
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => {
             const reason =
@@ -92,40 +105,34 @@ function run<T>(
   );
 }
 
-/** Every stored sample, or an empty map when storage is unavailable. */
-export async function loadAll(): Promise<Map<string, Uint8Array>> {
-  const out = new Map<string, Uint8Array>();
+/** Everything in a store, unchecked, or an empty map when storage is unavailable. */
+export async function loadAll(name: StoreName): Promise<Map<string, unknown>> {
+  const out = new Map<string, unknown>();
   const db = await open();
   if (!db) {
     return out;
   }
 
-  const keys = await run<IDBValidKey[]>('readonly', (store) => store.getAllKeys());
-  const values = await run<unknown[]>('readonly', (store) => store.getAll());
+  const keys = await run<IDBValidKey[]>(name, 'readonly', (store) => store.getAllKeys());
+  const values = await run<unknown[]>(name, 'readonly', (store) => store.getAll());
   if (!keys || !values) {
     return out;
   }
 
   for (let index = 0; index < keys.length; index++) {
-    const value = values[index];
-    // Guard the shape: a database written by a future version, or partially
-    // written, should not reach the BRR parser as something that isn't bytes.
-    if (typeof keys[index] === 'string' && value instanceof Uint8Array) {
-      out.set(keys[index] as string, value);
+    const key = keys[index];
+    if (typeof key === 'string') {
+      out.set(key, values[index]);
     }
   }
 
   return out;
 }
 
-export async function put(key: string, value: Uint8Array): Promise<void> {
-  await run('readwrite', (store) => store.put(value, key));
+export async function put(name: StoreName, key: string, value: unknown): Promise<void> {
+  await run(name, 'readwrite', (store) => store.put(value, key));
 }
 
-export async function del(key: string): Promise<void> {
-  await run('readwrite', (store) => store.delete(key));
-}
-
-export async function clear(): Promise<void> {
-  await run('readwrite', (store) => store.clear());
+export async function del(name: StoreName, key: string): Promise<void> {
+  await run(name, 'readwrite', (store) => store.delete(key));
 }

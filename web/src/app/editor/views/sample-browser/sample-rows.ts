@@ -1,65 +1,33 @@
 import { BRR_BLOCK_BYTES } from '@amk/spc/brr';
 
-import type { SampleFile, SampleSlot } from '../../../state/sample-store';
+import type { SampleFile } from '../../../state/sample-store';
 
 /**
  * The library's rows, with everything a template draws already resolved.
  *
  * Free functions rather than methods the components call per row: a method runs
- * on *every* change-detection pass, ten times a second while a song plays, and
- * `SampleStore.bankSlots` alone decodes up to 64 BRR samples for an expanded
- * bank. Built here, the work happens when the library, the compile result or the
- * open set actually changes.
+ * on *every* change-detection pass, ten times a second while a song plays. Built
+ * here, the work happens when the library or the compile result actually changes.
  */
 
-/** A bank slot as the template draws it. */
-export interface SlotRow {
-  slot: SampleSlot;
-  used: boolean;
-  requested: boolean;
-  waveform: string;
-  /** Where the loop point sits across the waveform, 0..1, or `null` if the sample does not loop. */
-  loop: number | null;
-  detail: string;
-  size: string;
-}
-
-/** A library entry as the template draws it, its open bank's slots included. */
+/** A library entry as the template draws it. */
 export interface FileRow {
   file: SampleFile;
-  /** Whether the user has opened this row, whatever else is true of it. */
-  expanded: boolean;
-  /** Whether {@link slots} is showing — expanded, a bank, and readable. */
-  open: boolean;
   used: boolean;
-  requested: boolean;
   /** Empty when this row does not draw one. */
   waveform: string;
   /** Where the loop point sits across the waveform, 0..1, or `null` if the sample does not loop. */
   loop: number | null;
   detail: string;
+  /** What it takes in ARAM, as the slider counts it: the file less its header. Empty for an unreadable one. */
   size: string;
-  /** How much of a bank is actually populated — real banks are rarely full. */
-  bank: string;
-  slots: SlotRow[];
-}
-
-/** What a row is judged against: the song's own two lists, and the open set. */
-export interface RowContext {
-  /** Names the song asked for, before optimisation emptied any. */
-  requested: ReadonlySet<string>;
-  /** Names the song actually plays, as opposed to merely including. */
-  used: ReadonlySet<string>;
-  opened: ReadonlySet<string>;
-  /** Asked only for a bank that is actually open, since decoding one is not free. */
-  slotsOf: (name: string) => SampleSlot[];
 }
 
 /**
  * Turns the min/max envelope into a single closed SVG path, top edge left to
  * right and bottom edge back again, in a 0..1 by -1..1 viewBox.
  */
-export function waveform(file: SampleFile | SampleSlot): string {
+export function waveform(file: SampleFile): string {
   const envelope = file.envelope;
   const buckets = envelope.length / 2;
   if (buckets === 0) {
@@ -79,13 +47,13 @@ export function waveform(file: SampleFile | SampleSlot): string {
 }
 
 /** The loop point's place on the waveform's 0..1 axis, where the frames are spread evenly. */
-function loopAt(file: SampleFile | SampleSlot): number | null {
+function loopAt(file: SampleFile): number | null {
   const bytes = file.blocks * BRR_BLOCK_BYTES;
   return file.loopOffset === null || bytes === 0 ? null : file.loopOffset / bytes;
 }
 
-function detailLabel(file: SampleFile | SampleSlot): string {
-  if ('error' in file && file.error) {
+function detailLabel(file: SampleFile): string {
+  if (file.error) {
     return file.error;
   }
 
@@ -98,48 +66,16 @@ function detailLabel(file: SampleFile | SampleSlot): string {
 }
 
 /**
- * One library entry.
- *
- * A row's waveform is built only if it will be drawn, which is why `waveform` is
- * empty for a bank or anything unreadable, and why a bank's slots
- * are asked for only once it is open.
+ * One library entry, `used` being the files the song plays. Its waveform is empty for a file that
+ * could not be read.
  */
-export function fileRow(file: SampleFile, context: RowContext): FileRow {
-  const requested = context.requested.has(file.name);
-  const expanded = context.opened.has(file.name);
-  const open = expanded && file.kind === 'bank' && file.error === null;
-
+export function fileRow(file: SampleFile, used: ReadonlySet<string>): FileRow {
   return {
     file,
-    expanded,
-    open,
-    used: context.used.has(file.name),
-    requested,
-    waveform: file.kind === 'sample' && file.error === null ? waveform(file) : '',
+    used: used.has(file.name),
+    waveform: file.error === null ? waveform(file) : '',
     loop: loopAt(file),
     detail: detailLabel(file),
-    size: `${file.bytes.length.toLocaleString()} B`,
-    bank: $localize`:@@samples.slots-non-empty:samples.slots-non-empty ${file.slotCount}:slotCount: ${file.usedSlots}:usedSlots:`,
-    // A real bank is mostly empty — showing all 64 buries the handful that
-    // matter. Each row still displays its own slot index, so the SRCNs stay
-    // readable.
-    slots: open
-      ? context
-          .slotsOf(file.name)
-          .filter((slot) => !slot.empty)
-          .map((slot) => slotRow(slot, context))
-      : [],
-  };
-}
-
-export function slotRow(slot: SampleSlot, context: RowContext): SlotRow {
-  return {
-    slot,
-    used: context.used.has(slot.name),
-    requested: context.requested.has(slot.name),
-    waveform: waveform(slot),
-    loop: loopAt(slot),
-    detail: detailLabel(slot),
-    size: `${slot.bytes.toLocaleString()} B`,
+    size: file.error === null ? `${(file.blocks * BRR_BLOCK_BYTES).toLocaleString()} B` : '',
   };
 }

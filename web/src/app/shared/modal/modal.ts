@@ -15,8 +15,9 @@ import { IconClose } from '../icons/icon-close';
  *
  * A native `<dialog>` opened with `showModal()`, so the top layer, the inert
  * page and Escape are the browser's. The chrome is the popover's: a heading
- * and a close button, the default slot as the body, and `[modalFooter]` as a
- * row under it. A press on the backdrop closes it too.
+ * and a close button, the default slot as the body, which is what scrolls, with
+ * `[modalTop]` held over it and `[modalFooter]` as a row under it. A press on the
+ * backdrop closes it too.
  *
  * Opened and closed by method, from the press that asks, so no state has to be
  * mirrored into the element. The host is `display: contents`, so it takes no

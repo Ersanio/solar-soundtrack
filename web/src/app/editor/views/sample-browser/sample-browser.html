@@ -1,9 +1,17 @@
 <amk-toolbar>
+  <amk-history-buttons />
+
   <!-- A `<label>` so the hidden file input opens on the click, which
        `button[amk-button]` cannot be; it wears the `md` button's plate. -->
   <label [class]="addClass">
     <ng-container i18n="@@samples.add-samples">samples.add-samples</ng-container>
-    <input type="file" class="hidden" accept=".brr,.bnk" multiple (change)="onFiles($event)" />
+    <input
+      type="file"
+      class="hidden"
+      accept=".brr,.bnk,.mod,.s3m,.xm,.it,.umx,.wav"
+      multiple
+      (change)="onFiles($event)"
+    />
   </label>
 
   <button
@@ -27,17 +35,19 @@
     samples.use-optimized-smw-samples
   </button>
 
-  @if (library.resetCount() > 0) {
+  @if (resetCount() > 0) {
     <button
       i18n="@@samples.reset-all"
       amk-button
       variant="ghost"
       size="sm"
-      (click)="library.resetAll()"
+      i18n-title="@@samples.reset-all.title"
+      title="samples.reset-all.title"
+      (click)="library.reset(editor.filesInUse())"
     >
       samples.reset-all
       {{
-        library.resetCount() // i18n(ph='count')
+        resetCount() // i18n(ph='count')
       }}
     </button>
   }
@@ -46,13 +56,13 @@
     amk-button
     variant="ghost"
     size="sm"
-    i18n-title="@@samples.download-song.title"
-    title="samples.download-song.title"
-    [disabled]="songFiles().length === 0"
-    (click)="downloadSongFiles()"
+    i18n-title="@@samples.download-all.title"
+    title="samples.download-all.title"
+    [disabled]="rows().length === 0"
+    (click)="downloadAll()"
   >
     <amk-icon-download />
-    <ng-container i18n="@@samples.download-song">samples.download-song</ng-container>
+    <ng-container i18n="@@samples.download-all">samples.download-all</ng-container>
   </button>
 
   <span class="ml-auto font-mono text-xs" [class.text-danger]="overflowing()">{{
@@ -64,6 +74,16 @@
   <p class="border-edge text-warn border-b px-3 py-2 text-xs leading-relaxed">{{ storageError }}</p>
 }
 
+@if (resampleMessage(); as message) {
+  <p
+    class="border-edge border-b px-3 py-2 text-xs leading-relaxed"
+    [class.text-danger]="message.kind === 'refused'"
+    [class.text-warn]="message.kind === 'note'"
+  >
+    {{ message.text }}
+  </p>
+}
+
 @if (rejected().length > 0) {
   <ul class="border-edge text-danger border-b px-3 py-2 text-xs leading-relaxed">
     @for (message of rejected(); track message) {
@@ -72,9 +92,17 @@
   </ul>
 }
 
-<ul class="divide-edge min-h-0 flex-1 divide-y overflow-auto">
+@if (leftOut().length > 0) {
+  <ul class="border-edge text-ink-muted border-b px-3 py-2 text-xs leading-relaxed">
+    @for (message of leftOut(); track message) {
+      <li>{{ message }}</li>
+    }
+  </ul>
+}
+
+<ul #list class="divide-edge min-h-0 flex-1 divide-y overflow-auto">
   @for (row of rows(); track row.file.name) {
-    <li amk-sample-row [row]="row" [index]="$index" (toggled)="toggleOpen($event)"></li>
+    <li amk-sample-row [row]="row" [index]="$index" (copied)="copied.set($event)"></li>
   }
 </ul>
 
@@ -84,6 +112,7 @@
 >
   samples.used-means-the-song <strong class="text-good font-semibold"></strong>
   <strong class="text-ink font-semibold"></strong> <strong class="text-ink font-semibold"></strong>
-  <strong class="text-ink font-semibold"></strong> <code class="text-ink font-mono"></code>
-  <code class="text-ink font-mono"></code> <code class="text-ink font-mono"></code>
+  <code class="text-ink font-mono"></code>
 </p>
+
+<amk-sample-import-dialog (keptOut)="keptOut($event)" />

@@ -1,0 +1,22 @@
+<div class="bg-inset h-2 flex-1 overflow-hidden rounded-full">
+  <div
+    class="h-full rounded-full"
+    [class.bg-accent]="!over()"
+    [class.bg-danger]="over()"
+    [style.width.%]="percent()"
+  ></div>
+</div>
+<span
+  i18n="@@samples.budget"
+  class="text-xs whitespace-nowrap"
+  [class.text-danger]="over()"
+  [class.text-ink-muted]="!over()"
+>
+  samples.budget
+  {{
+    usedLabel() // i18n(ph='used')
+  }}
+  {{
+    availableLabel() // i18n(ph='available')
+  }}
+</span>

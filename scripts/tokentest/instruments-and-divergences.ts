@@ -49,6 +49,17 @@ section("the @ forms");
 	);
 }
 
+section("A tuning directive is one token");
+{
+	const index = tokenize("tuning[30]=5,-3\n#0 @30 c4\n");
+	check(
+		"tuning[30]=5,-3 opens no note, tie or command",
+		index.tokens[0].kind === "directive" && index.tokens[0].end === "tuning[30]=5,-3".length,
+		JSON.stringify(index.tokens[0]),
+	);
+	check("and the channel after it is read", index.commands[0]?.kind === "@");
+}
+
 section("#instruments is scanned as a block, not as commands");
 {
 	const source =

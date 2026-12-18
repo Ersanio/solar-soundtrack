@@ -1,4 +1,13 @@
-import { Component, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { Button, type ButtonVariant } from '../button/button';
 import { IconChevronDown } from '../icons/icon-chevron-down';
@@ -30,7 +39,12 @@ import { IconChevronDown } from '../icons/icon-chevron-down';
 })
 export class Menu {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly trigger = viewChild.required<Button, ElementRef<HTMLButtonElement>>('trigger', {
+    read: ElementRef,
+  });
+
+  private readonly panel = viewChild<string, ElementRef<HTMLElement>>('panel', {
     read: ElementRef,
   });
 
@@ -42,6 +56,10 @@ export class Menu {
 
   protected toggle(): void {
     this.open.update((open) => !open);
+    // In a scrolled list, a panel under the last row would open out of sight.
+    afterNextRender(() => this.panel()?.nativeElement.scrollIntoView({ block: 'nearest' }), {
+      injector: this.injector,
+    });
   }
 
   protected onKeydown(event: KeyboardEvent): void {

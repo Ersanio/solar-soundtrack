@@ -58,6 +58,7 @@ export class DiagnosticsList {
           : null,
       sampleNames: this.library.names(),
       sampleGroups: this.library.groups(),
+      banks: this.library.splitBanks(),
     };
   });
 
