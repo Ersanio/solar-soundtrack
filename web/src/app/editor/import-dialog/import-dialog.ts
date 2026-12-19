@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -22,6 +23,7 @@ import {
   CHANNEL_LIMIT,
   type Clashes,
   type MidiImport,
+  type PartSound,
   SmfError,
   type SongBankSample,
   addWhileFits,
@@ -76,7 +78,7 @@ import {
   freeAram,
 } from './import-candidate';
 import { ImportPreview } from './import-preview';
-import { DRUM_NAMES, REFUSALS, kindOf, sourceOf, warningText } from './import-text';
+import { DRUM_NAMES, REFUSALS, kindOf, soundLabel, sourceOf, warningText } from './import-text';
 import { bankSampleNames } from './sound-bank/bank-names';
 import { SoundBankPanel } from './sound-bank/sound-bank-panel';
 
@@ -92,6 +94,9 @@ const INSTRUMENTS = [...STOCK_NAMES].map(([value, name]) => ({
 
 /** What an instrument select holds for one of the sound bank's, ahead of its index, and for a drum left on the bank. */
 const BANK_VALUE = 'bank:';
+/** What a part's own select holds while its sounds play what the file asks for, and once they differ otherwise. */
+const FILE_VALUE = 'file';
+const SEVERAL_VALUE = 'several';
 
 /** A MIDI key as MML names it, octave first: 60 is `o4 c`. */
 function keyName(key: number): string {
@@ -113,7 +118,8 @@ const PITCHES = Array.from({ length: HIGHEST_PITCH - LOWEST_PITCH + 1 }, (_, i) 
  * voice, then the parts that sound the most, are kept until the porter chooses. Share channels lets
  * parts that never sound at once take turns on one channel, so the limit is eight channels rather
  * than eight parts. The drum map plays each GM drum sound on the instrument the porter picks, and is
- * kept across imports. With a sound bank on, parts and drums play its instruments unless the porter
+ * kept across imports. A part that switches program has an instrument to choose for each, and one for all
+ * of them. With a sound bank on, parts and drums play its instruments unless the porter
  * puts them on SMW's, each sample resampled to what the song leaves of ARAM. Every change rewrites and recompiles the candidate, and a playing preview
  * carries on from where it was.
  */
@@ -126,6 +132,7 @@ const PITCHES = Array.from({ length: HIGHEST_PITCH - LOWEST_PITCH + 1 }, (_, i) 
     IconPlay,
     IconStop,
     Modal,
+    NgTemplateOutlet,
     SampleBudget,
     SoundBankPanel,
     Toggle,
@@ -177,8 +184,9 @@ export class ImportDialog {
   protected readonly grid = signal(this.storedSnap());
   /** The parts the porter chose to keep; `null` for the ones suggested. */
   private readonly chosen = signal<readonly string[] | null>(null);
+  /** The stock instrument the porter put a part's sound on, by the sound's id. */
   private readonly instruments = signal<ReadonlyMap<string, number>>(new Map());
-  /** The bank's instrument the porter put a part on, by index; another bank's indices mean nothing. */
+  /** The bank's instrument the porter put a part's sound on, by index; another bank's indices mean nothing. */
   private readonly programs = linkedSignal<SoundBank | null, ReadonlyMap<string, number>>({
     source: this.banks.bank,
     computation: () => new Map(),
@@ -188,6 +196,8 @@ export class ImportDialog {
   protected readonly optimized = signal(false);
   protected readonly bankOn = computed(() => this.banks.active() !== null);
   protected readonly bankValue = BANK_VALUE;
+  protected readonly fileValue = FILE_VALUE;
+  protected readonly severalValue = SEVERAL_VALUE;
   /** The porter's sound for each GM drum key, kept across imports. */
   protected readonly drumMap = signal(readDrumMap());
   protected readonly showDrums = signal(false);
@@ -396,21 +406,23 @@ export class ImportDialog {
     () => this.brrs().filter((b) => this.library.has(b.name)).length,
   );
 
-  /** The bank's instrument each melodic part plays, by index: the porter's, or its program's. */
+  /** The bank's instrument each sound of the melodic parts plays, by index: the porter's, or its program's. */
   private readonly bankPrograms = computed<ReadonlyMap<string, number>>(() => {
     const bank = this.banks.active();
     const stock = this.instruments();
     const chosen = this.programs();
     const parts = bank ? (this.midi()?.parts ?? []) : [];
     return new Map(
-      parts.flatMap((part): [string, number][] => {
-        if (!bank || part.drums || stock.has(part.id)) {
-          return [];
-        }
+      parts
+        .flatMap((part) => part.sounds)
+        .flatMap(({ id, program, bank: variation }): [string, number][] => {
+          if (!bank || stock.has(id)) {
+            return [];
+          }
 
-        const index = chosen.get(part.id) ?? findInstrument(bank, part.program, part.bank, false);
-        return index === null ? [] : [[part.id, index]];
-      }),
+          const index = chosen.get(id) ?? findInstrument(bank, program, variation, false);
+          return index === null ? [] : [[id, index]];
+        }),
     );
   });
 
@@ -422,7 +434,6 @@ export class ImportDialog {
         ? [
             {
               value: `${BANK_VALUE}${index}`,
-              index,
               label: `${instrument.program + 1} · ${instrument.name}`,
             },
           ]
@@ -443,6 +454,33 @@ export class ImportDialog {
     );
   });
 
+  /** What each sound's select shows: the value of the option it plays on. */
+  private readonly playedOn = computed(() => {
+    const stock = this.instruments();
+    const onBank = this.bankPrograms();
+    return ({ id, instrument }: PartSound): number | string => {
+      const index = onBank.get(id);
+      return index === undefined ? (stock.get(id) ?? instrument) : `${BANK_VALUE}${index}`;
+    };
+  });
+
+  /** What a part's own select shows: the one its sounds share, or that they are the file's or the porter's. */
+  private shared(sounds: readonly PartSound[]): number | string {
+    const playedOn = this.playedOn();
+    if (sounds.length === 1) {
+      return playedOn(sounds[0]);
+    }
+
+    const stock = this.instruments();
+    const programs = this.bankOn() ? this.programs() : new Map<string, number>();
+    if (!sounds.some(({ id }) => stock.has(id) || programs.has(id))) {
+      return FILE_VALUE;
+    }
+
+    const values = new Set(sounds.map(playedOn));
+    return values.size === 1 ? [...values][0] : SEVERAL_VALUE;
+  }
+
   protected readonly rows = computed(() => {
     const midi = this.midi();
     if (!midi) {
@@ -454,8 +492,7 @@ export class ImportDialog {
     const channelOf = new Map(
       (this.written()?.channels ?? []).flatMap((ids, channel) => ids.map((id) => [id, channel])),
     );
-    const chosen = this.instruments();
-    const onBank = this.bankPrograms();
+    const playedOn = this.playedOn();
     return midi.parts.map((part) => {
       const on = kept.has(part.id);
       const channel = channelOf.get(part.id) ?? -1;
@@ -473,8 +510,19 @@ export class ImportDialog {
         notes: part.noteCount,
         range: part.drums ? '' : `${keyName(part.low)} – ${keyName(part.high)}`,
         drums: part.drums,
-        instrument: chosen.get(part.id) ?? part.instrument,
-        bankInstrument: onBank.get(part.id) ?? null,
+        soundIds: part.sounds.map((sound) => sound.id),
+        selected: part.drums ? null : this.shared(part.sounds),
+        several: part.sounds.length > 1,
+        // A part on one program has its own select and no more.
+        sounds:
+          on && part.sounds.length > 1
+            ? part.sounds.map((sound) => ({
+                ids: [sound.id],
+                label: soundLabel(sound, part.sounds),
+                notes: sound.noteCount,
+                selected: playedOn(sound),
+              }))
+            : [],
       };
     });
   });
@@ -647,16 +695,19 @@ export class ImportDialog {
     this.chosen.set(midi.parts.filter((part) => kept.has(part.id)).map((part) => part.id));
   }
 
-  protected setInstrument(id: string, event: Event): void {
+  /** Puts the sounds `ids` on the instrument picked, or back on the file's. */
+  protected setInstrument(ids: readonly string[], event: Event): void {
     const { value } = event.target as HTMLSelectElement;
     const stock = new Map(this.instruments());
     const programs = new Map(this.programs());
-    stock.delete(id);
-    programs.delete(id);
-    if (value.startsWith(BANK_VALUE)) {
-      programs.set(id, Number(value.slice(BANK_VALUE.length)));
-    } else {
-      stock.set(id, Number(value));
+    for (const id of ids) {
+      stock.delete(id);
+      programs.delete(id);
+      if (value.startsWith(BANK_VALUE)) {
+        programs.set(id, Number(value.slice(BANK_VALUE.length)));
+      } else if (value !== FILE_VALUE) {
+        stock.set(id, Number(value));
+      }
     }
 
     this.instruments.set(stock);

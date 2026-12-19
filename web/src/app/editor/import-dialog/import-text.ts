@@ -1,8 +1,8 @@
 /** What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called. */
 
 import type { BankErrorCode } from '@amk/import/bank';
-import type { GmFamily, DrumFamily } from '@amk/import/midi/gm';
-import type { ImportWarning, Part, SmfErrorCode } from '@amk/import/midi';
+import { type DrumFamily, type GmFamily, familyOf } from '@amk/import/midi/gm';
+import type { ImportWarning, Part, PartSound, SmfErrorCode } from '@amk/import/midi';
 import type { ModErrorCode } from '@amk/import/mod';
 import type { S3mErrorCode } from '@amk/import/s3m';
 import type { XmErrorCode } from '@amk/import/xm';
@@ -113,6 +113,15 @@ export const DRUM_NAMES: Readonly<Record<number, string>> = {
 /** The family a part's program belongs to, or the kit piece it plays. */
 export function kindOf(part: Part, family: GmFamily): string {
   return part.family ? KIT[part.family] : FAMILY[family];
+}
+
+/** One of the sounds a part switches between, with its bank where the part plays that program from another too. */
+export function soundLabel(sound: PartSound, sounds: readonly PartSound[]): string {
+  const program = sound.program + 1;
+  const family = FAMILY[familyOf(sound.program)];
+  return sounds.some((other) => other !== sound && other.program === sound.program)
+    ? $localize`:@@import.part.program.bank:import.part.program.bank ${program}:program: ${sound.bank}:bank: ${family}:family:`
+    : $localize`:@@import.part.program:import.part.program ${program}:program: ${family}:family:`;
 }
 
 /** Where the part came from: its channel, and which of the channel's voices it is. */

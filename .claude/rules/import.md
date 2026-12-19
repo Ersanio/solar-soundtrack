@@ -105,11 +105,15 @@ true.
   instrument and pitch a GM drum key is written with, never the kit's families or its parts, which
   `GM_DRUMS` fixes at read time. It holds only what differs from stock and is kept in storage
   across imports (`solar-soundtrack.import-drums`), each entry checked as it is read.
+- **An instrument is chosen for each sound of a part** (`Part.sounds`, keyed by `soundId`): a program the
+  channel switches to, under its bank. A part with more than one lists them under its row while it is kept, and its own select
+  sets them all, shows As in the file while none is chosen (picking it drops the choices) and Several once
+  they differ.
 - **The sound bank** (`sound-bank/`, `SoundBankStore`) is one `.dls` or `.sf2`, kept in IndexedDB's
   `banks` and read back when the dialog first opens; whether it is on and the samples an instrument may
   take are kept in storage (`solar-soundtrack.sound-bank`). The panel shows the bank's own copyright
   line, and with none loaded where the system keeps one (`bankLocation`), since a page cannot open it
-  by path. A part's choice of the bank's instrument is `programs`, dropped with the bank, and of a stock
+  by path. A sound's choice of the bank's instrument is `programs`, dropped with the bank, and of a stock
   one `instruments`; a drum put back on the drum map is in `stockDrums`, for this file only, so the
   stored map is not touched by the bank. The room is measured with the samples empty and shared
   (`shareRoom`), then again on the song those factors make (`factors`), as the tracker dialog does
@@ -170,3 +174,4 @@ entry goes there, with its line here, in the same change.
 - **A bank's release left to the DSP's key-off** — `tailOf`, `ringOut`
 - **A bank's envelope fitted over a note's first seconds** — `adsrFor`, `FALL`
 - **A note before a silence written at the file's own length** — `soundingLength`, `WAIT_TIME`, `$F4 $02`, `q3F`
+- **One instrument chosen for a whole part** — `soundId`, `Part.sounds`, `setInstrument`

@@ -1,10 +1,10 @@
-/** `miditest`: every GM program on a reachable stock instrument, a part played where its instrument plays true, and the porter's choice of instrument written. */
+/** `miditest`: every GM program on a reachable stock instrument, a part played where its instrument plays true, and the porter's choice of instrument written for each program a part switches between. */
 
 import { DEFAULT_TRANSPOSE } from "@amk/core/hardcoded-tables";
 import { GM_PROGRAMS } from "@amk/import/midi/gm";
 import { keyRange } from "@amk/import/midi/write-mml";
 import { check, section } from "../harness";
-import { TABLES, imported, midiKey, note, played, problems, program, smf } from "./support";
+import { TABLES, cc, imported, midiKey, note, played, problems, program, smf } from "./support";
 
 section("instruments: the GM table");
 
@@ -53,7 +53,7 @@ section("instruments: the porter's choice");
 	const bytes = smf([[program(0, 0, 0), ...note(0, 0, 60, 96)]]);
 	const plain = imported(bytes);
 	check("a piano is @9", played(plain.song, 0)[0]?.state.instrument === 9);
-	const chosen = imported(bytes, { instruments: new Map([[plain.midi.parts[0].id, 6]]) });
+	const chosen = imported(bytes, { instruments: new Map([[plain.midi.parts[0].sounds[0].id, 6]]) });
 	check("a chosen instrument replaces it", played(chosen.song, 0)[0]?.state.instrument === 6);
 	check("at the same pitch", midiKey(played(chosen.song, 0)[0]) === 60 && DEFAULT_TRANSPOSE[6] === 0);
 }
@@ -68,4 +68,35 @@ section("instruments: the porter's choice");
 			.map((n) => n.state.instrument)
 			.join(",") === "9,6",
 	);
+}
+
+{
+	// Two programs taking turns, one of them under two banks: each is a sound of its own to choose for.
+	const events = [0, 1, 2, 3, 4].flatMap((i) => [
+		...(i === 4 ? [cc(i * 96, 0, 0, 8)] : []),
+		program(i * 96, 0, i % 2 === 0 ? 0 : 56),
+		...note(i * 96, 0, 60 + i, 96),
+	]);
+	const bytes = smf([events]);
+	const plain = imported(bytes);
+	const [part] = plain.midi.parts;
+	const sounds = part.sounds.map((s) => [s.program, s.bank, s.instrument, s.noteCount].join("/")).join(" ");
+	check("a part lists its sounds, the most played first", sounds === "0/0/9/2 56/0/6/2 0/8/9/1", sounds);
+	check("each under an id of its own", new Set(part.sounds.map((s) => s.id)).size === 3);
+
+	const heard = (choices: [string, number][]): string =>
+		played(imported(bytes, { instruments: new Map(choices) }).song, 0)
+			.map((n) => `${n.state.instrument}:${midiKey(n)}`)
+			.join(" ");
+	const [piano, trumpet, variation] = part.sounds.map((s) => s.id);
+	check("with none chosen each plays its own", heard([]) === "9:60 6:61 9:62 6:63 9:64", heard([]));
+	const one = heard([[trumpet, 13]]);
+	check("one chosen leaves the others and every pitch alone", one === "9:60 13:61 9:62 13:63 9:64", one);
+	const all = heard([piano, trumpet, variation].map((id) => [id, 13]));
+	check("all chosen alike play one instrument", all === "13:60 13:61 13:62 13:63 13:64", all);
+}
+
+{
+	const { midi } = imported(smf([[...note(0, 9, 36, 12)]]));
+	check("a kit has no sounds to choose, only its drum map", midi.parts[0].sounds.length === 0);
 }

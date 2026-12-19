@@ -18,6 +18,17 @@ export interface PartNote extends MidiNote {
 	drum: DrumMatch | null;
 }
 
+/** One of the sounds a melodic part is played on: a program, under the bank it was picked in. */
+export interface PartSound {
+	/** {@link soundId} of its notes. */
+	id: string;
+	program: number;
+	bank: number;
+	/** The stock instrument the program matches. */
+	instrument: number;
+	noteCount: number;
+}
+
 export interface Part {
 	/** Stable for the life of an import: `<channel>:<family or m>:<voice>`. */
 	id: string;
@@ -30,6 +41,8 @@ export interface Part {
 	/** How many voices the channel, or the family, was split into. */
 	voices: number;
 	notes: PartNote[];
+	/** What a program change switches the part between, the most played first; empty for a kit. */
+	sounds: PartSound[];
 	/** The program most of the part's notes are played with. */
 	program: number;
 	/** The bank most of that program's notes were picked under. */
@@ -197,6 +210,23 @@ function mostCommon(values: readonly number[]): number {
 	return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
 }
 
+/** The sound of part `id` that `note` is played on: what a choice of instrument is kept by, whatever the options. */
+export const soundId = (id: string, note: Pick<MidiNote, "program" | "bank">): string =>
+	`${id}:${note.program}:${note.bank}`;
+
+function soundsOf(id: string, notes: readonly PartNote[]): PartSound[] {
+	const sounds = new Map<string, PartSound>();
+	for (const note of notes) {
+		const { program, bank } = note;
+		const key = soundId(id, note);
+		const sound = sounds.get(key) ?? { id: key, program, bank, instrument: GM_PROGRAMS[program], noteCount: 0 };
+		sound.noteCount++;
+		sounds.set(key, sound);
+	}
+
+	return [...sounds.values()].sort((a, b) => b.noteCount - a.noteCount);
+}
+
 function part(
 	channel: ChannelPerformance,
 	family: DrumFamily | null,
@@ -205,15 +235,17 @@ function part(
 	notes: PartNote[],
 	quarter: number,
 ): Part {
+	const id = `${channel.channel}:${family ?? "m"}:${voice}`;
 	const program = mostCommon(notes.map((note) => note.program));
 	return {
-		id: `${channel.channel}:${family ?? "m"}:${voice}`,
+		id,
 		channel: channel.channel,
 		drums: channel.drums,
 		family,
 		voice,
 		voices,
 		notes,
+		sounds: channel.drums ? [] : soundsOf(id, notes),
 		program,
 		bank: mostCommon(notes.filter((note) => note.program === program).map((note) => note.bank)),
 		instrument: channel.drums ? (notes[0].drum?.instrument ?? 21) : GM_PROGRAMS[program],

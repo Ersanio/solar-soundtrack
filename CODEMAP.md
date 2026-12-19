@@ -151,16 +151,16 @@ something in the directory, which load by themselves when such a file is opened.
 - `clock.ts` — A MIDI file's ticks in seconds, as the song written from it plays them.
 - `drum-rings.ts` — How long each hit of a kit is heard, for `channels.ts` to tell when its channel is free.
 - `gm.ts` — General MIDI's programs and drum keys, matched to the instruments the driver ships.
-- `parts.ts` — A MIDI channel's notes split into parts that each play one note at a time, which is all an AddmusicK channel can do.
+- `parts.ts` (300+ lines) — A MIDI channel's notes split into parts that each play one note at a time, which is all an AddmusicK channel can do.
 - `performance.ts` (500+ lines) — What a MIDI file plays: each channel's notes and controller curves, the tempo and metre maps, the loop markers and the song's names, with every track merged onto one time line.
 - `smf.ts` — A Standard MIDI File, read into its tracks of timed events.
 - `write-mml.ts` (1000+ lines) — A MIDI performance written out as an `#amk 4` song on the stock instruments, or on a sound bank's samples as custom ones, each kept part on a channel of its own or, where the porter lets them, sharing one with parts it never overlaps.
   - `CHANNEL_LIMIT`:98 `tempoFor`:114 `velocityNybble`:119 `audible`:141 `keyRange`:153 `emitted`:164 `within`:169
-  - `timebase`:228 `barStarts`:237 `planPart`:273 `ringOut`:449 `vibratoBytes`:463 `slidePieces`:477
-  - `soundedPieces`:564 `ChannelText`:591 `write`:614 `settings`:639 `qFor`:660 `instrumentFor`:668
-  - `volumeFor`:676 `panFor`:683 `vibratoFor`:690 `push`:697 `reach`:702 `flush`:715 `nextBoundary`:727 `rest`:733
-  - `opening`:746 `setOctave`:752 `note`:766 `mergePlans`:837 `trimTo`:867 `settleVoices`:889 `bankHeader`:902
-  - `describe`:935 `writeSong`:945
+  - `timebase`:228 `barStarts`:237 `planPart`:273 `ringOut`:452 `vibratoBytes`:466 `slidePieces`:480
+  - `soundedPieces`:567 `ChannelText`:594 `write`:617 `settings`:642 `qFor`:663 `instrumentFor`:671
+  - `volumeFor`:679 `panFor`:686 `vibratoFor`:693 `push`:700 `reach`:705 `flush`:718 `nextBoundary`:730 `rest`:736
+  - `opening`:749 `setOctave`:755 `note`:769 `mergePlans`:840 `trimTo`:870 `settleVoices`:892 `bankHeader`:905
+  - `describe`:938 `writeSong`:948
 
 ## packages/song-import/src/mml
 
@@ -349,7 +349,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `drums.ts` — `miditest`: drums — channel 10, a GS rhythm part and XG's drum bank read as kits, kit families split apart, every GM key played on a stock drum or the bongo, and the porter's drum map.
 - `effects.ts` — `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, each raised where the driver would play nothing, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers.
 - `end-to-end.ts` — `miditest`: a multi-track song imported whole — it compiles clean, and every note the file plays is walked at its tick and pitch.
-- `instruments.ts` — `miditest`: every GM program on a reachable stock instrument, a part played where its instrument plays true, and the porter's choice of instrument written.
+- `instruments.ts` — `miditest`: every GM program on a reachable stock instrument, a part played where its instrument plays true, and the porter's choice of instrument written for each program a part switches between.
 - `main.ts` — MIDI import: `@amk/import/midi` reading a Standard MIDI File and writing it as a song.
 - `parser.ts` — `miditest`: the SMF reader — variable-length quantities, running status, a velocity-0 key-off, RMID, unknown chunks, a file cut short, and the files it refuses.
 - `sharing.ts` — `miditest`: parts that never sound at once sharing a channel — when the porter asks for it, never for parts that overlap, and with every note still walked where the file plays it.

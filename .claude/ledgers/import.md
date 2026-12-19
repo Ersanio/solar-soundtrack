@@ -89,3 +89,8 @@ and moved away from, with the reason. The rule carries one index line per entry.
   ticks early. `$F4 $02` halves the loss and no more, for every channel at once, and raises `SST0512`.
   `e16` at `q3F`, as a hand-made port of the same song has it, plays seven. The note takes the key-off's
   two ticks from the silence, or is written twice as long at `q2F` (`soundingLength`), and both are exact.
+- **One instrument chosen for a whole part** — a choice kept by part id overrides every note, so a channel
+  that switches program (an SMB3 arrangement has five on its first) sounds right until it is touched and
+  then plays one instrument throughout, with nothing on screen saying it had more. Splitting the part by
+  program instead would spend a channel on each sound. The choice is kept by `soundId`, and the part's own
+  select is a shortcut that sets them all and can put them back.

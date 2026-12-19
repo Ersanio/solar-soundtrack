@@ -14,8 +14,10 @@ function random(seed: number): () => number {
 	};
 }
 
-function busySong(seed: number, ppq: number): Uint8Array {
+/** With `changes`, every channel also switches program as it goes; the rest of the song is the same. */
+function busySong(seed: number, ppq: number, changes = false): Uint8Array {
 	const next = random(seed);
+	const switches = random(seed + 100);
 	const pick = (n: number): number => Math.floor(next() * n);
 	const bars = 8;
 	const bar = ppq * 4;
@@ -45,6 +47,10 @@ function busySong(seed: number, ppq: number): Uint8Array {
 			if (restsIn.has(Math.floor(tick / bar))) {
 				tick += bar - (tick % bar);
 				continue;
+			}
+
+			if (changes && switches() < 0.4) {
+				events.push(program(tick, channel, [4, 33, 56, 80, 115][Math.floor(switches() * 5)]));
 			}
 
 			for (let v = 0; v < voices; v++) {
@@ -122,6 +128,29 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 				problems(song).slice(0, 4).join("; "),
 			);
 		}
+	}
+
+	// Programs changing inside the parts, every other sound on an instrument of the porter's.
+	const switching = busySong(seed, ppq, true);
+	const { parts } = imported(switching).midi;
+	check(
+		`seed ${seed}: program changes give a part several sounds`,
+		parts.some((part) => part.sounds.length > 2),
+	);
+	const chosen = new Map(
+		parts.flatMap((part) => part.sounds.filter((_, i) => i % 2 === 0).map((s, i) => [s.id, [6, 21, 2, 8][i % 4]])),
+	);
+	for (const [grid, share, bank] of [
+		[1, false, null],
+		[3, true, null],
+		[4, false, onBank(GM_BANK, { factors: allAt(GM_BANK, 0.3) })],
+	] as const) {
+		const { song } = imported(switching, { grid, share, bank, instruments: chosen });
+		check(
+			`seed ${seed} switching programs, a grid of ${grid}${bank ? ", on a bank" : ""}: no problems`,
+			song.result.ok && problems(song).length === 0,
+			problems(song).slice(0, 4).join("; "),
+		);
 	}
 
 	// On a bank, at one sample an instrument and at every one, and shrunk as a full song's are.

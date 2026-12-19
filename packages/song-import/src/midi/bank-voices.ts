@@ -16,13 +16,13 @@ import { heardFrames, heardSample } from "../bank/fit";
 import { type BankEnvelope, type BankRegion, type SoundBank, findInstrument, kitRegion, regionHz } from "../bank/model";
 import { type Tuning, plannedFrames, tuningFor } from "../tracker/samples";
 import { clockOf } from "./clock";
-import { type Part, type PartNote, hitEnd } from "./parts";
+import { type Part, type PartNote, hitEnd, soundId } from "./parts";
 import { type ChannelPerformance, type Performance, quarterTicks, valueAt } from "./performance";
 
 /** The bank a song is written on, and what the porter chose of it. */
 export interface BankOptions {
 	bank: SoundBank;
-	/** An instrument of the bank chosen for a melodic part in place of its program's, as an index. */
+	/** An instrument of the bank chosen for a melodic part's sound, by `soundId`, in place of its program's, as an index. */
 	programs: ReadonlyMap<string, number>;
 	/** The GM drum keys left on the stock set, or the sound the drum map gives them. */
 	stockDrums: ReadonlySet<number>;
@@ -163,7 +163,7 @@ interface Use {
 	frames: number;
 }
 
-/** Plans the voices `parts` play of the bank; `stock` holds the parts the porter left on SMW's instruments. */
+/** Plans the voices `parts` play of the bank; `stock` holds the sounds, by `soundId`, the porter put on SMW's instruments. */
 export function planBank(
 	parts: readonly Part[],
 	performance: Performance,
@@ -174,8 +174,13 @@ export function planBank(
 	const { seconds } = clockOf(performance);
 	const quarter = quarterTicks(performance);
 	const channelOf = new Map(performance.channels.map((channel) => [channel.channel, channel]));
-	const instrumentOf = (part: Part, note: PartNote): number | null =>
-		options.programs.get(part.id) ?? findInstrument(bank, note.program, note.bank, false);
+	/** The bank's instrument a melodic note plays, or `null` where it is on the stock set. */
+	const instrumentOf = (part: Part, note: PartNote): number | null => {
+		const sound = soundId(part.id, note);
+		return stock.has(sound)
+			? null
+			: (options.programs.get(sound) ?? findInstrument(bank, note.program, note.bank, false));
+	};
 	const struck = (part: Part, note: PartNote): number =>
 		note.key + Math.round(valueAt(channelOf.get(part.channel)?.bend ?? [{ tick: 0, value: 0 }], note.start));
 
@@ -198,7 +203,7 @@ export function planBank(
 
 	// The melodic notes, by the instrument they play, each instrument's ranges chosen over all of them.
 	const pools = new Map<number, { part: Part; note: PartNote }[]>();
-	for (const part of parts.filter((p) => !p.drums && !stock.has(p.id))) {
+	for (const part of parts.filter((p) => !p.drums)) {
 		for (const note of part.notes) {
 			const index = instrumentOf(part, note);
 			if (index !== null) {
@@ -290,10 +295,6 @@ export function planBank(
 		voiceOf: (part, note) => {
 			if (part.drums) {
 				return drumRegion(options, note) ? (voices.get(drumId(note)) ?? null) : null;
-			}
-
-			if (stock.has(part.id)) {
-				return null;
 			}
 
 			const index = instrumentOf(part, note);

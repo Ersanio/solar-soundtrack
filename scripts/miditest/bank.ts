@@ -671,11 +671,37 @@ section("bank: what it does not hold");
 	check("the variation played is named", on.written.text.includes("; @30, Variation"), on.written.text);
 	check("and raises nothing", problems(on.song).length === 0, problems(on.song).join("; "));
 
-	const part = on.midi.parts[1].id;
+	const part = on.midi.parts[1].sounds[0].id;
 	const stock = imported(bytes, { instruments: new Map([[part, 3]]), bank: onBank(bank) });
 	check("a part put on a stock instrument leaves the bank", played(stock.song, 1)[0].state.instrument === 3);
-	const other = imported(bytes, { bank: onBank(bank, { programs: new Map([[on.midi.parts[0].id, 0]]) }) });
+	const other = imported(bytes, { bank: onBank(bank, { programs: new Map([[on.midi.parts[0].sounds[0].id, 0]]) }) });
 	check("a part put on another of the bank's plays it", played(other.song, 0)[0].state.instrument === 30);
+
+	// One part switching between two of the bank's programs: each is chosen for on its own.
+	const turns = smf([[0, 1, 2, 3].flatMap((i) => [program(i * Q, 0, i % 2 === 0 ? 4 : 5), ...note(i * Q, 0, 60, Q)])]);
+	const heard = (options: Parameters<typeof imported>[1]): string => {
+		const { song, written } = imported(turns, options);
+		const named = played(song, 0).map(({ state: { instrument } }) =>
+			instrument === null || instrument < 30
+				? `@${instrument}`
+				: new RegExp(`; @${instrument}, (.*)`).exec(written.text)?.[1],
+		);
+		return [...named, ...problems(song)].join(", ");
+	};
+
+	const [first] = imported(turns)
+		.midi.parts[0].sounds.filter((s) => s.program === 4)
+		.map((s) => s.id);
+	const both = heard({ bank: onBank(GM_BANK) });
+	check("a part plays each of its programs on the bank", both === "Sound 5, Sound 6, Sound 5, Sound 6", both);
+	const left = heard({ instruments: new Map([[first, 3]]), bank: onBank(GM_BANK) });
+	check("one of them on a stock instrument leaves the other on the bank", left === "@3, Sound 6, @3, Sound 6", left);
+	const moved = heard({ bank: onBank(GM_BANK, { programs: new Map([[first, 9]]) }) });
+	check(
+		"one of them on another of the bank's leaves the other",
+		moved === "Sound 10, Sound 6, Sound 10, Sound 6",
+		moved,
+	);
 }
 
 section("bank: files and folders");

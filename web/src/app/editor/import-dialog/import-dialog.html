@@ -1,3 +1,23 @@
+<!-- What a melodic sound may be played on, with the option of value `selected` chosen. -->
+<ng-template #instrumentList let-selected>
+  @if (bankOn()) {
+    <optgroup [label]="text.bankGroup">
+      @for (option of bankOptions(); track option.value) {
+        <option [value]="option.value" [selected]="option.value === selected">
+          {{ option.label }}
+        </option>
+      }
+    </optgroup>
+  }
+  <optgroup [label]="text.stockGroup">
+    @for (option of instrumentOptions; track option.value) {
+      <option [value]="option.value" [selected]="option.value === selected">
+        {{ option.label }}
+      </option>
+    }
+  </optgroup>
+</ng-template>
+
 <amk-modal wide [heading]="heading()" (closed)="onClosed()">
   @if (preview(); as player) {
     <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
@@ -217,36 +237,57 @@
                     <select
                       class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
                       [disabled]="!row.on"
-                      (change)="setInstrument(row.id, $event)"
+                      (change)="setInstrument(row.soundIds, $event)"
                     >
-                      @if (bankOn()) {
-                        <optgroup [label]="text.bankGroup">
-                          @for (option of bankOptions(); track option.value) {
-                            <option
-                              [value]="option.value"
-                              [selected]="option.index === row.bankInstrument"
-                            >
-                              {{ option.label }}
-                            </option>
-                          }
-                        </optgroup>
+                      @if (row.several) {
+                        <option
+                          i18n="@@import.part.as-file"
+                          [value]="fileValue"
+                          [selected]="row.selected === fileValue"
+                        >
+                          import.part.as-file
+                        </option>
+                        <option
+                          i18n="@@import.part.several"
+                          hidden
+                          disabled
+                          [value]="severalValue"
+                          [selected]="row.selected === severalValue"
+                        >
+                          import.part.several
+                        </option>
                       }
-                      <optgroup [label]="text.stockGroup">
-                        @for (option of instrumentOptions; track option.value) {
-                          <option
-                            [value]="option.value"
-                            [selected]="
-                              row.bankInstrument === null && option.value === row.instrument
-                            "
-                          >
-                            {{ option.label }}
-                          </option>
-                        }
-                      </optgroup>
+                      <ng-container
+                        [ngTemplateOutlet]="instrumentList"
+                        [ngTemplateOutletContext]="{ $implicit: row.selected }"
+                      />
                     </select>
                   }
                 </td>
               </tr>
+              @for (sound of row.sounds; track sound.ids[0]) {
+                <tr>
+                  <td colspan="2"></td>
+                  <td colspan="2" class="text-ink-muted px-2 py-1">
+                    <div class="border-edge border-l pl-2">{{ sound.label }}</div>
+                  </td>
+                  <td class="text-ink-muted px-2 py-1 text-right font-mono tabular-nums">
+                    {{ sound.notes }}
+                  </td>
+                  <td></td>
+                  <td class="px-2 py-1">
+                    <select
+                      class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
+                      (change)="setInstrument(sound.ids, $event)"
+                    >
+                      <ng-container
+                        [ngTemplateOutlet]="instrumentList"
+                        [ngTemplateOutletContext]="{ $implicit: sound.selected }"
+                      />
+                    </select>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>

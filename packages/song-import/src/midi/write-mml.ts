@@ -40,7 +40,7 @@ import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
 import { type BankOptions, type BankVoice, planBank, withVoices } from "./bank-voices";
 import { type DrumSound, GM_PROGRAMS } from "./gm";
 import { clashes, packChannels } from "./channels";
-import { HIT_QUARTERS, type Part, type PartNote } from "./parts";
+import { HIT_QUARTERS, type Part, type PartNote, soundId } from "./parts";
 import { type ChannelPerformance, type Performance, type Point, quarterTicks, valueAt } from "./performance";
 
 /** What the writer was asked for. */
@@ -51,7 +51,7 @@ export interface SongOptions {
 	keep: readonly string[];
 	/** Let parts that never sound at once share a channel; otherwise each part has one. */
 	share: boolean;
-	/** A stock instrument chosen for a melodic part in place of its program's, or of the bank's. */
+	/** A stock instrument chosen for a melodic part's sound, by `soundId`, in place of its program's or of the bank's. */
 	instruments: ReadonlyMap<string, number>;
 	/** The sound the porter chose for a GM drum key in place of `GM_DRUMS`'; the kit's families stay GM's. */
 	drums: ReadonlyMap<number, DrumSound>;
@@ -282,10 +282,13 @@ function planPart(
 	voiceOf: (part: Part, note: PartNote) => BankVoice | null,
 	warnings: ImportWarning[],
 ): PartPlan {
-	const override = options.instruments.get(part.id);
 	const soundOf = (note: PartNote): DrumSound | null => (note.drum ? (options.drums.get(note.key) ?? note.drum) : null);
 	const instrumentOf = (note: PartNote): number =>
-		voiceOf(part, note)?.instrument ?? soundOf(note)?.instrument ?? override ?? GM_PROGRAMS[note.program] ?? 0;
+		voiceOf(part, note)?.instrument ??
+		soundOf(note)?.instrument ??
+		options.instruments.get(soundId(part.id, note)) ??
+		GM_PROGRAMS[note.program] ??
+		0;
 
 	// Snap, then let no two notes start together and none run into the next.
 	interface Snapped {

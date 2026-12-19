@@ -24,7 +24,7 @@ export {
 } from "./midi/write-mml";
 export type { BankOptions } from "./midi/bank-voices";
 export { SmfError, type SmfErrorCode } from "./midi/smf";
-export type { Part } from "./midi/parts";
+export type { Part, PartSound } from "./midi/parts";
 export type { DrumSound } from "./midi/gm";
 export { type Clashes, addWhileFits, fits, keepWhileFits, oneEach, packChannels } from "./midi/channels";
 export type { DrumSounds } from "./midi/drum-rings";

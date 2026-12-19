@@ -81,7 +81,9 @@ stays one part. A kit is split by family first — kick and snare, hi-hats and c
 percussion — and then by hits struck together, each hit taking the first free voice of its family
 and holding it for that 64th. The porter's drum map (`SongOptions.drums`) is applied by the writer, so
 it changes what a key is played on and never which family or part it lands in. A part's `id` stays the same however the options change, so the
-dialog's choices survive a new grid. The suggestion keeps every channel's and every family's first
+dialog's choices survive a new grid. A program change does not split a part: it lists the sounds it is
+played on (`Part.sounds`), one for each program and bank its notes were struck under, and a choice of instrument is kept
+by the sound (`soundId`), so one sound moves without the others. A kit lists none, having the drum map. The suggestion keeps every channel's and every family's first
 voice before any second one, so each instrument is heard, and the parts that sound the most within
 that.
 
@@ -172,7 +174,7 @@ compressed samples are refused. An SF2's PCM is a view of the file, so a large b
 `bank-voices.ts` plans what is played:
 
 - **An instrument** is found by program and bank-select MSB, then program alone (`findInstrument`); a
-  kit by program, then kit 0 (`kitRegion`). What the bank lacks stays on the stock set, as does a part
+  kit by program, then kit 0 (`kitRegion`). What the bank lacks stays on the stock set, as does a part's sound
   in `SongOptions.instruments` and a drum key in `stockDrums`. The five GM keys no stock drum stands in for
   are dropped at read time, bank or not.
 - **Key ranges.** An instrument takes at most `ranges` samples (`chooseRegions`), picked over every kept
