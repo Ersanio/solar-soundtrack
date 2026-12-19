@@ -21,11 +21,12 @@ const DRAWER_COLLAPSED_KEY = 'solar-soundtrack.drawer-collapsed';
  * The ceiling is three quarters because the output pane holds the hex dump and
  * the ARAM budget, which stop being readable much below the quarter it leaves
  * them; the floor keeps the editor wide enough to still be worth typing in.
- * Between them the author chooses.
+ * Between them the author chooses, starting from the ceiling, where the output
+ * pane is at its narrowest.
  */
 const MIN_SPLIT = 25;
 const MAX_SPLIT = 75;
-const DEFAULT_SPLIT = 50;
+const DEFAULT_SPLIT = MAX_SPLIT;
 
 /**
  * How much of the height the output drawer may take below `lg`, where the panes
