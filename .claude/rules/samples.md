@@ -72,6 +72,10 @@ a sample is its row's background and its `used` badge, so no row has a hover bac
 look the same. Download all takes every row, bundled files included; the top bar's Export .zip is the one
 that holds only the song's own files.
 
+**A row asked for from the source is centred and outlined** until the next press in the list
+(`EditorRequests.revealSample`, set by Ctrl+click on a sample's name). An outline, since the background is
+what says the song plays it.
+
 **The lock is for bundled names, the pin for added files.** The lock is AddmusicK's `!`, which keeps a group's
 sample through Exclude unused samples. A file a song names itself is always loaded, as AddmusicK loads it
 (`pushSample` in the compiler), so it has nothing to lock; its pin says whether Reset all leaves it, and

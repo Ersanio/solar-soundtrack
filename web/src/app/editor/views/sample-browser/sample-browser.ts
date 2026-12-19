@@ -74,6 +74,9 @@ export class SampleBrowser {
   /** A copy just made and not yet shown: it joins the list's end, out of sight of the row it is of. */
   protected readonly copied = signal<string | null>(null);
 
+  /** The file `Ctrl`+click in the source asked for, outlined until the next press in the list. */
+  protected readonly focused = signal<string | null>(null);
+
   constructor() {
     // Sanctioned effect: scrolls to the copy once the library has it and its row is drawn.
     afterRenderEffect(() => {
@@ -82,6 +85,17 @@ export class SampleBrowser {
       if (at >= 0) {
         this.list().nativeElement.children[at].scrollIntoView({ block: 'nearest' });
         this.copied.set(null);
+      }
+    });
+
+    // Sanctioned effect: the same for the row the source asked for, which is also outlined.
+    afterRenderEffect(() => {
+      const asked = this.requests.revealSample();
+      const at = this.rows().findIndex((row) => row.file.name === asked);
+      if (at >= 0) {
+        this.list().nativeElement.children[at].scrollIntoView({ block: 'center' });
+        this.focused.set(asked);
+        this.requests.revealSample.set(null);
       }
     });
 

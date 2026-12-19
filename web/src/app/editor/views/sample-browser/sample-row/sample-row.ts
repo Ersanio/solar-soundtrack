@@ -45,7 +45,11 @@ import type { FileRow } from '../sample-rows';
     Toggle,
   ],
   templateUrl: './sample-row.html',
-  host: { class: 'block px-3 py-2', '[class.bg-ink/5]': 'row().used' },
+  host: {
+    class: 'outline-accent block px-3 py-2 -outline-offset-2',
+    '[class.bg-ink/5]': 'row().used',
+    '[class.outline-2]': 'focused()',
+  },
 })
 export class SampleRowView {
   private readonly library = inject(SampleStore);
@@ -59,6 +63,9 @@ export class SampleRowView {
   readonly row = input.required<FileRow>();
   /** Its position in the list, which is a stock sample's SRCN. */
   readonly index = input.required<number>();
+
+  /** Whether it is the row asked for from the source, which is outlined. */
+  readonly focused = input(false);
 
   /** The name of a bundled file's copy, once one is made. */
   readonly copied = output<string>();

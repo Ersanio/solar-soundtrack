@@ -7,7 +7,9 @@ import { loopFrame, parseBrr, parseSampleBank, validateBrr, validateSampleBank }
 import { brrFile, splitBank } from "../../web/src/app/editor/resample/bank-split";
 import { applied } from "../../web/src/app/output/diagnostics-list/fixes/fix-diff";
 import { fixesFor } from "../../web/src/app/output/diagnostics-list/fixes/fixes";
+import { sourceLinkAt } from "../../web/src/app/editor/views/source-view/source-links";
 import { bankLists } from "../../web/src/app/state/bank-lists";
+import { quotedSamples } from "../../web/src/app/state/quoted-samples";
 import { check, section } from "../harness";
 import { STOCK, bank, brr, driver } from "./support";
 
@@ -119,4 +121,63 @@ section("A song that names the bank");
 
 	const elsewhere = `#amk 4\n#spc { #title "zelda.bnk" }\n#0 c4\n`;
 	check("a title of the same name is no list", bankLists(elsewhere, tokenize(elsewhere), banks).length === 0);
+}
+
+section("The sample names a song writes");
+{
+	const named = (text: string) =>
+		quotedSamples(text, tokenize(text))
+			.map(({ name, block }) => `${block} ${name}`)
+			.join();
+	for (const [name, text, expected] of [
+		[
+			"a list on lines of its own",
+			`#samples\n{\n\t#default\n\t"a.brr" ; "no.brr"\n\t"b c.brr"\n}`,
+			"#samples a.brr,#samples b c.brr",
+		],
+		["a list on one line", `#samples { #default "a.brr" }`, "#samples a.brr"],
+		["a list against the brace", `#SAMPLES {#optimized "a.brr"}`, "#samples a.brr"],
+		[
+			"the instruments",
+			`#instruments\n{\n\t@0 $FF $E0 $00 $02 $00\n\t"a.brr" $FF $E0 $00 $02 $00\n}`,
+			"#instruments a.brr",
+		],
+		[
+			"both, with a title between",
+			`#samples { "a.brr" }\n#spc { #title "t.brr" }\n#instruments { "b.brr" $FF $E0 $00 $02 $00 }`,
+			"#samples a.brr,#instruments b.brr",
+		],
+		["nothing in the music", `#samples { "a.brr" }\n#0 ("b.brr", $03) c4`, "#samples a.brr"],
+	]) {
+		check(`${name}`, named(text) === expected, named(text));
+	}
+
+	// What Ctrl+click goes to, for the character at each place.
+	const text = `#amk 4\n#samples { #default "a.brr" "gone.brr" }\n#instruments { "a.brr" $FF $E0 $00 $02 $00 }\n#0 @30@0 c4\n`;
+	const index = tokenize(text);
+	const at = (offset: number) => {
+		const link = sourceLinkAt(text, index, offset, (name) => (name === "a.brr" ? "row.brr" : null));
+		return (
+			link &&
+			`${link.kind} ${link.kind === "sample" ? link.sample : text.slice(link.entry.start, link.entry.start + 7)}`
+		);
+	};
+
+	const first = text.indexOf(`"a.brr"`);
+	const last = text.lastIndexOf(`"a.brr"`);
+	check(
+		"a listed name is its row",
+		at(first) === "sample row.brr" && at(first + 6) === "sample row.brr",
+		`${at(first)}`,
+	);
+	check("up to its closing quote", at(first + 7) === null && at(first - 1) === null);
+	check("an instrument's name is its row", at(last + 3) === "sample row.brr", `${at(last + 3)}`);
+	check("a name the library lacks is no link", at(text.indexOf("gone")) === null);
+	check("nor is a group", at(text.indexOf("#default") + 2) === null);
+	check(
+		"a custom instrument is its entry",
+		at(text.indexOf("@30") + 1) === `instrument "a.brr"`,
+		`${at(text.indexOf("@30") + 1)}`,
+	);
+	check("a stock one is no link", at(text.indexOf("@0")) === null);
 }

@@ -1,4 +1,4 @@
-/** The decoration field `playhead.ts`, `unreachable.ts` and `instrument-jump.ts` share: one effect carries the whole set of spans. */
+/** The decoration field `playhead.ts`, `unreachable.ts` and `link-jump.ts` share: one effect carries the whole set of spans. */
 
 import { type StateEffectType, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';

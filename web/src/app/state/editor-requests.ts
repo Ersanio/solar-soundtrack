@@ -145,6 +145,13 @@ export class EditorRequests {
   readonly revealView = signal<'visualization' | null>(null);
 
   /**
+   * A file to show in the Samples tab, set by `Ctrl`+click on its name in the source. The pane brings
+   * the tab forward and leaves this set, since the sample browser is only built then; the browser
+   * consumes it.
+   */
+  readonly revealSample = signal<string | null>(null);
+
+  /**
    * A splice the editor should apply, set when a panel edits a command in
    * place. The counterpart to {@link reveal}: that one asks for a selection,
    * this one asks for a change, and both exist because the editor owns the view

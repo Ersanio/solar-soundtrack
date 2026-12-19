@@ -1,11 +1,9 @@
-/** Ctrl+click on a custom instrument, which goes to its `#instruments` entry. */
+/** Ctrl+click on a piece of the text that goes somewhere, drawn as a link while Ctrl is held over it. */
 
 import { type Extension, StateEffect } from '@codemirror/state';
 import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 
 import type { Span } from '@amk/core/types';
-import type { TokenIndex } from '@amk/tokens';
-import { customDefinition } from '@amk/tokens/commands/instruments';
 import { spanMarkField } from './span-marks';
 
 interface Point {
@@ -13,10 +11,10 @@ interface Point {
   y: number;
 }
 
-/** A custom instrument as written in the music, and the entry that defines it. */
-interface Link {
+/** A piece of the text that goes somewhere. */
+export interface Link {
   span: Span;
-  entry: Span;
+  follow: () => void;
 }
 
 const setLink = StateEffect.define<readonly Span[]>();
@@ -40,38 +38,19 @@ function characterAt(view: EditorView, point: Point): number | null {
 }
 
 /**
- * The custom instrument at `point`, or `null` for anything else.
+ * Ctrl+click on a link, which follows it. `linkAt` answers for the character at an offset, and any
+ * Ctrl+click it has nothing for is left to CodeMirror.
  *
- * The command is the one whose text holds the character, not `commandAt`'s: that one counts a
- * command's end as its own, so the left edge of the `@31` in `@30@31` would answer `@30`.
- */
-function linkAt(view: EditorView, index: TokenIndex, point: Point): Link | null {
-  const offset = characterAt(view, point);
-  if (offset === null) {
-    return null;
-  }
-
-  for (const command of index.commands) {
-    if (offset >= command.span.start && offset < command.span.end) {
-      const entry = customDefinition(command, index.instruments);
-      if (entry) {
-        return { span: command.span, entry: entry.span };
-      }
-    }
-  }
-
-  return null;
-}
-
-/**
- * Ctrl+click on a custom instrument, which calls `jump` with the span of its `#instruments` entry.
- * Any other Ctrl+click is left to CodeMirror.
- *
- * While Ctrl is held the instrument under the pointer is drawn as a link, so it is underlined
+ * While Ctrl is held the link under the pointer is underlined, so it is drawn
  * exactly where a click would jump. The keys are heard on `window`, since the pointer can be over
  * the text while the focus is elsewhere.
  */
-export function instrumentJump(index: () => TokenIndex, jump: (span: Span) => void): Extension {
+export function linkJump(linkAt: (offset: number) => Link | null): Extension {
+  const linkUnder = (view: EditorView, point: Point): Link | null => {
+    const offset = characterAt(view, point);
+    return offset === null ? null : linkAt(offset);
+  };
+
   class LinkUnderPointer {
     private pointer: Point | null = null;
     private aiming = false;
@@ -117,7 +96,7 @@ export function instrumentJump(index: () => TokenIndex, jump: (span: Span) => vo
     }
 
     private refresh(): void {
-      const link = this.aiming && this.pointer ? linkAt(this.view, index(), this.pointer) : null;
+      const link = this.aiming && this.pointer ? linkUnder(this.view, this.pointer) : null;
       const span = link?.span ?? null;
       if (
         this.shown !== undefined &&
@@ -147,13 +126,15 @@ export function instrumentJump(index: () => TokenIndex, jump: (span: Span) => vo
             return false;
           }
 
-          const link = linkAt(view, index(), { x: event.clientX, y: event.clientY });
+          const link = linkUnder(view, { x: event.clientX, y: event.clientY });
           if (!link) {
             return false;
           }
 
           event.preventDefault();
-          jump(link.entry);
+          // Following it can hide the view or scroll it, and neither moves the pointer.
+          this.point(null);
+          link.follow();
           return true;
         },
       },

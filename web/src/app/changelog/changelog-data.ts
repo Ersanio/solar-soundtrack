@@ -14,6 +14,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'The volume is remembered between visits, and starts at 150% instead of 300%',
       'Import MIDI files on the instruments of a .dls or .sf2 sound bank, such as the one Windows comes with',
       'Ctrl+click a custom instrument in the MML editor to jump to its #instruments entry',
+      'Ctrl+click a sample name in the MML editor to show it in the Samples tab',
     ],
   },
   {

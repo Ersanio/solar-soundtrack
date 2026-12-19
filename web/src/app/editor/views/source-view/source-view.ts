@@ -44,13 +44,14 @@ import { CommandPalette } from '../../command-palette/command-palette';
 import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
 import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { commandHover } from '../../codemirror/command-hover';
-import { instrumentJump } from '../../codemirror/instrument-jump';
+import { type Link, linkJump } from '../../codemirror/link-jump';
 import { mmlLanguage } from '../../codemirror/mml-language';
 import { mmlSearch, SEARCH_KEYS } from '../../codemirror/mml-search';
 import { indentLines, insertSoftTab, outdentLines, softTabs } from '../../codemirror/soft-tab';
 import { mmlTheme } from '../../codemirror/mml-theme';
 import { playheadField, setPlayhead } from '../../codemirror/playhead';
 import { setUnreachable, unreachableField } from '../../codemirror/unreachable';
+import { sourceLinkAt } from './source-links';
 
 /**
  * CodeMirror's lint severities are a smaller set than ours: `severe` renders
@@ -174,10 +175,7 @@ export class SourceView {
           mmlTheme,
           mmlSearch(this.environment),
           commandHover(() => this.store.tokens().commands),
-          instrumentJump(
-            () => this.store.tokens(),
-            (span) => this.requests.reveal.set({ span, show: true }),
-          ),
+          linkJump((offset) => this.linkAt(offset)),
           playheadField,
           unreachableField,
           EditorState.tabSize.of(8),
@@ -363,6 +361,24 @@ export class SourceView {
       const spans = this.store.unreachableSpans();
       untracked(() => this.view.dispatch({ effects: setUnreachable.of(spans) }));
     });
+  }
+
+  /** What `Ctrl`+click on the character at `offset` follows. */
+  private linkAt(offset: number): Link | null {
+    const link = sourceLinkAt(this.store.source(), this.store.tokens(), offset, (name) =>
+      this.library.rowOf(name),
+    );
+    if (!link) {
+      return null;
+    }
+
+    return {
+      span: link.span,
+      follow: () =>
+        link.kind === 'instrument'
+          ? this.requests.reveal.set({ span: link.entry, show: true })
+          : this.requests.revealSample.set(link.sample),
+    };
   }
 
   /** `Ctrl`+`L`: the selected text wrapped in a loop, as the command palette's loop button does. */

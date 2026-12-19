@@ -110,5 +110,13 @@ export class EditorPane {
         });
       }
     });
+
+    // Sanctioned effect: brings the Samples tab forward for the sample browser, which is built by
+    // it and consumes the request.
+    effect(() => {
+      if (this.requests.revealSample() !== null) {
+        this.view.set('samples');
+      }
+    });
   }
 }

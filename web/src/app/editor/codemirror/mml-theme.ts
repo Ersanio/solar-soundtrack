@@ -73,7 +73,7 @@ const structure = EditorView.theme(
       textDecorationSkipInk: 'none',
       textUnderlineOffset: '3px',
     },
-    // A custom instrument under the pointer while Ctrl is held.
+    // What Ctrl+click would follow, under the pointer while Ctrl is held.
     '.cm-amk-link': {
       cursor: 'pointer',
       textDecoration: 'underline',

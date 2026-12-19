@@ -314,6 +314,15 @@ export class SampleStore {
     return this.bankAliases().get(name) ?? name;
   }
 
+  /**
+   * The library file to show for a name written in a song, or `null` for one it does not have. A
+   * bank has no file of its own, so its name answers with the first of its samples.
+   */
+  rowOf(name: string): string | null {
+    const held = (file: string | null) => file !== null && this.has(file);
+    return [this.fileOf(name), ...(this.splitBanks().get(name) ?? [])].find(held) ?? null;
+  }
+
   /** Names {@link reset} can put back: the added files not pinned, and the bundled ones whose bytes or lock differ. */
   readonly changed = computed<ReadonlySet<string>>(() => {
     const defaults = this.defaultImportant();

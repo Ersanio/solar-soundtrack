@@ -100,9 +100,19 @@
   </ul>
 }
 
-<ul #list class="divide-edge min-h-0 flex-1 divide-y overflow-auto">
+<ul
+  #list
+  class="divide-edge min-h-0 flex-1 divide-y overflow-auto"
+  (pointerdown)="focused.set(null)"
+>
   @for (row of rows(); track row.file.name) {
-    <li amk-sample-row [row]="row" [index]="$index" (copied)="copied.set($event)"></li>
+    <li
+      amk-sample-row
+      [row]="row"
+      [index]="$index"
+      [focused]="row.file.name === focused()"
+      (copied)="copied.set($event)"
+    ></li>
   }
 </ul>
 

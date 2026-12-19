@@ -595,13 +595,13 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `i18n.md`, `state-and-editor.md`
 
 - `command-hover.ts` — A tooltip naming the command under the pointer, from the same scan the command inspector reads — hover is the quick glance, the panel the full story, and the panel (following the caret) is the keyboard-reachable equivalent of this pointer-only affordance.
-- `instrument-jump.ts` — Ctrl+click on a custom instrument, which goes to its `#instruments` entry.
+- `link-jump.ts` — Ctrl+click on a piece of the text that goes somewhere, drawn as a link while Ctrl is held over it.
 - `mml-language.ts` — `TOKEN_TAGS` holds `@lezer/highlight` tag _names_, so that `@amk/tokens` never depends on CodeMirror; this is the one place they are resolved to `Tag` values.
 - `mml-search.ts` — Find and replace, go to line, and multiple cursors for the source view, the way a stock VS Code has them.
 - `mml-theme.ts` — The editor's look, entirely in terms of the theme variables in `styles.css` so it cannot drift from the rest of the app: 13px mono at `leading-relaxed`, `p-3` padding, `bg-surface`/`text-ink`, no wrapping, and no focus outline of its own — the caret carries focus.
 - `playhead.ts` — The source view's playhead: the spans of the notes that are sounding, marked.
 - `soft-tab.ts` — Tab, Shift+Tab, Ctrl+] and Ctrl+[ for the source view: spaces to 4-column tab stops, as a stock VS Code types them, never a tab character, and never a move of focus out of the text.
-- `span-marks.ts` — The decoration field `playhead.ts`, `unreachable.ts` and `instrument-jump.ts` share: one effect carries the whole set of spans.
+- `span-marks.ts` — The decoration field `playhead.ts`, `unreachable.ts` and `link-jump.ts` share: one effect carries the whole set of spans.
 - `unreachable.ts` — The wavy underline on notes past the end of the song, which never sound (`SST0500`).
 
 ## web/src/app/editor/codemirror/search-bar
@@ -953,6 +953,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `state-and-editor.md`
 
+- `source-links.ts` — What Ctrl+click in the MML goes to: a custom instrument's entry, or a sample's row in the Samples tab.
 - `source-view.ts` (500+ lines) — The MML source, as a CodeMirror view.
 
 ## web/src/app/editor/views/tracker
@@ -1364,6 +1365,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `pitch-envelope-cut.ts` — `SST0811` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
 - `pitch-range.ts` — `SST0800`-`SST0802` and `SST0803` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
+- `quoted-samples.ts` — The sample names a song writes in quotes, in its `#samples` and `#instruments` blocks.
 - `read-ahead-hang.ts` — `SST0603` and `SST0604` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.
 - `repeat-carry.ts` (300+ lines) — `SST0510`-`SST0512` — a looping song whose repeat starts its loop under a different tempo, channel setting or song setting from its first pass.

@@ -3,6 +3,7 @@
 import { SST } from '@amk/core/messages/sst';
 import type { Diagnostic } from '@amk/core/types';
 import type { Token, TokenIndex } from '@amk/tokens';
+import { quotedSamples } from './quoted-samples';
 
 /** The files each bank was taken apart into, by slot, `null` for a blank one. */
 export type SplitBanks = ReadonlyMap<string, readonly (string | null)[]>;
@@ -17,20 +18,9 @@ export function listedBanks(
     return [];
   }
 
-  const found: { token: Token; bank: string }[] = [];
-  let listing = false;
-  for (const token of index.tokens) {
-    const written = text.slice(token.start, token.end);
-    if (token.kind === 'directive' && !listing) {
-      listing = written.toLowerCase() === '#samples';
-    } else if (written === '}') {
-      listing = false;
-    } else if (listing && token.kind === 'string' && banks.has(written.slice(1, -1))) {
-      found.push({ token, bank: written.slice(1, -1) });
-    }
-  }
-
-  return found;
+  return quotedSamples(text, index)
+    .filter(({ name, block }) => block === '#samples' && banks.has(name))
+    .map(({ token, name }) => ({ token, bank: name }));
 }
 
 export function bankLists(text: string, index: TokenIndex, banks: SplitBanks): Diagnostic[] {
