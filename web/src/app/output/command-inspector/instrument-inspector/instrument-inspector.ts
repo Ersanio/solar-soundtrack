@@ -7,7 +7,7 @@ import {
   type InstrumentEntry,
   MELODIC_SLOTS,
 } from '@amk/spc/instruments';
-import { emittedInstrument } from '@amk/tokens/commands/instruments';
+import { customDefinition, emittedInstrument } from '@amk/tokens/commands/instruments';
 import type { Command } from '@amk/tokens';
 import { CommitAudition } from '../../../state/commit-audition';
 import { DriverStore } from '../../../state/driver-store';
@@ -105,14 +105,9 @@ export class InstrumentInspector {
     return band === 'melodic' || band === 'percussion' || band === 'custom';
   });
 
-  private readonly custom = computed(() => {
-    const n = this.emitted();
-    if (n === null || n < FIRST_CUSTOM_INSTRUMENT) {
-      return null;
-    }
-
-    return this.store.tokens().instruments.find((entry) => entry.number === n) ?? null;
-  });
+  private readonly custom = computed(() =>
+    customDefinition(this.command(), this.store.tokens().instruments),
+  );
 
   /** How many entries the song's `#instruments` blocks define. */
   protected readonly customCount = computed(() => this.store.tokens().instruments.length);

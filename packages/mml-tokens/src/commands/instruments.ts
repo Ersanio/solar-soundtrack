@@ -25,7 +25,7 @@
  */
 
 import { FIRST_CUSTOM_INSTRUMENT, FIRST_PERCUSSION_INSTRUMENT, VCMD } from "@amk/core/hardcoded-tables";
-import type { Command } from "../tokens";
+import type { Command, InstrumentDefinition } from "../tokens";
 import { LAST_PERCUSSION_INSTRUMENT, isPercussionInstrument } from "./in-force";
 
 /**
@@ -46,11 +46,13 @@ const MAX_ARGUMENT = 0xff;
  * emitted.
  *
  * `null` is three different things and the callers that care tell them apart by
- * the number written: no number at all, a plain `@19`/`@20`, and a drum.
+ * the number written: no number at all, a plain `@19`/`@20`, and a drum. It is
+ * also the answer for a command that is not an instrument, whatever number it
+ * carries: the `32` of `a32` is a length.
  */
 export function emittedInstrument(command: Command): number | null {
 	const written = command.args[0]?.value ?? -1;
-	if (written < 0) {
+	if (written < 0 || (command.kind !== "@" && command.vcmd !== VCMD.Instrument)) {
 		return null;
 	}
 
@@ -80,6 +82,15 @@ export function emittedInstrument(command: Command): number | null {
  */
 export function selectedInstrument(command: Command): number | null {
 	return isPercussionInstrument(command) ? (command.args[0]?.value ?? null) : emittedInstrument(command);
+}
+
+/** The `#instruments` entry this command selects, or `null` for any other instrument and one the song has not defined. */
+export function customDefinition(
+	command: Command,
+	instruments: readonly InstrumentDefinition[],
+): InstrumentDefinition | null {
+	const n = emittedInstrument(command);
+	return n === null ? null : (instruments.find((entry) => entry.number === n) ?? null);
 }
 
 /**

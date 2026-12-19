@@ -93,6 +93,11 @@ if (typeof song === "string") {
 	check("a rest after it keeps it", instrumentAt(notes, effects, 48, 60) === 3);
 	check("an @ written in a rest takes over from it", instrumentAt(notes, effects, 96, 108) === 5);
 	check("a note on the row plays its own", instrumentAt(notes, effects, 192, 204) === 7);
+	const volume = read("#amk 2\n#0 @3 o4 c4 r4 v10 r4 c4");
+	check(
+		"a v in a rest does not",
+		typeof volume !== "string" && instrumentAt(volume.notes[0], volume.effects[0], 96, 108) === 3,
+	);
 	check("a channel that has played nothing has none", instrumentAt(song.notes[1], song.effects[1], 0, 12) === null);
 	check("the note held across a row is the row's", noteAtRow(notes, 24, 36)?.tick === 0);
 	check("nothing on a rest row", noteAtRow(notes, 48, 60) === null);

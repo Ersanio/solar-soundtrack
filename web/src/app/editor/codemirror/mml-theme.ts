@@ -73,6 +73,13 @@ const structure = EditorView.theme(
       textDecorationSkipInk: 'none',
       textUnderlineOffset: '3px',
     },
+    // A custom instrument under the pointer while Ctrl is held.
+    '.cm-amk-link': {
+      cursor: 'pointer',
+      textDecoration: 'underline',
+      textDecorationSkipInk: 'none',
+      textUnderlineOffset: '3px',
+    },
     // `drawSelection` draws the caret and the selection, so that more than one
     // can show. The focused rule is as specific as CodeMirror's own, which it
     // has to outrank.

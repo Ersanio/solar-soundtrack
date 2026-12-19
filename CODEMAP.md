@@ -595,12 +595,13 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `i18n.md`, `state-and-editor.md`
 
 - `command-hover.ts` — A tooltip naming the command under the pointer, from the same scan the command inspector reads — hover is the quick glance, the panel the full story, and the panel (following the caret) is the keyboard-reachable equivalent of this pointer-only affordance.
+- `instrument-jump.ts` — Ctrl+click on a custom instrument, which goes to its `#instruments` entry.
 - `mml-language.ts` — `TOKEN_TAGS` holds `@lezer/highlight` tag _names_, so that `@amk/tokens` never depends on CodeMirror; this is the one place they are resolved to `Tag` values.
 - `mml-search.ts` — Find and replace, go to line, and multiple cursors for the source view, the way a stock VS Code has them.
 - `mml-theme.ts` — The editor's look, entirely in terms of the theme variables in `styles.css` so it cannot drift from the rest of the app: 13px mono at `leading-relaxed`, `p-3` padding, `bg-surface`/`text-ink`, no wrapping, and no focus outline of its own — the caret carries focus.
 - `playhead.ts` — The source view's playhead: the spans of the notes that are sounding, marked.
 - `soft-tab.ts` — Tab, Shift+Tab, Ctrl+] and Ctrl+[ for the source view: spaces to 4-column tab stops, as a stock VS Code types them, never a tab character, and never a move of focus out of the text.
-- `span-marks.ts` — The decoration field `playhead.ts` and `unreachable.ts` share: one effect carries the whole set of spans.
+- `span-marks.ts` — The decoration field `playhead.ts`, `unreachable.ts` and `instrument-jump.ts` share: one effect carries the whole set of spans.
 - `unreachable.ts` — The wavy underline on notes past the end of the song, which never sound (`SST0500`).
 
 ## web/src/app/editor/codemirror/search-bar

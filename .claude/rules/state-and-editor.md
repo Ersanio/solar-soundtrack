@@ -77,7 +77,9 @@ saved. `draft-guard.ts` owns the draft's storage and a mark beside it.
 Only `editor/codemirror/` and `source-view.ts` import CodeMirror. `mml-language.ts` wraps
 `@amk/tokens`' `step`/`startState`/`copyState` and adds no `blankLine` or `indent`, either of which
 would colour a document differently from `tokenize`. `span-marks.ts` is the decoration field
-`playhead.ts` and `unreachable.ts` share. `mml-search.ts` is `@codemirror/search` with its panel
+`playhead.ts`, `unreachable.ts` and `instrument-jump.ts` share. `instrument-jump.ts` is Ctrl+click on a
+custom instrument, which asks for a shown `reveal` of its `#instruments` entry; while Ctrl is held the
+one under the pointer is underlined with a pointer cursor. `mml-search.ts` is `@codemirror/search` with its panel
 replaced by `search-bar/`, an Angular component made through `createPanel`, and its keymap by
 `SEARCH_KEYS`, which are stock VS Code's. It also turns on multiple selections, and everything
 outside the view reads `selection.main`. `soft-tab.ts` owns Tab, Shift+Tab, Ctrl+] and Ctrl+[:

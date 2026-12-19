@@ -1,4 +1,4 @@
-/** The decoration field `playhead.ts` and `unreachable.ts` share: one effect carries the whole set of spans. */
+/** The decoration field `playhead.ts`, `unreachable.ts` and `instrument-jump.ts` share: one effect carries the whole set of spans. */
 
 import { type StateEffectType, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView } from '@codemirror/view';
@@ -9,7 +9,7 @@ import { clamp } from '../../util/math';
 /**
  * A decoration field fed by one effect carrying the whole set of spans.
  *
- * Both of this folder's mark layers want the same field: replace everything on
+ * This folder's mark layers all want the same field: replace everything on
  * the effect, map along the document otherwise. What differs is the CSS class
  * and which effect to listen for, so those are the arguments and the rest is
  * stated once.

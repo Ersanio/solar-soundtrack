@@ -44,6 +44,7 @@ import { CommandPalette } from '../../command-palette/command-palette';
 import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
 import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { commandHover } from '../../codemirror/command-hover';
+import { instrumentJump } from '../../codemirror/instrument-jump';
 import { mmlLanguage } from '../../codemirror/mml-language';
 import { mmlSearch, SEARCH_KEYS } from '../../codemirror/mml-search';
 import { indentLines, insertSoftTab, outdentLines, softTabs } from '../../codemirror/soft-tab';
@@ -173,6 +174,10 @@ export class SourceView {
           mmlTheme,
           mmlSearch(this.environment),
           commandHover(() => this.store.tokens().commands),
+          instrumentJump(
+            () => this.store.tokens(),
+            (span) => this.requests.reveal.set({ span, show: true }),
+          ),
           playheadField,
           unreachableField,
           EditorState.tabSize.of(8),

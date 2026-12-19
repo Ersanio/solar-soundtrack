@@ -48,6 +48,7 @@ import {
 } from "@amk/tokens/edits";
 import {
 	LAST_DRIVER_INSTRUMENT,
+	customDefinition,
 	instrumentByte,
 	instrumentReach,
 	selectedInstrument,
@@ -328,6 +329,55 @@ section("an instrument the inspector offers is the instrument it then selects");
 	check("and which #am4 spends on a custom instrument", instrumentByte(am4, LAST_DRIVER_INSTRUMENT) === null);
 	check("$13 being where its own numbering starts", instrumentByte(am4, 30) === 0x13, `${instrumentByte(am4, 30)}`);
 	check("nothing past a byte is offered", instrumentByte(plain, 256) === null);
+}
+
+section("an instrument command finds the #instruments entry it selects");
+{
+	// Two blocks, since numbering runs on from one into the next. The entry is named by its sample,
+	// which a lookup out by one gets wrong.
+	const entryOf = (written: string, prelude = ""): string | null => {
+		const source =
+			`${prelude}#instruments\n{\n\t"a.brr" $FE $6A $B8 $03 $00\n}\n` +
+			`#instruments\n{\n\t"b.brr" $FE $6A $B8 $03 $00\n\t"c.brr" $FE $6A $B8 $03 $00\n}\n#0 ${written} c4\n`;
+		const { commands, instruments } = tokenize(source);
+		const command = commands.find((c) => c.kind === "@" || c.vcmd === 0xda);
+		if (!command) {
+			throw new Error(`no instrument command in ${JSON.stringify(source)}`);
+		}
+
+		const entry = customDefinition(command, instruments);
+		return entry?.sample.form === "file" ? entry.sample.name : null;
+	};
+
+	for (const { written, prelude, entry } of [
+		{ written: "@30", entry: "a.brr" },
+		{ written: "@31", entry: "b.brr" },
+		{ written: "@32", entry: "c.brr" },
+		{ written: "@@19", entry: "a.brr" },
+		{ written: "@@21", entry: "c.brr" },
+		{ written: "$DA $1F", entry: "b.brr" },
+		{ written: "$DA $14", prelude: "#am4\n", entry: "b.brr" },
+		{ written: "lead", prelude: '"lead=@31"\n', entry: "b.brr" },
+		{ written: "@0", entry: null },
+		{ written: "@21", entry: null },
+		{ written: "@29", entry: null },
+		{ written: "$DA $13", entry: null },
+		{ written: "@35", entry: null },
+	]) {
+		const found = entryOf(written, prelude);
+		check(`${prelude?.trim() ?? ""} ${written} is ${entry ?? "no entry"}`.trim(), found === entry, `got ${found}`);
+	}
+
+	// Every other command whose number is a custom instrument's.
+	const others = tokenize(
+		'#instruments\n{\n\t"a.brr" $FE $6A $B8 $03 $00\n}\n#0 a30 r30 v30 w30 t30 y30 l30 q30 n1E $E7 $1E c30\n',
+	);
+	const taken = others.commands.filter((c) => customDefinition(c, others.instruments) !== null);
+	check(
+		"no note, rest or other command carrying a 30 is one",
+		others.commands.length >= 11 && taken.length === 0,
+		`${others.commands.length} commands, taken: ${taken.map((c) => c.kind).join(" ")}`,
+	);
 }
 
 section("a note's length is written onto the note, whatever it was written as");
