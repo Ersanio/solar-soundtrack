@@ -60,8 +60,8 @@ section("sharing: parts that take turns");
 	check("a legato hand-over shares", written.channels.length === 1);
 	check(
 		"and both notes are walked, the first trimmed to meet the second",
-		walked.map((n) => `${n.tick}+${n.ticks}`).join(" ") === "0+48 48+48",
-		walked.map((n) => `${n.tick}+${n.ticks}`).join(" "),
+		walked.map((n) => `${n.tick}+${n.gateTicks}`).join(" ") === "0+46 48+48",
+		walked.map((n) => `${n.tick}+${n.gateTicks}`).join(" "),
 	);
 }
 

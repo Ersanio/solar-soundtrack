@@ -1,4 +1,4 @@
-/** A plan written back out as MML: each note in an octave it states, each label defined where it is first used, and a transposed call wrapped in `$FA $02`. */
+/** A plan written back out as MML: each note in an octave it states and under its own `q`, each label defined where it is first used, and a transposed call wrapped in `$FA $02`. */
 
 import type { Label, Node, Plan } from "./plan";
 import type { Item, SongItems } from "./read";
@@ -103,6 +103,8 @@ export function writePlan(song: SongItems, plan: Plan): Written {
 		lineStart = text.length;
 		// A channel whose pass ends transposed states its tune again where the repeat starts, after `/` or at its start.
 		const restate = endsTransposed(plan.channels[c]) === true;
+		// The `q` the compiler holds: a body's reaches the text after it where it is defined and nowhere it is called.
+		let gate: string | null = null;
 		let tune: number | null = restate && !song.channels[c].items.some((it) => it.kind === "barrier") ? null : 0;
 
 		const toOctave = (target: number) => {
@@ -130,6 +132,13 @@ export function writePlan(song: SongItems, plan: Plan): Written {
 					put(it.restore.length);
 				}
 				length = it.restore.length;
+			}
+
+			if (it.kind === "state") {
+				gate = it.text;
+			} else if (it.gate !== undefined && it.gate !== gate) {
+				put(it.gate);
+				gate = it.gate;
 			}
 
 			if (it.kind === "note" && it.octave !== undefined) {

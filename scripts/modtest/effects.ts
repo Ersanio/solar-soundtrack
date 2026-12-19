@@ -158,7 +158,7 @@ section("effects: volume");
 		[4, 0, note()],
 	]);
 	const walked = played(imp.song, 0);
-	check("EC3 ends its note three MOD ticks in", walked[0]?.ticks === 6, String(walked[0]?.ticks));
+	check("EC3 keys its note off three MOD ticks in", walked[0]?.gateTicks === 6, String(walked[0]?.gateTicks));
 	check("and the next note is struck where it was", walked[1]?.tick === 48);
 }
 
@@ -172,7 +172,7 @@ section("effects: volume");
 	);
 	const walked = played(imp.song, 0);
 	// 1000 frames at C-2's 8287 Hz is 121 ms; a MOD tick at 125 BPM is 20 ms.
-	check("a one-shot ends where its sample does", walked[0]?.ticks === 14, String(walked[0]?.ticks));
+	check("a one-shot keys off where its sample ends", walked[0]?.gateTicks === 14, String(walked[0]?.gateTicks));
 }
 
 section("effects: panning");

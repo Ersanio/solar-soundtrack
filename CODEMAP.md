@@ -68,7 +68,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `read.ts` (500+ lines) — A compiled song read into per-channel items: each note, rest, tie and command with the bytes it compiled to, and everything else kept as fixed text.
 - `repeats.ts` — Repeated runs in a sequence of keys: a suffix array, its longest common prefixes, and the groups of positions that share one.
 - `unroll.ts` — A song's loops written out pass by pass, so the passes can loop it again their own way: each copy in the octave and default length its body was written under.
-- `write.ts` — A plan written back out as MML: each note in an octave it states, each label defined where it is first used, and a transposed call wrapped in `$FA $02`.
+- `write.ts` — A plan written back out as MML: each note in an octave it states and under its own `q`, each label defined where it is first used, and a transposed call wrapped in `$FA $02`.
 
 ## packages/mml-tokens/src
 
@@ -145,7 +145,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `import.md`
 
 - `channels.ts` — Which voices can share an AddmusicK channel, whatever the format: two whose notes never sound at the same time, give or take a short hand-over the writer trims, take turns on one channel.
-- `lengths.ts` — Note and rest lengths in driver ticks, spelled as MML: whole notes tied to what is left, with a dot only where it halves exactly and `=ticks` otherwise, since a dot that halves an odd count is AMK0200.
+- `lengths.ts` — Note and rest lengths in driver ticks, spelled as MML: whole notes tied to what is left, with a dot only where it halves exactly and `=ticks` otherwise, since a dot that halves an odd count is AMK0200; and how long a note is written to sound as long as its file plays it.
 - `song-text.ts` — What every importer writes the same way: the tempo byte for a BPM, `y` for a balance, a polyline simplified to ramps, and text fit for a `#spc` tag.
 
 ## packages/song-import/src/mod
@@ -171,12 +171,12 @@ something in the directory, which load by themselves when such a file is opened.
 - `pingpong.ts` — A ping-pong loop laid out as a forward one: the loop, then the loop backwards, since a BRR loop only runs forward.
 - `samples.ts` — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
 - `write-mml.ts` (1000+ lines) — A played tracker module written out as an `#amk 4` song: each kept channel on one of AddmusicK's, or with `share` channels whose notes never overlap taking turns on one, each sample a custom instrument after `#default` (or `#optimized`).
-  - `TRACKER_CHANNEL_LIMIT`:43 `DRIVER_TICKS`:45 `notesOf`:134 `mergeChannels`:182 `volumeOf`:207 `panOf`:216
-  - `panLoudness`:221 `heardAt`:226 `rateOf`:236 `vibratoOf`:241 `tremoloOf`:256 `arpeggioText`:272 `joinHeld`:301
-  - `render`:327 `ChannelWriter`:401 `bestFineTune`:479 `forget`:509 `push`:513 `pitchAt`:518 `volumeIn`:528
-  - `vibratoIn`:538 `noteSettings`:555 `setTremolo`:578 `setArpeggio`:587 `setVolume`:603 `setPan`:610
-  - `setVibrato`:617 `setOctave`:624 `tempo`:639 `cut`:651 `rest`:700 `notePart`:716 `lines`:849
-  - `writeTrackerSong`:869
+  - `TRACKER_CHANNEL_LIMIT`:45 `DRIVER_TICKS`:47 `notesOf`:138 `mergeChannels`:186 `volumeOf`:211 `panOf`:220
+  - `panLoudness`:225 `heardAt`:230 `rateOf`:240 `vibratoOf`:245 `tremoloOf`:260 `arpeggioText`:276 `joinHeld`:309
+  - `settleGates`:339 `render`:369 `ChannelWriter`:443 `bestFineTune`:521 `forget`:551 `push`:555 `pitchAt`:560
+  - `volumeIn`:570 `vibratoIn`:580 `noteSettings`:597 `setGate`:619 `setTremolo`:627 `setArpeggio`:636
+  - `setVolume`:652 `setPan`:659 `setVibrato`:666 `setOctave`:673 `tempo`:688 `cut`:701 `rest`:754
+  - `writtenEnd`:775 `notePart`:789 `lines`:930 `writeTrackerSong`:950
 
 ## packages/song-import/src/xm
 

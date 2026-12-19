@@ -48,6 +48,10 @@ true.
 - **Pan goes through `PanValues`' curve in both importers** (`yForBalance`): a module's balance is
   linear, so its volume is also scaled to even the two sides' sum; a MIDI's is GM's constant power,
   which the curve already comes within a decibel of, so its volume is left alone.
+- **A note sounds as long as its file sounds it.** The driver keys off two ticks before a note's
+  written end, so both writers give one with silence after it a length reaching into the silence
+  (`soundingLength`), two ticks longer at full gate or twice as long at `q2X`; the `timing` sections
+  of `modtest` and `miditest` hold the walk's `gateTicks` to the file. A MIDI kit's hit is left alone. A length read off the text is not the length heard.
 - **Formats meet at the tracker model.** A format's reader and player are the only code that knows
   its units: they hand `tracker/model.ts`'s `TrackerSong` and `TrackerPlay` (pitch in semitones from
   a sample's reference note, `baseHz`, 16-bit PCM, the vibrato's and tremolo's phase step and swing)
@@ -142,3 +146,4 @@ entry goes there, with its line here, in the same change.
 - **Pan mapped straight onto y** — `panOf`, `heardAt`, `yForBalance`
 - **Every sample slot its own BRR** — `copiesOf`, `sameAs`
 - **A sample's factor from a list of fractions** — `sizeStops`, `amk-resample-slider`
+- **A note before a silence written at the file's own length** — `soundingLength`, `WAIT_TIME`, `$F4 $02`, `q3F`

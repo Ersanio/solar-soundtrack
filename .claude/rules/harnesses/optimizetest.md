@@ -11,12 +11,12 @@ walk and the piano roll's own strip**, not the optimizer's proof: `support.ts`'s
 each walked note's tick, pitch with `$FA $02` folded in, length, gate, volume and instrument, and
 `refusedChannels` opens every channel with `roll-strip.ts`'s `channelStrip`.
 
-| Section       | What it pins                                                                                                                                                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `constructs`  | Each move on a song written for it: a label loop, a call from another channel, a transposed call (one ending a channel starting the repeat untransposed, in both modes), a superloop, a rest loop in `finalize` only |
-| `constraints` | No tie across a loop edge, the porter's loops, labels, remote code and macros kept, a hot-patched song untouched, no `$DD` transposed, nothing to loop returned as it was, counts within a byte                      |
-| `tracker`     | Seeded modules: a quarter smaller at least, playing the same, raising no problem, assembling, open in the roll, within two seconds                                                                                   |
-| `redo`        | Every loop spelling played out and looped again, never larger than keeping them; a recall under another `q`                                                                                                          |
+| Section       | What it pins                                                                                                                                                                                                                           |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `constructs`  | Each move on a song written for it: a label loop, a call from another channel, a transposed call (one ending a channel starting the repeat untransposed, in both modes), a superloop, a rest loop in `finalize` only                   |
+| `constraints` | No tie across a loop edge, the porter's loops, labels, remote code and macros kept, a hot-patched song untouched, no `$DD` transposed, nothing to loop returned as it was, counts within a byte, a note after a call under its own `q` |
+| `tracker`     | Seeded modules: a quarter smaller at least, playing the same, raising no problem, assembling, open in the roll, within two seconds                                                                                                     |
+| `redo`        | Every loop spelling played out and looped again, never larger than keeping them; a recall under another `q`                                                                                                                            |
 
 Two things here are load-bearing in ways the names do not suggest:
 

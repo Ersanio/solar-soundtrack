@@ -32,6 +32,8 @@ export interface Item {
 	pitched?: boolean;
 	/** The note byte, after the instrument's tuning. */
 	emitted?: number;
+	/** The `q` a note compiled under, as written, where the text above it says. */
+	gate?: string;
 	/** Compiles through the instrument in force: a pitched or drum note, or a `$DD` naming a note. */
 	tuned: boolean;
 	/** Holds what a transposed call cannot move: a drum, a `$DD`, `$FA $02`, `$E4`. */
@@ -472,6 +474,7 @@ export function readSong(text: string, result: CompileResult, aramAddress: numbe
 						pitched,
 						written,
 						emitted: note,
+						gate: q().startsWith("q") ? q() : undefined,
 						tuned: true,
 						untransposable: drum,
 					});

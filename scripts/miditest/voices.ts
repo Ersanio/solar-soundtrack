@@ -44,14 +44,14 @@ section("voices: chords");
 	const events = [60, 62, 64, 65].flatMap((key, i) => note(i * Q, 0, key, Q + 4));
 	const { midi, song } = imported(smf([events]));
 	check("a legato overlap is one part", midi.parts.length === 1, midi.parts.map((p) => p.id).join(", "));
-	// The last has nothing to meet, so it keeps its own length.
+	// The last has nothing to meet, so it sounds its own length; the others key off two ticks before the next.
 	check(
 		"its notes are trimmed to meet",
 		played(song, 0)
-			.map((n) => n.ticks)
-			.join(",") === "48,48,48,51",
+			.map((n) => n.gateTicks)
+			.join(",") === "46,46,46,51",
 		played(song, 0)
-			.map((n) => n.ticks)
+			.map((n) => n.gateTicks)
 			.join(","),
 	);
 }
@@ -63,8 +63,8 @@ section("voices: the sustain pedal");
 	const { song } = imported(smf([events]));
 	check(
 		"a note released under the pedal sounds until the pedal lifts",
-		played(song, 0)[0]?.ticks === 96,
-		`${played(song, 0)[0]?.ticks}`,
+		played(song, 0)[0]?.gateTicks === 96,
+		`${played(song, 0)[0]?.gateTicks}`,
 	);
 }
 

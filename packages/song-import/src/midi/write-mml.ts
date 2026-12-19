@@ -7,6 +7,8 @@
  * when the song repeats. What a MIDI does to a note is written as the command the driver has for it:
  *
  * - velocity as `q7X`, X the nearest of the N-SPC velocity table;
+ * - a note's end as a length reaching past it into the silence after, by the two ticks the driver keys
+ *   off early or at half gate (`q2X`), so it sounds as long as the file's;
  * - CC7 × CC11 as `v`, with `vD,N` where it moves under a held note;
  * - CC10 as `y` (reversed: AddmusicK's 0 is hard right), with `$DC` under a held note;
  * - the bend in force at the key-on folded into the written pitch, and the bend within the note as
@@ -30,7 +32,7 @@ import { octaveFor, spellNote } from "@amk/core/mml-text";
 import type { InstrumentTables } from "@amk/spc/instruments";
 import { highestTrue } from "@amk/spc/pitch";
 import { audibleVolume } from "@amk/spc/volume";
-import { spellRestTicks, spellTicks } from "../mml/lengths";
+import { FULL_GATE, soundingLength, spellRestTicks, spellTicks } from "../mml/lengths";
 import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
 import { type DrumSound, GM_PROGRAMS } from "./gm";
 import { type Clashes, packChannels } from "./channels";
@@ -172,6 +174,9 @@ interface Written {
 	/** The written key; a stock drum's is unused. */
 	key: number;
 	pieces: Piece[];
+	/** A kit's hit, which rings to the next one and so has no end to keep. */
+	kit: boolean;
+	/** The `q`'s velocity nybble. */
 	q: number;
 	volume: number;
 	volumeEnd: number;
@@ -379,6 +384,7 @@ function planPart(
 			instrument,
 			key,
 			pieces,
+			kit: part.drums,
 			q,
 			volume,
 			volumeEnd: endVolume === 0 ? 0 : (audibleVolume(velocityOf(q), endVolume, MASTER, panEnd) ?? endVolume),
@@ -493,6 +499,31 @@ function slidePieces(
 	return pieces;
 }
 
+/**
+ * The pieces of `note` written so that it sounds to its end with silence after it up to `limit`, the
+ * tick they reach, and the gate ({@link soundingLength}). `split` is a note a tempo change ties across.
+ */
+function soundedPieces(note: Written, limit: number, split: boolean): { pieces: Piece[]; end: number; gate: number } {
+	const length = note.end - note.start;
+	const last = note.pieces.at(-1);
+	if (note.kit || !last) {
+		return { pieces: note.pieces, end: note.end, gate: FULL_GATE };
+	}
+
+	const whole = note.pieces.length === 1 && last.slide === null && !split;
+	const { ticks, gate } = soundingLength(length, Math.max(0, limit - note.end), whole);
+	const more = ticks - length;
+	const pieces = note.pieces.slice(0, -1);
+	if (last.slide && last.length + more > ONE_FRAME) {
+		// A slide plays within one frame, so what does not fit in it is tied on.
+		pieces.push(last, { start: length, length: more, slide: null });
+	} else {
+		pieces.push({ ...last, length: last.length + more });
+	}
+
+	return { pieces, end: note.start + ticks, gate };
+}
+
 /** Writes one channel's text: its notes, the rests between them, and the commands each one needs. */
 class ChannelText {
 	private readonly lines: string[][] = [[]];
@@ -503,8 +534,10 @@ class ChannelText {
 	private octave: number | null = null;
 	private volume: number | null = null;
 	private pan: number | null = null;
-	private q: number | null = null;
+	private q: string | null = null;
 	private vibrato = 0;
+	/** Each note as it is written: its pieces, the tick they reach and its gate. */
+	private sounded: { pieces: Piece[]; end: number; gate: number }[] = [];
 	/** The next note to write, whose settings a rest at the start or after the loop point states first. */
 	private next = 0;
 
@@ -518,6 +551,11 @@ class ChannelText {
 	write(end: number): string {
 		// A channel that ever turns vibrato on states it at the start, so the repeat does not inherit it.
 		this.vibrato = this.notes.some((note) => note.vibrato !== 0) ? -1 : 0;
+		this.sounded = this.notes.map((note, i) => {
+			const stop = this.stops.find((s) => s.tick >= note.end)?.tick ?? end;
+			const split = this.stops.some((s) => s.tick > note.start && s.tick < note.end);
+			return soundedPieces(note, Math.min(end, stop, this.notes[i + 1]?.start ?? end), split);
+		});
 		this.settings();
 		for (const note of this.notes) {
 			this.note(note);
@@ -557,9 +595,10 @@ class ChannelText {
 	}
 
 	private qFor(note: Written): void {
-		if (this.q !== note.q) {
-			this.push(`q7${note.q.toString(16).toUpperCase()}`);
-			this.q = note.q;
+		const q = `q${this.sounded[this.next].gate}${note.q.toString(16).toUpperCase()}`;
+		if (this.q !== q) {
+			this.push(q);
+			this.q = q;
 		}
 	}
 
@@ -688,7 +727,8 @@ class ChannelText {
 		this.setOctave(octave);
 		const letter = drum ? "c" : (spellNote(written, octave) ?? "c");
 
-		note.pieces.forEach((piece, index) => {
+		const { pieces, end } = this.sounded[this.next];
+		pieces.forEach((piece, index) => {
 			const at = note.start + piece.start;
 			if (index > 0) {
 				this.flush(at);
@@ -717,7 +757,7 @@ class ChannelText {
 			}
 		});
 
-		this.cursor = note.end;
+		this.cursor = end;
 	}
 }
 

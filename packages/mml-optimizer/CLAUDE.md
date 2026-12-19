@@ -38,6 +38,8 @@ it. It takes the caller's compile, so the sample names and groups are the editor
    channel, then over the bodies not called inside one, and in `finalize` rest loops.
 4. **Write** (`writePlan`): each label defined at its first use in text order, numbered above every
    label and remote slot the song uses; a transposed call wrapped in `$FA $02 $xx … $FA $02 $00`.
+   A `q` inside a body reaches the text after it where the body is defined and not where it is called
+   (`parser.ts:1723`), so a note the compiler would give another `q` has its own written in front of it.
    A channel whose last note plays transposed never reads that `$00`, since the phrase ends on its
    tick, so it states its tune again after `/`, or at its start where it has none (`endsTransposed`).
 5. **Prove.** The written notes must name the bytes they did (`misreadNote`); the compile must

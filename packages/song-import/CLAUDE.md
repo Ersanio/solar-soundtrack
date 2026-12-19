@@ -12,39 +12,39 @@ PCM of each sample planned for BRR; encoding, compiling, walking and playing the
 caller's. It returns **codes and values, never words**: a refusal is an `SmfError`, `ModError`,
 `S3mError`, `XmError`, `ItError`, `UmxError` or `WavError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
 
-| Module                   | What it is                                                             |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `format.ts`              | Which importer reads a file, and the SMF inside an RMID wrapper        |
-| `midi.ts`                | `readMidi` (once per file) and `writeMidi` (once per option change)    |
-| `midi/smf.ts`            | The Standard MIDI File reader                                          |
-| `midi/performance.ts`    | Every track merged onto one time line: notes and GM controller curves  |
-| `midi/parts.ts`          | A channel split into parts that play one note at a time                |
-| `midi/channels.ts`       | `mml/channels.ts`'s packing by part id and part order                  |
-| `midi/gm.ts`             | GM programs and drum keys matched to the stock instruments and drums   |
-| `midi/write-mml.ts`      | The parts kept, written as an `#amk 4` song                            |
-| `mml/lengths.ts`         | Note and rest lengths in driver ticks, spelled without AMK0200         |
-| `mml/song-text.ts`       | `t` for a BPM, `y` for a balance, ramps, text for a `#spc` tag         |
-| `mml/channels.ts`        | Which voices can share a channel, and packing them onto eight          |
-| `tracker.ts`             | `findSongs`, `summarise` and `withSong`, and `writeTracker` per change |
-| `tracker/model.ts`       | What every format's reader and player hand over: samples, ticks        |
-| `tracker/samples.ts`     | Resampling, loops onto BRR blocks, the tuning, the factor that fits    |
-| `tracker/fundamental.ts` | A sample's pitch, to tune a library file played in its place           |
-| `tracker/write-mml.ts`   | The channels kept, on custom instruments, as an `#amk 4` song          |
-| `mod.ts`                 | `readMod`: a MOD read, played and summed up for the dialog             |
-| `mod/file.ts`            | The MOD reader: signatures, patterns, sample headers                   |
-| `mod/play.ts`            | The song played tick by tick as ProTracker plays it                    |
-| `s3m.ts`                 | `readS3m`: an S3M read, played and summed up for the dialog            |
-| `s3m/file.ts`            | The S3M reader: the header, parapointers, packed patterns, samples     |
-| `s3m/play.ts`            | The song played tick by tick as Scream Tracker 3 plays it              |
-| `xm.ts`                  | `readXm`: an XM read, played and summed up for the dialog              |
-| `xm/file.ts`             | The XM reader: patterns, instruments, envelopes, delta-coded samples   |
-| `xm/play.ts`             | The song played tick by tick as FastTracker II plays it                |
-| `it.ts`                  | `readIt`: an IT read, played and summed up for the dialog              |
-| `it/file.ts`             | The IT reader: packed patterns, samples, compression, instruments      |
-| `it/play.ts`             | The song played tick by tick as Impulse Tracker 2 plays it             |
-| `tracker/pingpong.ts`    | A ping-pong loop laid out forward, as a BRR loop runs                  |
-| `umx.ts`                 | An Unreal package unwrapped to the module its Music object holds       |
-| `wav.ts`                 | `readWav`: a recording's frames, rate and saved loop                   |
+| Module                   | What it is                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `format.ts`              | Which importer reads a file, and the SMF inside an RMID wrapper                                                    |
+| `midi.ts`                | `readMidi` (once per file) and `writeMidi` (once per option change)                                                |
+| `midi/smf.ts`            | The Standard MIDI File reader                                                                                      |
+| `midi/performance.ts`    | Every track merged onto one time line: notes and GM controller curves                                              |
+| `midi/parts.ts`          | A channel split into parts that play one note at a time                                                            |
+| `midi/channels.ts`       | `mml/channels.ts`'s packing by part id and part order                                                              |
+| `midi/gm.ts`             | GM programs and drum keys matched to the stock instruments and drums                                               |
+| `midi/write-mml.ts`      | The parts kept, written as an `#amk 4` song                                                                        |
+| `mml/lengths.ts`         | Note and rest lengths in driver ticks, spelled without AMK0200, and how long a note is written to sound its length |
+| `mml/song-text.ts`       | `t` for a BPM, `y` for a balance, ramps, text for a `#spc` tag                                                     |
+| `mml/channels.ts`        | Which voices can share a channel, and packing them onto eight                                                      |
+| `tracker.ts`             | `findSongs`, `summarise` and `withSong`, and `writeTracker` per change                                             |
+| `tracker/model.ts`       | What every format's reader and player hand over: samples, ticks                                                    |
+| `tracker/samples.ts`     | Resampling, loops onto BRR blocks, the tuning, the factor that fits                                                |
+| `tracker/fundamental.ts` | A sample's pitch, to tune a library file played in its place                                                       |
+| `tracker/write-mml.ts`   | The channels kept, on custom instruments, as an `#amk 4` song                                                      |
+| `mod.ts`                 | `readMod`: a MOD read, played and summed up for the dialog                                                         |
+| `mod/file.ts`            | The MOD reader: signatures, patterns, sample headers                                                               |
+| `mod/play.ts`            | The song played tick by tick as ProTracker plays it                                                                |
+| `s3m.ts`                 | `readS3m`: an S3M read, played and summed up for the dialog                                                        |
+| `s3m/file.ts`            | The S3M reader: the header, parapointers, packed patterns, samples                                                 |
+| `s3m/play.ts`            | The song played tick by tick as Scream Tracker 3 plays it                                                          |
+| `xm.ts`                  | `readXm`: an XM read, played and summed up for the dialog                                                          |
+| `xm/file.ts`             | The XM reader: patterns, instruments, envelopes, delta-coded samples                                               |
+| `xm/play.ts`             | The song played tick by tick as FastTracker II plays it                                                            |
+| `it.ts`                  | `readIt`: an IT read, played and summed up for the dialog                                                          |
+| `it/file.ts`             | The IT reader: packed patterns, samples, compression, instruments                                                  |
+| `it/play.ts`             | The song played tick by tick as Impulse Tracker 2 plays it                                                         |
+| `tracker/pingpong.ts`    | A ping-pong loop laid out forward, as a BRR loop runs                                                              |
+| `umx.ts`                 | An Unreal package unwrapped to the module its Music object holds                                                   |
+| `wav.ts`                 | `readWav`: a recording's frames, rate and saved loop                                                               |
 
 ## Reading
 
@@ -108,6 +108,11 @@ point is struck again there.
   folded in. The part is moved by whole octaves to where most of it fits its instrument's range
   (`keyRange`: o1 c to o6 a, less the instrument's `DEFAULT_TRANSPOSE` and its `highestTrue`
   ceiling), and what is still outside is folded note by note.
+- **Where a note ends.** As in a module (`soundingLength`, below): a note with silence after it is
+  written into the silence, two ticks longer at `q7X` or twice as long at `q2X`, X its velocity either
+  way (`soundedPieces`). It does not run past a tempo change or the loop point. Two ticks that would
+  take a sliding piece over one frame are tied on behind it. A kit's hit already rings to the next one
+  and is left alone.
 - **The bend inside a note** is simplified to ramps (RDP at half a semitone), and the note is cut
   into tied pieces at the ramps' starts, each moving piece followed directly by `$DD $00 dur target`.
   The driver only picks a `$DD` up while the frame in front of it plays at least two ticks and the
@@ -119,7 +124,7 @@ point is struck again there.
   compiler forgets a drum after one hit), `v` from CC7 × CC11 and `vD,N` where the curve moves under
   the note, `y` from CC10 and `$DC` likewise, the `y` whose balance through `PanValues`'s curve is nearest
   GM's constant-power one (`yForBalance`), `$DE` vibrato from CC1 at about 5.5 Hz (left
-  off a note at the edge of its range, which the swing would leave), and `q7X` from the velocity. A `v` and `q` the driver would square
+  off a note at the edge of its range, which the swing would leave), and the `q`'s X from the velocity. A `v` and `q` the driver would square
   to nothing are raised to the quietest it plays (`audibleVolume`, `SST0812`), the volume first and
   the velocity where no volume is enough, and a note under a volume of 0 is a rest.
 - **Song-wide.** `w255` and the first `t` open the first channel; later tempos are `t` on that
@@ -223,6 +228,15 @@ kept channels play (a library file only where the stock group does not already n
 - **A note** lasts to the next key-on, its sample's end or a silence that lasts, tied through, and is
   struck again at the loop point, unless it has fallen silent by then for good; one silent from its key-on is a rest. Its key is the reference note's plus its semitones, folded by octaves into what
   the instrument plays true.
+- **Where a note ends.** The driver keys a note off `WAIT_TIME`, two driver ticks, before its last
+  frame ends (`main.asm:3212-3243`), which is a third of a one-row note at speed 3. So a note with
+  silence after it is written past its end into the silence (`soundingLength`, `writtenEnd`): by those two ticks under
+  `q7F`, or, where it is one piece and the silence is as long as it is, twice as long under `q2F`,
+  whose half gate keys it off exactly at its end and whose length is the module's rows (`e16` for a
+  note and its `C00` at speed 3). Either way the walk's `gateTicks` is the module's length. A note
+  with another straight after it, one that ends with its pass, and one silenced where the tempo
+  changes have no room, and key off two ticks early. Every pass starts and ends under `q7F`, so the
+  gate never sets two passes apart, and `settleGates` drops each `q` that no note plays under.
 - **Sharing.** With `share` (`TrackerSongOptions.share`), channels whose notes never overlap at all
   take turns on one of AddmusicK's: `summarise` computes `clashes` once with no slack, every sample
   played, and `packChannels` lays the kept channels out first-fit. A tracker note already ends where
@@ -265,7 +279,7 @@ kept channels play (a library file only where the stock group does not already n
   silence is Finalize's to write. The passes written out between loops are one run, and a rest
   directly after a rest, or a tie directly after a note or tie, is joined into it (`joinHeld`), so a
   module that jumps from row to row still writes one length; under `q7F` the join keys off where
-  the pieces did. The piece a `$DD` follows is never joined, since the slide starts with it. `/` and
+  the pieces did, and a note under `q2F` is never tied on. The piece a `$DD` follows is never joined, since the slide starts with it. `/` and
   the song's start state the next note's settings ahead of everything (`SST0511`).
 
 `modtest`, `s3mtest`, `xmtest` and `ittest` pin all of it against the compiler and the walk, and seeded busy songs at

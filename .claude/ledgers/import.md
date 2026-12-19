@@ -62,3 +62,8 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **A sample's factor from a list of fractions** — a select of 1/1 down to 1/8 beside Auto's own
   thousandths. ARAM fills at whatever the song leaves, so the factor wanted was nearly always between two
   of them. The slider stops at each size the sample can come to (`sizeStops`).
+- **A note before a silence written at the file's own length** — `e32 r32` for a one-row note cut by
+  `C00` at speed 3 states the module's rows and plays four ticks of six, since the driver keys off two
+  ticks early. `$F4 $02` halves the loss and no more, for every channel at once, and raises `SST0512`.
+  `e16` at `q3F`, as a hand-made port of the same song has it, plays seven. The note takes the key-off's
+  two ticks from the silence, or is written twice as long at `q2F` (`soundingLength`), and both are exact.

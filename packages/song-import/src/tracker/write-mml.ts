@@ -7,6 +7,8 @@
  * (`t` is BPM × 0.4096 − 1) and a row at speed 6 a sixteenth. What the module does to a note is
  * written as the command the driver has for it (the effects named here are MOD's):
  *
+ * - a note's end as a length reaching past it into the silence after, by the two ticks the driver keys
+ *   off early or at half gate, so it sounds as long as the module's;
  * - volume as `v`, through a square root since the driver squares it (`main.asm`, `L_124D`), with
  *   `vD,N` where it slides;
  * - panning as `y`, narrowed by the stereo separation and matched through `PanValues`'s curve, the
@@ -31,7 +33,7 @@
 import { NOTE_MIN, NSPC_VELOCITY_OFFSET, VELOCITY_VALUES } from "@amk/core/hardcoded-tables";
 import { hex2 } from "@amk/core/hex";
 import { octaveFor, spellNote } from "@amk/core/mml-text";
-import { spellRestTicks, spellTicks } from "../mml/lengths";
+import { FULL_GATE, HALF_GATE, soundingLength, spellRestTicks, spellTicks } from "../mml/lengths";
 import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
 import { SEMITONE, highestTrue, setPitchWide } from "@amk/spc/pitch";
 import { PAN_VALUES, audibleVolume } from "@amk/spc/volume";
@@ -46,8 +48,10 @@ export const DRIVER_TICKS = 2;
 const FIRST_CUSTOM = 30;
 /** The longest piece a `$DD` can follow: one frame. */
 const ONE_FRAME = 0x7f;
-/** Full gate and velocity: a tracker note sounds until the next one. */
-const Q = "q7F";
+/** Full gate and velocity: a note runs to the driver's key-off, `WAIT_TIME` before its last frame ends. Every cut starts and ends under it. */
+const Q = `q${FULL_GATE}F`;
+/** Half gate at the same velocity: a note written twice as long as it sounds. */
+const HALF_Q = `q${HALF_GATE}F`;
 /** The velocity {@link Q} plays at under the N-SPC table. */
 const VELOCITY = VELOCITY_VALUES[NSPC_VELOCITY_OFFSET + 0x0f];
 /** Rows to a line of text. */
@@ -288,15 +292,19 @@ interface Held {
 interface Item {
 	text: string | null;
 	held?: Held;
+	/** A note or a tie, a piece a `$DD` follows included: what a gate in front of it governs. */
+	sounds?: boolean;
+	/** A `q`: `stated` where it is written whatever is in force, at the song's start and its loop point. */
+	gate?: "stated" | "changed";
 }
 
 const LINE: Item = { text: null };
 
 /**
  * `items` with each rest directly after a rest, and each tie directly after a note or tie, joined
- * into the one before: `r8 r8` is `r4`, `c8 ^8` is `c4`. Under `q7F` a note keys off a tick before
- * its last piece ends whatever the pieces, so the join plays the same. A line break does not part
- * two pieces; any command does.
+ * into the one before: `r8 r8` is `r4`, `c8 ^8` is `c4`. Under `q7F` a note keys off two driver ticks
+ * before its last piece ends whatever the pieces, so the join plays the same, and a note under `q2F`
+ * is one piece with a rest or a note after it. A line break does not part two pieces; any command does.
  */
 function joinHeld(items: readonly Item[]): Item[] {
 	const out: Item[] = [];
@@ -318,6 +326,40 @@ function joinHeld(items: readonly Item[]): Item[] {
 
 		last = out.length;
 		out.push(item);
+	}
+
+	return out;
+}
+
+/**
+ * `items`, which start under {@link Q}, without the gates that change nothing: one with no note before
+ * the next, or the one already in force. With `restore` they leave `Q` in force, as whatever follows
+ * them expects.
+ */
+function settleGates(items: readonly Item[], restore: boolean): Item[] {
+	const out: Item[] = [];
+	let inForce: string | null = Q;
+	let stated = false;
+	items.forEach((item, i) => {
+		if (!item.gate) {
+			out.push(item);
+			return;
+		}
+
+		stated ||= item.gate === "stated";
+		let n = i + 1;
+		while (n < items.length && !items[n].gate && !items[n].sounds && !(stated && items[n].held)) {
+			n++;
+		}
+
+		if (n < items.length && !items[n].gate && (stated || item.text !== inForce)) {
+			out.push(item);
+			inForce = item.text;
+			stated = false;
+		}
+	});
+	if (restore && inForce !== Q) {
+		out.push({ text: Q, gate: "changed" });
 	}
 
 	return out;
@@ -350,7 +392,7 @@ interface ChannelState {
 	arpeggio: number;
 	legato: boolean;
 	fineTune: number | null;
-	q: boolean;
+	q: string | null;
 }
 
 const FORGOTTEN: ChannelState = {
@@ -362,7 +404,7 @@ const FORGOTTEN: ChannelState = {
 	arpeggio: 0,
 	legato: false,
 	fineTune: null,
-	q: false,
+	q: null,
 };
 
 /** What a channel of the song is made of, ready to be written cut by cut. */
@@ -385,7 +427,7 @@ interface Context {
 /** One cut of a channel's text. */
 interface Cut {
 	body: string;
-	/** The body's tokens and line breaks, rests and ties joined. */
+	/** The body's tokens and line breaks, before its gates are settled and its rests and ties joined. */
 	items: Item[];
 	/** The cut strikes a note: one that does not is no loop's body, since a looped silence is Finalize's to write. */
 	strikes: boolean;
@@ -401,7 +443,7 @@ interface Cut {
 class ChannelWriter {
 	private state: ChannelState = { ...FORGOTTEN };
 	private octave: number | null = null;
-	private tokens: { tick: number; text: string; held?: Held }[] = [];
+	private tokens: { tick: number; item: Item }[] = [];
 	private next = 0;
 	private tempoWritten = -1;
 	/** Each note's key at its key-on, from o1 c, folded by octaves into what the instrument plays. */
@@ -510,8 +552,8 @@ class ChannelWriter {
 		this.state = { ...FORGOTTEN };
 	}
 
-	private push(tick: number, text: string, held?: Held): void {
-		this.tokens.push({ tick, text, held });
+	private push(tick: number, text: string, more: Omit<Item, "text"> = {}): void {
+		this.tokens.push({ tick, item: { text, ...more } });
 	}
 
 	/** The key a note sounds at on tick `t`, fractional through a slide. */
@@ -568,9 +610,16 @@ class ChannelWriter {
 			this.state.fineTune = this.fineTune;
 		}
 
-		if (!this.state.q) {
-			this.push(at, Q);
-			this.state.q = true;
+		if (this.state.q === null) {
+			this.push(at, Q, { gate: "stated" });
+			this.state.q = Q;
+		}
+	}
+
+	private setGate(at: number, q: string): void {
+		if (this.state.q !== q) {
+			this.push(at, q, { gate: "changed" });
+			this.state.q = q;
 		}
 	}
 
@@ -646,7 +695,8 @@ class ChannelWriter {
 
 	/**
 	 * Writes the cut `[from, to)`, in tracker ticks. The octave is stated afresh in every cut, so a cut's
-	 * text depends on nothing before it but the driver state it starts under.
+	 * text depends on nothing before it but the driver state it starts under, and `q7F` is put back at
+	 * its end, so the gate of a cut's last note never sets two passes apart.
 	 */
 	cut(from: number, to: number, opening: readonly string[], restates: boolean): Cut {
 		this.tokens = [];
@@ -684,25 +734,30 @@ class ChannelWriter {
 			}
 
 			strikes ||= note.start >= from;
-			this.notePart(note, s, e);
-			cursor = e;
+			cursor = this.notePart(note, s, e, Math.min(to, this.ctx.notes[i + 1]?.start ?? to));
 		}
 
 		if (cursor < to) {
 			this.rest(cursor, to);
 		}
 
-		const items = joinHeld(this.lines(from, to));
-		return { body: render(items), items, strikes, key, opensOnTie, restates };
+		const items = this.lines(from, to);
+		if (this.state.q !== null && this.state.q !== Q) {
+			items.push({ text: Q, gate: "changed" });
+			this.state.q = Q;
+		}
+
+		return { body: render(joinHeld(settleGates(items, true))), items, strikes, key, opensOnTie, restates };
 	}
 
 	/** A rest from `from` to `to`, split where a tempo changes inside it. */
 	private rest(from: number, to: number): void {
+		this.tempo(from);
 		let at = from;
 		for (let t = from + 1; t <= to; t++) {
 			if (t === to || this.ctx.tempoAt(t)) {
 				const ticks = (t - at) * DRIVER_TICKS;
-				this.push(at, `r${spellRestTicks(ticks)}`, { kind: "rest", head: "r", ticks });
+				this.push(at, `r${spellRestTicks(ticks)}`, { held: { kind: "rest", head: "r", ticks } });
 				if (t < to) {
 					this.tempo(t);
 				}
@@ -712,8 +767,26 @@ class ChannelWriter {
 		}
 	}
 
-	/** A note's stretch `[s, e)` inside the cut, struck at its start or tied in, with what changes under it. */
-	private notePart(note: Note, s: number, e: number): void {
+	/**
+	 * How a note's stretch `[s, e)` with silence after it up to `limit` is written so that it sounds to
+	 * `e`: the tick it is written to, and its gate ({@link soundingLength}). It does not run past a
+	 * tempo change, and a note with another straight after it has no room.
+	 */
+	private writtenEnd(s: number, e: number, limit: number, whole: boolean): { end: number; q: string } {
+		let room = e;
+		while (room < limit && !this.ctx.tempoAt(room)) {
+			room++;
+		}
+
+		const { ticks, gate } = soundingLength((e - s) * DRIVER_TICKS, (room - e) * DRIVER_TICKS, whole);
+		return { end: s + ticks / DRIVER_TICKS, q: gate === HALF_GATE ? HALF_Q : Q };
+	}
+
+	/**
+	 * A note's stretch `[s, e)` inside the cut, struck at its start or tied in, with what changes under
+	 * it, and the tick it is written to, which is past `e` where silence up to `limit` leaves room.
+	 */
+	private notePart(note: Note, s: number, e: number, limit: number): number {
 		const ticks = this.ctx.ticks;
 		const struck = s === note.start;
 		const arpeggio = this.arpeggios.has(note);
@@ -797,8 +870,9 @@ class ChannelWriter {
 		const written = NOTE_MIN + key;
 		const octave = octaveFor(written) ?? 4;
 		const points = [...stops].filter((t) => t > s && t < e).sort((a, b) => a - b);
+		const { end, q } = this.writtenEnd(s, e, limit, struck && points.length === 0 && !slides.has(s));
 		let at = s;
-		for (const until of [...points, e]) {
+		for (const until of [...points, end]) {
 			this.tempo(at);
 			if (at > s || !struck) {
 				this.setPan(at, panOf(ticks.pan[at], this.ctx.separation));
@@ -820,8 +894,11 @@ class ChannelWriter {
 				this.state.volume = step.volume;
 			}
 
-			if (at === s && struck) {
-				this.setOctave(s, octave);
+			if (at === s) {
+				this.setGate(s, q);
+				if (struck) {
+					this.setOctave(s, octave);
+				}
 			}
 
 			const head = at === s && struck ? (spellNote(written, octave) ?? "c") : "^";
@@ -831,18 +908,22 @@ class ChannelWriter {
 			// slide starts at that piece, so nothing is joined into it.
 			if (slide && length >= 3) {
 				const piece = Math.min(ONE_FRAME, length);
-				this.push(at, `${head}${spellTicks(piece)}`);
+				this.push(at, `${head}${spellTicks(piece)}`, { sounds: true });
 				const duration = Math.max(1, Math.min(slide.duration, piece - 2, 255));
 				this.push(at, `$DD $00 $${hex2(duration)} $${hex2(NOTE_MIN + slide.target)}`);
 				if (piece < length) {
-					this.push(at, `^${spellTicks(length - piece)}`, { kind: "sound", head: "^", ticks: length - piece });
+					const held: Held = { kind: "sound", head: "^", ticks: length - piece };
+					this.push(at, `^${spellTicks(held.ticks)}`, { sounds: true, held });
 				}
 			} else {
-				this.push(at, `${head}${spellTicks(length)}`, { kind: "sound", head, ticks: length });
+				const held: Held = { kind: "sound", head, ticks: length };
+				this.push(at, `${head}${spellTicks(length)}`, { sounds: true, held });
 			}
 
 			at = until;
 		}
+
+		return end;
 	}
 
 	/** The cut's tokens, with a line break at every sixteenth of its rows. */
@@ -858,7 +939,7 @@ class ChannelWriter {
 				items.push(LINE);
 			}
 
-			items.push({ text: token.text, held: token.held });
+			items.push(token.item);
 		}
 
 		return items;
@@ -1058,16 +1139,16 @@ export function writeTrackerSong(
 		};
 		// The cuts written out since the last call or `/`, as one run, so a rest or tie joins across them.
 		let run: Item[] = [];
-		const flush = (): void => {
+		const flush = (restore: boolean): void => {
 			flushCall();
-			parts.push(render(joinHeld(run)));
+			parts.push(render(joinHeld(settleGates(run, restore))));
 			run = [];
 		};
 
 		cutsOf.forEach((cut, n) => {
 			const id = `${cut.key}\n${cut.body}`;
 			if (cut.prefix.length > 0) {
-				flush();
+				flush(false);
 				parts.push(cut.prefix.join(" "));
 			}
 
@@ -1079,7 +1160,7 @@ export function writeTrackerSong(
 
 			const label = labels.get(id);
 			if (label === undefined) {
-				flush();
+				flush(true);
 				const fresh = labels.size + 1;
 				labels.set(id, fresh);
 				lastCall = { label: fresh, body: cut.body, count: 1 };
@@ -1089,11 +1170,11 @@ export function writeTrackerSong(
 			if (lastCall?.label === label) {
 				lastCall.count++;
 			} else {
-				flush();
+				flush(true);
 				lastCall = { label, body: null, count: 1 };
 			}
 		});
-		flush();
+		flush(false);
 		const group = groups[i];
 		const named =
 			group.length === 1 ? `channel ${group[0] + 1}` : `channels ${group.map((c) => String(c + 1)).join(", ")}`;

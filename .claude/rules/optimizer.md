@@ -29,6 +29,9 @@ must stay true.
   superloop's compiler state after it is its first pass's. `followsAlike`,
   `superloopFollowsAlike` and the final `instrumentBlame` hold the notes after either to the
   instrument they compiled through.
+- **A `q` in a body reaches the text after it only where the body is defined.** `writePlan` follows the
+  `q` the compiler holds and writes a note's own in front of it where the two differ; after a loop edge
+  that costs nothing, since the next note writes its `q` byte there anyway.
 - **A transposed call** needs a body with no drum, `$DD` (whose target ignores `$FA $02` unless
   hot patch bit 0.3 is set), `$FA $02`, `$E4` or `$F3`, on a channel that writes no `$FA $02` itself.
   The roll draws the body's notes at their written pitch under every call, with the transpose in the

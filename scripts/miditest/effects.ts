@@ -47,7 +47,7 @@ section("effects: volume, pan, velocity");
 	check("velocity 127 is q7F", q[0] === 0x7f, `${q[0]?.toString(16)}`);
 	check(
 		"a soft note has a lower velocity nybble",
-		(q[1] ?? 0) < 0x7f && (q[1] ?? 0) >> 4 === 7,
+		q[1] !== undefined && q[1] !== null && (q[1] & 0x0f) < 0x0f,
 		`${q[1]?.toString(16)}`,
 	);
 }
@@ -78,7 +78,7 @@ section("effects: volume, pan, velocity");
 	);
 	check(
 		"and a velocity no volume makes heard is raised past q70",
-		(walked[1]?.state.quantization ?? 0) > 0x70 && heard(walked[1]),
+		((walked[1]?.state.quantization ?? 0) & 0x0f) > 0 && heard(walked[1]),
 		`${walked[1]?.state.quantization?.toString(16)} v${walked[1]?.state.volume}`,
 	);
 	check(
@@ -135,8 +135,8 @@ section("effects: pitch bend");
 	check("and raises nothing, SST0602 included", problems(song).length === 0, problems(song).join("; "));
 	check(
 		"the note still lasts as long",
-		walked.reduce((sum, n) => sum + n.ticks, 0) === 96,
-		walked.map((n) => n.ticks).join(","),
+		walked.reduce((sum, n) => sum + n.gateTicks, 0) === 96,
+		walked.map((n) => n.gateTicks).join(","),
 	);
 }
 

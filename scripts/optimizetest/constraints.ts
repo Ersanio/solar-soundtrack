@@ -40,6 +40,19 @@ section("constraints: the porter's loops, labels and macros are kept as written"
 	);
 }
 
+section("constraints: a note after a call keeps its own q");
+{
+	// The run ends under q2F and is followed by a note under q2F once and by one under q7F once, so a
+	// call leaves the compiler holding the other.
+	const run = "q7F c8 d8 e8 q2F f8 g8 ";
+	const text = `#amk 4\n#0 @0 o4 ${run}a4 ${run}b4 ${run}q7F a4 ${run}a4 ${run}q3F b4\n#1 @0 o4 ${run}a4 r4 ${run}c4\n`;
+	const result = optimize(text);
+	check("it loops the run", result.after < result.before && result.moves.calls > 0, result.text);
+	check("and bars nothing", result.barred === 0, String(result.barred));
+	check("it plays the same", sameNotes(text, result.text) === null, sameNotes(text, result.text) ?? "");
+	check("and opens in the roll", refusedChannels(result.text).length === 0, refusedChannels(result.text).join("; "));
+}
+
 section("constraints: a hot-patched song is left alone");
 {
 	// A hot patch changes what the read-ahead does at a loop and at a rest (COMMANDS.html §6).
