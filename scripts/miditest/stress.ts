@@ -2,6 +2,7 @@
 
 import type { DrumSound } from "@amk/import/midi";
 import { check, section } from "../harness";
+import { GM_BANK, allAt, onBank } from "./bank-options";
 import { type Ev, bend, cc, imported, marker, note, problems, program, smf, tempo } from "./support";
 
 /** A small seeded generator, so the song is the same on every run. */
@@ -121,5 +122,25 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
 				problems(song).slice(0, 4).join("; "),
 			);
 		}
+	}
+
+	// On a bank, at one sample an instrument and at every one, and shrunk as a full song's are.
+	for (const [ranges, factor, grid] of [
+		[1, 1, 3],
+		[2, 0.37, 1],
+		[Infinity, 0.6, 4],
+	] as const) {
+		const share = grid === 4;
+		const { song, written } = imported(bytes, {
+			grid,
+			share,
+			bank: onBank(GM_BANK, { ranges, factors: allAt(GM_BANK, factor) }),
+		});
+		check(
+			`seed ${seed} on a bank, ${ranges} a sound at ${factor}, a grid of ${grid}: no problems`,
+			song.result.ok && problems(song).length === 0,
+			problems(song).slice(0, 4).join("; "),
+		);
+		check(`seed ${seed}: and it plays the bank's samples`, written.samples.length >= 3);
 	}
 }

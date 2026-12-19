@@ -18,7 +18,6 @@ import {
 } from '@amk/import/tracker';
 import { type BrrSample, decodeBrr, emptySample, loopFrame, parseBrr } from '@amk/spc/brr';
 import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
-import { computeSpcLayout } from '@amk/spc/layout';
 import { SPC_SAMPLE_RATE } from '@amk/spc/wasm-host';
 import { Button } from '../../shared/button/button';
 import { ButtonGroup } from '../../shared/button-group/button-group';
@@ -38,7 +37,12 @@ import { stopAll } from '../../state/stop-all';
 import { CHANNEL_BG, CHANNEL_SCOPE } from '../../util/channel-palette';
 import { errorMessage } from '../../util/format';
 import { optimizeText } from '../finalize-dialog/optimize-text';
-import { type Candidate, buildCandidate } from '../import-dialog/import-candidate';
+import {
+  type Candidate,
+  type CandidateSamples,
+  buildCandidate,
+  freeAram,
+} from '../import-dialog/import-candidate';
 import { ImportPreview } from '../import-dialog/import-preview';
 import { ResampleSlider } from '../resample/resample-slider/resample-slider';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
@@ -445,32 +449,23 @@ export class ModImportDialog {
     return flat.saved > 0 ? flat : attempt(true);
   }
 
+  /** The song's own samples beside the library. */
+  private beside(samples: readonly BrrSample[]): CandidateSamples {
+    return {
+      names: samples.map((s) => s.sampleName),
+      resolve: (list, groups) => this.library.resolveWith(list, samples, groups),
+    };
+  }
+
   /** The bytes ARAM has for the Auto samples once `written`, the stock set and the samples with a factor of their own are in. */
   private roomAfter(mod: TrackerImport, written: WrittenTrackerSong): number | null {
-    const driver = this.drivers.driver();
-    if (!driver) {
-      return null;
-    }
-
-    const compiled = this.store.compileText(
-      written.text,
-      filesOf(mod, written).map((s) => s.name),
+    const extra = this.beside(
+      filesOf(mod, written).map((s) =>
+        this.isAuto(s.index) ? emptySample(s.name) : this.encoded(mod, s.index, s.factor).sample,
+      ),
     );
-    const result = compiled?.result;
-    if (!result?.ok || !result.data) {
-      return null;
-    }
-
-    const extra = filesOf(mod, written).map((s) =>
-      this.isAuto(s.index) ? emptySample(s.name) : this.encoded(mod, s.index, s.factor).sample,
-    );
-    const samples = this.library.resolveWith(
-      result.sampleList ?? [],
-      extra,
-      result.stats?.sampleGroups,
-    );
-    return computeSpcLayout(driver, samples, result.data.length, result.stats?.echoBufferSize ?? 0)
-      .freeBytes;
+    const result = this.store.compileText(written.text, extra.names)?.result;
+    return freeAram(this.drivers, result, extra);
   }
 
   /** The largest factor, to a thousandth, that the Auto samples of `written` can share in `room`. */
@@ -542,10 +537,7 @@ export class ModImportDialog {
     }
 
     const extra = this.brrs().map((b) => b.sample);
-    return buildCandidate(this.store, written.text, {
-      names: extra.map((s) => s.sampleName),
-      resolve: (list, groups) => this.library.resolveWith(list, extra, groups),
-    });
+    return buildCandidate(this.store, written.text, this.beside(extra));
   });
 
   /** Song bytes Loop Repeated Music saved. */
@@ -557,27 +549,10 @@ export class ModImportDialog {
 
   /** The song's samples against what ARAM has for them. */
   protected readonly budget = computed(() => {
-    const driver = this.drivers.driver();
-    const result = this.candidate().result;
     const used = this.brrs().reduce((sum, b) => sum + b.sample.data.length, 0);
-    if (!driver || !result?.data) {
-      return null;
-    }
-
-    const extra = this.brrs().map((b) => b.sample);
-    const samples = this.library.resolveWith(
-      result.sampleList ?? [],
-      extra,
-      result.stats?.sampleGroups,
-    );
-    const free = computeSpcLayout(
-      driver,
-      samples,
-      result.data.length,
-      result.stats?.echoBufferSize ?? 0,
-    ).freeBytes;
-    const available = Math.max(1, used + free);
-    return { used, available };
+    const extra = this.beside(this.brrs().map((b) => b.sample));
+    const free = freeAram(this.drivers, this.candidate().result, extra);
+    return free === null ? null : { used, available: Math.max(1, used + free) };
   });
 
   protected readonly channelRows = computed(() => {

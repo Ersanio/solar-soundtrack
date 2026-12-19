@@ -1,5 +1,6 @@
 /** What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called. */
 
+import type { BankErrorCode } from '@amk/import/bank';
 import type { GmFamily, DrumFamily } from '@amk/import/midi/gm';
 import type { ImportWarning, Part, SmfErrorCode } from '@amk/import/midi';
 import type { ModErrorCode } from '@amk/import/mod';
@@ -16,6 +17,12 @@ export const REFUSALS: Readonly<Record<SmfErrorCode, string>> = {
   'format-2': $localize`:@@import.refuse.format-2:import.refuse.format-2`,
   'no-tracks': $localize`:@@import.refuse.no-tracks:import.refuse.no-tracks`,
   'no-notes': $localize`:@@import.refuse.no-notes:import.refuse.no-notes`,
+};
+
+export const BANK_REFUSALS: Readonly<Record<BankErrorCode, string>> = {
+  'not-bank': $localize`:@@import.refuse.bank.not-bank:import.refuse.bank.not-bank`,
+  compressed: $localize`:@@import.refuse.bank.compressed:import.refuse.bank.compressed`,
+  empty: $localize`:@@import.refuse.bank.empty:import.refuse.bank.empty`,
 };
 
 const KIT: Readonly<Record<DrumFamily, string>> = {

@@ -15,10 +15,10 @@ true.
 
 - **It writes text, and a module's samples as PCM.** No encoder, compile, walk or player: the
   dialogs, `miditest`, `modtest`, `s3mtest`, `xmtest` and `ittest` do that with what it returns. It reads
-  `@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` for the stock instruments' ranges and the driver's pitch
+  `@amk/spc/adsr`, `@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` for a sound bank's envelopes, the stock instruments' ranges and the driver's pitch
   and volume arithmetic, and the lint boundary allows nothing more, so a module's samples are planned here (`planSample`) and encoded by the
   caller (`@amk/spc/brr-encode`).
-- **Codes, not words.** A refusal is an `SmfError`, `ModError`, `S3mError`, `XmError`, `ItError`, `UmxError` or `WavError` code, a warning an
+- **Codes, not words.** A refusal is an `SmfError`, `ModError`, `S3mError`, `XmError`, `ItError`, `UmxError`, `WavError` or `BankError` code, a warning an
   `ImportWarning` or `TrackerImportWarning`; `import-text.ts` words them under the `import` i18n group.
 - **A `.wav` is a sample, not a song** (`wav.ts`): `detectFormat` answers `null` for one, so only the Samples
   page takes it (`samples.md`).
@@ -69,11 +69,16 @@ true.
   short (`clashes`). `CHANNEL_LIMIT` and `TRACKER_CHANNEL_LIMIT` are where the number is stated. A
   MIDI hand-over between parts is the only overlap allowed, and the writer trims it as it trims one
   within a part; module channels share only where their notes never overlap at all, and a shared
-  channel is written from one merged `ChannelTicks` (`mergeChannels`). Clashes are computed once,
-  at read time, from notes that every later write's are a subset of in time.
+  channel is written from one merged `ChannelTicks` (`mergeChannels`). A module's clashes are computed
+  once, at read time, from notes that every later write's are a subset of in time. A MIDI's are asked for
+  with the bank and the drum map (`clashesOf`), since a drum hit holds its channel for as long as its
+  sound is heard (`drumRings`), never for the file's note length.
 - **A module's songs are found by its own player**, started at each order no song before has
   played (`findSongs`), so what is listed is what the writer gets. A reader plays them all once;
   choosing one is `withSong`, which sums it up again and replays nothing.
+- **No sound bank is in the repository, nor fetched.** A bank's samples are its maker's (Windows'
+  `gm.dls` is Roland's), so the porter loads their own, and `miditest` builds its banks in memory
+  (`bank-files.ts`). With `SongOptions.bank` absent or `null`, the text is what it is without the feature.
 
 ## The dialog
 
@@ -92,11 +97,23 @@ true.
   and adds the parts (or module channels) that now fit (`addWhileFits`); releasing it keeps the
   first eight by priority (`oneEach`; a module's by notes struck). While it is on, a Keep toggle is
   disabled only where it would need a ninth channel (`fits`, `fitsShared`), and each row's `#N`
-  chip is read from the written song's `channels`.
+  chip is read from the written song's `channels`. The MIDI dialog's `keep` is a `computed` over the
+  porter's choice (`chosen`, `null` while the suggestion stands) and the clashes, so a bank or a drum that
+  rings longer leaves out what no longer fits and gives it back when it does.
 - **The drum map** (`import-drums.ts`) is a write option, `SongOptions.drums`: it changes the
   instrument and pitch a GM drum key is written with, never the kit's families or its parts, which
   `GM_DRUMS` fixes at read time. It holds only what differs from stock and is kept in storage
   across imports (`solar-soundtrack.import-drums`), each entry checked as it is read.
+- **The sound bank** (`sound-bank/`, `SoundBankStore`) is one `.dls` or `.sf2`, kept in IndexedDB's
+  `banks` and read back when the dialog first opens; whether it is on and the samples an instrument may
+  take are kept in storage (`solar-soundtrack.sound-bank`). The panel shows the bank's own copyright
+  line, and with none loaded where the system keeps one (`bankLocation`), since a page cannot open it
+  by path. A part's choice of the bank's instrument is `programs`, dropped with the bank, and of a stock
+  one `instruments`; a drum put back on the drum map is in `stockDrums`, for this file only, so the
+  stored map is not touched by the bank. The room is measured with the samples empty and shared
+  (`shareRoom`), then again on the song those factors make (`factors`), as the tracker dialog does
+  for Auto; `freeAram` is the one measurement both use. Import adds each sample with what the song
+  hears of the bank's beside it, so it can be resampled later.
 - Import replaces the whole document through `EditorRequests.applyAll` with `show`, one undo step
   back to the song that was open, as `held-song-banner.ts` does.
 - Both dialogs hold the preview's transport, the ARAM bar and every message over the scrolling part
@@ -146,4 +163,8 @@ entry goes there, with its line here, in the same change.
 - **Pan mapped straight onto y** — `panOf`, `heardAt`, `yForBalance`
 - **Every sample slot its own BRR** — `copiesOf`, `sameAs`
 - **A sample's factor from a list of fractions** — `sizeStops`, `amk-resample-slider`
+- **A drum hit taken to end where the file ends it** — `drumRings`, `heardSeconds`, `stockRing`, `hitEnd`
+- **One factor for every sample of a sound bank** — `shareRoom`, `fitFactor`
+- **A sound bank's samples kept whole** — `heardFrames`, `heardSample`
+- **A bank's envelope fitted over a note's first seconds** — `adsrFor`, `FALL`
 - **A note before a silence written at the file's own length** — `soundingLength`, `WAIT_TIME`, `$F4 $02`, `q3F`

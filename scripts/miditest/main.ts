@@ -24,5 +24,6 @@ await runSections([
 	["effects", () => import("./effects")],
 	["end-to-end", () => import("./end-to-end")],
 	["sharing", () => import("./sharing")],
+	["bank", () => import("./bank")],
 	["stress", () => import("./stress")],
 ]);

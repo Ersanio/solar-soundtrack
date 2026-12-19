@@ -6,13 +6,18 @@
  */
 
 import * as shared from "../mml/channels";
+import { type DrumSounds, drumRings } from "./drum-rings";
 import { type Part, byPriority } from "./parts";
+import { type Performance, quarterTicks } from "./performance";
 
 export type { Clashes } from "../mml/channels";
 
-/** Every pair of parts that cannot share a channel, by part index. */
-export function clashes(parts: readonly Part[], slack: number): shared.Clashes {
-	return shared.clashes(parts, slack);
+/**
+ * Every pair of parts that cannot share a channel, by part index, with the kit played on `sounds`. The
+ * slack is a sixty-fourth note, the overlap the voice split allows within a part.
+ */
+export function clashes(parts: readonly Part[], performance: Performance, sounds: DrumSounds): shared.Clashes {
+	return shared.clashes(drumRings(parts, performance, sounds), quarterTicks(performance) / 16);
 }
 
 /** Part order is index order. */
@@ -46,6 +51,22 @@ export function addWhileFits(
 	limit: number,
 ): string[] {
 	return idsOf(parts, shared.addWhileFits(priorityOf(parts), indicesOf(parts, keep), clash, limit, inOrder));
+}
+
+/** `keep` where it fits on `limit` channels, and otherwise what of it does, taken in priority order. */
+export function keepWhileFits(
+	parts: readonly Part[],
+	keep: readonly string[],
+	clash: shared.Clashes,
+	limit: number,
+): string[] {
+	if (fits(parts, keep, clash, limit)) {
+		return [...keep];
+	}
+
+	const chosen = new Set(indicesOf(parts, keep));
+	const priority = priorityOf(parts).filter((at) => chosen.has(at));
+	return idsOf(parts, shared.addWhileFits(priority, [], clash, limit, inOrder));
 }
 
 /** `keep` cut to one part a channel: the first `limit` of it by priority. */

@@ -1,7 +1,7 @@
 # The editor
 
 The Angular application. Everything it compiles, assembles and plays lives in `../packages`; what is
-here is the UI, the fifteen state services, and the adapters that join CodeMirror and Web Audio to
+here is the UI, the sixteen state services, and the adapters that join CodeMirror and Web Audio to
 framework-free code.
 
 Run everything from the repository root, not from here. `npm start`, `npm run build` and
@@ -37,7 +37,7 @@ stay true of `EditorStore` and the write-back path is `.claude/rules/state-and-e
 
 | Path                    | What it is                                                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `src/app/state/`        | Fifteen `@Service()` singletons in dependency order, and the transport's clock                                        |
+| `src/app/state/`        | Sixteen `@Service()` singletons in dependency order, and the transport's clock                                        |
 | `src/app/editor/`       | The editor pane and its chrome: top bar, transport, ARAM meter, mixer, palette, CodeMirror adapter                    |
 | `src/app/editor/views/` | What the pane's tabs switch between: source, sample library, piano roll, tracker, Song Inspector, Audio Visualization |
 | `src/app/output/`       | The sidebar: the command and loop inspectors, the ARAM budget, the hex dump, diagnostics                              |
@@ -45,7 +45,7 @@ stay true of `EditorStore` and the write-back path is `.claude/rules/state-and-e
 | `src/app/shared/`       | Form controls, toggles, sections, popovers, tabs, icons, chart helpers                                                |
 | `src/app/util/`         | Formatting, IndexedDB, `clamp`                                                                                        |
 
-State flows one way: `DriverStore` → `SampleStore` → `EditorStore` → `Playback`. Eleven more sit off
+State flows one way: `DriverStore` → `SampleStore` → `EditorStore` → `Playback`. Twelve more sit off
 that spine: `ClockMeasurer`, which `EditorStore` owns and which drives the clock measurement in
 `.claude/rules/transport-and-clock.md`; `Audition`, which hangs off `EditorStore` beside `Playback` and owns the second
 `AudioContext`; `Mixer`, which holds the per-channel mutes, the solo and the output level and is
@@ -66,7 +66,8 @@ keys with one listener slot, which the piano roll or the tracker takes while it 
 which reads `EditorStore` and `Mixer` and plays the song on a worker for the Song Inspector while
 that tab is open (`.claude/rules/song-inspector.md`); `Resampler`, which resamples the library's files
 and retunes the open song with them, both through `EditorRequests` as one undo step
-(`.claude/rules/samples.md`); and `WavExport`, which reads `EditorStore` and
+(`.claude/rules/samples.md`); `SoundBankStore`, which injects nothing and holds the `.dls` or `.sf2`
+MIDI files are imported on (`.claude/rules/import.md`); and `WavExport`, which reads `EditorStore` and
 renders the whole song to a `.wav` on a worker for the top bar's Export menu.
 
 `DriverStore` loads `packages/spc/assets/driver/`. The song's ARAM load address is the slot the
@@ -229,7 +230,7 @@ every one of them is real, so the cast is a checked one.
 
 ## Persistence is optional
 
-The MML draft goes to `localStorage`; the sample library to IndexedDB via `util/idb.ts`, which
+The MML draft goes to `localStorage`; the sample library and the sound bank to IndexedDB via `util/idb.ts`, which
 resolves rather than rejects on every path. Storage is genuinely optional — private browsing, an
 exhausted quota — and must never stop someone compiling a song.
 

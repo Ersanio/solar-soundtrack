@@ -7,6 +7,8 @@
  * played on `@12`, the bongo, at a pitch.
  */
 
+import { FIRST_PERCUSSION_INSTRUMENT } from "@amk/core/hardcoded-tables";
+
 /** The sixteen GM families of eight programs each, in program order. */
 export const GM_FAMILIES = [
 	"piano",
@@ -85,10 +87,25 @@ export interface DrumMatch {
 /** What a drum key is played on: a stock drum, or any other instrument at {@link DrumMatch.key}. */
 export type DrumSound = Pick<DrumMatch, "instrument" | "key">;
 
+/** The stock instrument hand drums and toms are played on. */
+const BONGO = 12;
+
+/** The seconds each of `@21`-`@29` is heard for, to 40 dB under its loudest. */
+const DRUM_RINGS = [0.07, 0.06, 0.07, 0.13, 0.11, 0.42, 0.07, 0.07, 0.36];
+/** The bongo's at `o3 c`; a sample that plays once lasts half as long an octave up. */
+const BONGO_RING = 0.32;
+
+/** The seconds `sound` is heard for on the driver's own instruments; `Infinity` for one that is no drum. */
+export function stockRing({ instrument, key }: DrumSound): number {
+	return instrument === BONGO && key !== undefined
+		? BONGO_RING * 2 ** ((48 - key) / 12)
+		: (DRUM_RINGS[instrument - FIRST_PERCUSSION_INSTRUMENT] ?? Infinity);
+}
+
 const kick = (instrument: number): DrumMatch => ({ instrument, family: "kick-snare" });
 const cymbal = (instrument: number): DrumMatch => ({ instrument, family: "cymbals" });
 const perc = (instrument: number): DrumMatch => ({ instrument, family: "percussion" });
-const bongo = (key: number): DrumMatch => ({ instrument: 12, family: "percussion", key });
+const bongo = (key: number): DrumMatch => ({ instrument: BONGO, family: "percussion", key });
 
 /**
  * GM drum keys to stock drums. GM level 1 names keys 35-81; 27-34 and 82-87 are the GS and GM2

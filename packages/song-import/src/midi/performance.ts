@@ -20,6 +20,8 @@ export interface MidiNote {
 	velocity: number;
 	/** The program in force at the key-on. */
 	program: number;
+	/** The bank select MSB (CC0) that program was picked under: 0 for GM, a GS variation otherwise. */
+	bank: number;
 	/** The track holding the key-on, which names the part. */
 	track: number;
 }
@@ -117,6 +119,7 @@ interface Open {
 class ChannelState {
 	readonly perf: ChannelPerformance;
 	program = 0;
+	bank = 0;
 	bankMsb = 0;
 	sustain = false;
 	rpnMsb = NO_RPN;
@@ -196,6 +199,7 @@ class ChannelState {
 			key: this.drums ? key : key + this.coarseTune,
 			velocity,
 			program: this.program,
+			bank: this.bank,
 			track,
 		};
 		this.perf.notes.push(note);
@@ -349,6 +353,7 @@ export function perform(smf: Smf): Performance {
 				break;
 			case 0xc0:
 				state.program = event.data1;
+				state.bank = state.bankMsb;
 				if (state.bankMsb === 127) {
 					state.xgDrums = true;
 				}

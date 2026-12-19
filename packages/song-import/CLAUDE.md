@@ -6,11 +6,11 @@ other `.spc` rips are meant to join them as readers beside `midi/`, `mod/`, `s3m
 trusting its name.
 
 Depends on `@amk/core` (the MML spellers' tables, `DEFAULT_TRANSPOSE`, the velocity table) and on
-`@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` (the driver's stock instruments, where each stops
-playing true, and the volume it plays a note at), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
+`@amk/spc/adsr`, `@amk/spc/instruments`, `@amk/spc/pitch` and `@amk/spc/volume` (the envelope a sound bank's is
+fitted to, the driver's stock instruments, where each stops playing true, and the volume it plays a note at), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
 PCM of each sample planned for BRR; encoding, compiling, walking and playing the result is the
 caller's. It returns **codes and values, never words**: a refusal is an `SmfError`, `ModError`,
-`S3mError`, `XmError`, `ItError`, `UmxError` or `WavError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
+`S3mError`, `XmError`, `ItError`, `UmxError`, `WavError` or `BankError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
 
 | Module                   | What it is                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -20,8 +20,17 @@ caller's. It returns **codes and values, never words**: a refusal is an `SmfErro
 | `midi/performance.ts`    | Every track merged onto one time line: notes and GM controller curves                                              |
 | `midi/parts.ts`          | A channel split into parts that play one note at a time                                                            |
 | `midi/channels.ts`       | `mml/channels.ts`'s packing by part id and part order                                                              |
+| `midi/drum-rings.ts`     | How long each hit of a kit is heard, on the bank or on SMW's drums                                                 |
+| `midi/clock.ts`          | File ticks in seconds, and back                                                                                    |
 | `midi/gm.ts`             | GM programs and drum keys matched to the stock instruments and drums                                               |
 | `midi/write-mml.ts`      | The parts kept, written as an `#amk 4` song                                                                        |
+| `midi/bank-voices.ts`    | The sound bank's samples the kept parts play, each a custom instrument                                             |
+| `bank.ts`                | `readSoundBank`: a DLS or an SF2 read into one model                                                               |
+| `bank/dls.ts`            | The DLS reader                                                                                                     |
+| `bank/sf2.ts`            | The SF2 reader                                                                                                     |
+| `bank/envelope.ts`       | A bank's envelope as the nearest ADSR bytes                                                                        |
+| `bank/ring.ts`           | How long a bank's sound is heard, from its sample and envelope                                                     |
+| `bank/fit.ts`            | What a song hears of a sample, and the room shared between samples                                                 |
 | `mml/lengths.ts`         | Note and rest lengths in driver ticks, spelled without AMK0200, and how long a note is written to sound its length |
 | `mml/song-text.ts`       | `t` for a BPM, `y` for a balance, ramps, text for a `#spc` tag                                                     |
 | `mml/channels.ts`        | Which voices can share a channel, and packing them onto eight                                                      |
@@ -81,13 +90,22 @@ that.
 With `share` on, parts that never sound at once take turns on one channel, so the limit is eight
 channels rather than eight parts. `mml/channels.ts` decides which may, for a tracker module's
 channels as well (Tracker modules, Writing), and `midi/channels.ts` puts it in part ids: `clashes`
-(computed once, in `readMidi`) marks two parts that cannot, and a pair clashes where a note of one would cut a note of
+marks two parts that cannot, and a pair clashes where a note of one would cut a note of
 the other short. Only a hand-over may overlap — the later note starting within a 64th of the
 earlier one's end and outlasting it, which the writer trims as it trims a legato line. A note inside
 another, two struck together, or any overlap with a drum hit is a clash. `packChannels` puts each
 kept part, in part order, on the lowest channel holding nothing it clashes with, so keeping or
 dropping one part moves as few others as it can; `fits` is whether that comes to eight or fewer.
-`suggestedShared` and `addWhileFits` take parts in the suggestion's priority while they still fit.
+`addWhileFits` takes parts in the suggestion's priority while they still fit, and `keepWhileFits` cuts a
+choice that no longer does the same way.
+
+A kit's note in the file is a trigger whose key-off says nothing of how long the drum sounds, so a hit
+holds its channel for as long as it is heard (`midi/drum-rings.ts`), never past where the writer ends
+it: the part's next hit, or a half note (`hitEnd`). On a sound bank that is measured (`heardSeconds`): the
+sample's level over time at the rate the key plays it, round its loop, under the envelope the song
+writes for it, to 40 dB under its loudest. SMW's drums are a table (`stockRing`), the bongo's by its
+key, and a drum mapped to any other instrument is held for as long as it is written. So the clashes depend on the
+bank and the drum map: the caller asks for them (`clashesOf`) with the same `SongOptions` the writer gets.
 
 The writer plans each part as it would alone — its own instrument, octave shift, folding and slides
 — and `mergePlans` lays a channel's parts out as one stream of notes: a note running into the next
@@ -141,6 +159,39 @@ point is struck again there.
 
 `miditest` pins all of it against the compiler and the walk, and a seeded busy song at every grid
 against the editor's diagnostics.
+
+## A song on a sound bank
+
+With `SongOptions.bank` a MIDI file is written on a sound bank's samples in place of the stock
+instruments; without one the text is the same to the byte as if banks did not exist. `bank.ts` reads
+a DLS (`dls.ts`) or an SF2 (`sf2.ts`, a preset's zones flattened over its instrument's) into one
+`SoundBank`: samples, and instruments of key ranges that each name a sample, a root key, a fine tune,
+a gain and an envelope. A velocity layer is the one struck at 100, a stereo pair is mixed to one, and
+compressed samples are refused. An SF2's PCM is a view of the file, so a large bank is not copied.
+
+`bank-voices.ts` plans what is played:
+
+- **An instrument** is found by program and bank-select MSB, then program alone (`findInstrument`); a
+  kit by program, then kit 0 (`kitRegion`). What the bank lacks stays on the stock set, as does a part
+  in `SongOptions.instruments` and a drum key in `stockDrums`. The five GM keys no stock drum stands in for
+  are dropped at read time, bank or not.
+- **Key ranges.** An instrument takes at most `ranges` samples (`chooseRegions`), picked over every kept
+  part's notes on it so a chord's voices share them, and each note plays the nearest. Of layers on the
+  same keys, one that lasts the instrument's longest note comes before a one-shot that runs out, then
+  the louder.
+- **A voice** is one key range, or one drum key, as a custom instrument from `@30`. `tuningFor` is asked to
+  keep the file's octaves (`octave`) and to leave `$EE` out (`fineTune: false`), which the MIDI writer does
+  not write. Drum keys on one wave share its file.
+- **Only what is heard.** A sample is cut where the longest note on it ends, and loses a loop no note
+  reaches (`heardFrames`, `heardSample`); the time is the file's with a margin for the snap grid and `t`'s
+  rounding, so a cut never falls inside a note.
+- **The envelope** is fitted by trying every decay, sustain and release against the bank's curve
+  (`adsrFor`), at the mean key struck and over the longest note on the voice, in loudness and along the
+  DSP's own steps, which end a quiet fall in silence where an exponential would go on. Its release is the DSP's own key-off, which is short.
+- **Loudness.** A range's gain scales `v`, whose square is what is heard.
+
+The caller resamples: `shareRoom` gives each sample a factor that falls with the square root of its
+length, the largest that fit, and `SongOptions.bank.factors` takes them.
 
 ## Tracker modules
 

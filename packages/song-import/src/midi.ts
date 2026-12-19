@@ -8,17 +8,26 @@
  */
 
 import type { InstrumentTables } from "@amk/spc/instruments";
-import { type Clashes, addWhileFits, clashes } from "./midi/channels";
+import { type Clashes, clashes } from "./midi/channels";
+import type { DrumSounds } from "./midi/drum-rings";
 import { type Part, splitParts, suggestedParts } from "./midi/parts";
-import { type Performance, perform, quarterTicks } from "./midi/performance";
+import { type Performance, perform } from "./midi/performance";
 import { readSmf } from "./midi/smf";
 import { CHANNEL_LIMIT, type SongOptions, type WrittenSong, writeSong } from "./midi/write-mml";
 
-export { CHANNEL_LIMIT, type ImportWarning, type SongOptions, type WrittenSong } from "./midi/write-mml";
+export {
+	CHANNEL_LIMIT,
+	type ImportWarning,
+	type SongBankSample,
+	type SongOptions,
+	type WrittenSong,
+} from "./midi/write-mml";
+export type { BankOptions } from "./midi/bank-voices";
 export { SmfError, type SmfErrorCode } from "./midi/smf";
 export type { Part } from "./midi/parts";
 export type { DrumSound } from "./midi/gm";
-export { type Clashes, addWhileFits, fits, oneEach, packChannels } from "./midi/channels";
+export { type Clashes, addWhileFits, fits, keepWhileFits, oneEach, packChannels } from "./midi/channels";
+export type { DrumSounds } from "./midi/drum-rings";
 export type { Performance } from "./midi/performance";
 
 export interface MidiImport {
@@ -30,30 +39,30 @@ export interface MidiImport {
 	drumKeys: ReadonlyMap<number, number>;
 	/** The parts kept until the porter chooses, one a channel: every instrument's first voice, then the ones that sound the most. */
 	suggested: string[];
-	/** Which parts cannot share a channel, by part index. */
-	clash: Clashes;
-	/** The parts kept when they may share: the same order, each taken while the packing fits eight channels. */
-	suggestedShared: string[];
 }
 
 /** Reads a MIDI file into parts. Throws {@link SmfError} for a file it cannot read at all. */
 export function readMidi(bytes: Uint8Array): MidiImport {
 	const performance = perform(readSmf(bytes));
 	const { parts, unmappedDrums, drumKeys } = splitParts(performance);
-	// A sixty-fourth note, the overlap a hand-over may have, as the voice split allows within a part.
-	const clash = clashes(parts, quarterTicks(performance) / 16);
 	return {
 		performance,
 		parts,
 		unmappedDrums,
 		drumKeys,
 		suggested: suggestedParts(parts, CHANNEL_LIMIT),
-		clash,
-		suggestedShared: addWhileFits(parts, [], clash, CHANNEL_LIMIT),
 	};
+}
+
+/**
+ * Which parts cannot share a channel, by part index. It moves with the sounds the kit is played on, since
+ * a hit holds its channel for as long as it is heard.
+ */
+export function clashesOf(midi: MidiImport, sounds: DrumSounds): Clashes {
+	return clashes(midi.parts, midi.performance, sounds);
 }
 
 /** Writes the import as an `#amk 4` song. */
 export function writeMidi(midi: MidiImport, options: SongOptions, tables: InstrumentTables | null): WrittenSong {
-	return writeSong(midi.performance, midi.parts, midi.clash, midi.unmappedDrums, options, tables);
+	return writeSong(midi.performance, midi.parts, midi.unmappedDrums, options, tables);
 }

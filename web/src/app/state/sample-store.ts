@@ -25,6 +25,9 @@ import { type StoreName, del, loadAll, put, storageFailure } from '../util/idb';
 import { readStored, writeStored } from '../util/storage';
 import { DriverStore } from './driver-store';
 
+/** The stores of the database that hold the library. */
+type LibraryStore = Exclude<StoreName, 'banks'>;
+
 /** Envelope resolution. Wide enough to read, small enough to keep in a signal. */
 const WAVEFORM_BUCKETS = 160;
 
@@ -554,7 +557,7 @@ export class SampleStore {
   }
 
   /** What each store holds, by the values last written to it. */
-  private saved: Record<StoreName, Map<string, unknown>> = {
+  private saved: Record<LibraryStore, Map<string, unknown>> = {
     samples: new Map(),
     originals: new Map(),
   };
@@ -572,7 +575,7 @@ export class SampleStore {
     this.storageError.set(storageFailure());
   }
 
-  private async mirror(store: StoreName, now: ReadonlyMap<string, unknown>): Promise<void> {
+  private async mirror(store: LibraryStore, now: ReadonlyMap<string, unknown>): Promise<void> {
     const saved = this.saved[store];
     for (const name of [...saved.keys()]) {
       if (!now.has(name)) {

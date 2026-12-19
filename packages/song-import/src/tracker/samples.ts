@@ -10,7 +10,6 @@
  */
 
 import { DSP_PITCH_LIMIT, SEMITONE, setPitchWide } from "@amk/spc/pitch";
-import type { TrackerSample } from "./model";
 
 const BLOCK = 16;
 /** Zero crossings either side of the sinc's centre. */
@@ -157,7 +156,7 @@ export const LOWEST_FACTOR = 0.05;
  * none does. A loop's rounding makes the size step rather than slide, so it is bisected.
  */
 export function fitFactor(
-	samples: readonly TrackerSample[],
+	samples: readonly SampleShape[],
 	room: number,
 	bytes: (frames: number, loops: boolean) => number,
 ): number {
@@ -195,9 +194,31 @@ export interface Tuning {
 	baseKey: number;
 }
 
+/** A tuning tried: how many keys it cannot play, and how far out its worst one is, in cents. */
+interface Choice extends Tuning {
+	outside: number;
+	error: number;
+}
+
+function beats(choice: Choice, best: Choice | null): boolean {
+	return (
+		best === null || choice.outside < best.outside || (choice.outside === best.outside && choice.error < best.error)
+	);
+}
+
 /** The register value the reference note needs from a sample of `baseHz` resampled by `factor`. */
 export function baseRegister(factor: number, baseHz: number): number {
 	return (baseHz * factor * UNITY_REGISTER) / DSP_HZ;
+}
+
+/** How much worse, in cents, a tuning may play its worst note and still be kept for its {@link TuningOptions.octave}. */
+const OCTAVE_CENTS = 6;
+
+export interface TuningOptions {
+	/** The `baseKey` to keep where it plays as many notes and none much worse, so the song reads in the octaves it was written in. */
+	octave?: number;
+	/** Whether the channel's `$EE` will lift the notes; off for a writer that writes none. */
+	fineTune?: boolean;
 }
 
 /**
@@ -211,9 +232,17 @@ export function baseRegister(factor: number, baseHz: number): number {
  * multiplier a little flat is as good as exact once the channel's fine tune lifts it. A choice that
  * leaves notes outside o1 c to o6 a, or past the DSP's fourteen bits, loses to one that does not.
  */
-export function tuningFor(factor: number, baseHz: number, low: number, high: number): Tuning {
+export function tuningFor(
+	factor: number,
+	baseHz: number,
+	low: number,
+	high: number,
+	options: TuningOptions = {},
+): Tuning {
 	const wanted = baseRegister(factor, baseHz);
-	let best: (Tuning & { outside: number; error: number }) | null = null;
+	const reach = options.fineTune === false ? 0 : FINE_TUNE_CENTS;
+	let best: Choice | null = null;
+	let kept: Choice | null = null;
 	for (let baseKey = 0; baseKey <= HIGHEST_KEY; baseKey += 12) {
 		const ideal = (wanted / setPitchWide(baseKey * SEMITONE, 1, 0)) * 256;
 		for (const total of [Math.floor(ideal) - 1, Math.floor(ideal), Math.ceil(ideal), Math.ceil(ideal) + 1]) {
@@ -240,18 +269,27 @@ export function tuningFor(factor: number, baseHz: number, low: number, high: num
 			}
 
 			// The worst note once the shift that centres the spread is applied, as far as `$EE` reaches.
-			const shift = Math.min(FINE_TUNE_CENTS, Math.max(0, -(flattest + sharpest) / 2));
+			const shift = Math.min(reach, Math.max(0, -(flattest + sharpest) / 2));
 			const error = sharpest === -Infinity ? 0 : Math.max(Math.abs(flattest + shift), Math.abs(sharpest + shift));
 
-			if (best === null || outside < best.outside || (outside === best.outside && error < best.error)) {
-				best = { multiplier, sub, baseKey, outside, error };
+			const choice = { multiplier, sub, baseKey, outside, error };
+			if (beats(choice, best)) {
+				best = choice;
+			}
+
+			if (baseKey === options.octave && beats(choice, kept)) {
+				kept = choice;
 			}
 		}
 	}
 
-	return best
-		? { multiplier: best.multiplier, sub: best.sub, baseKey: best.baseKey }
-		: { multiplier: 1, sub: 0, baseKey: 36 };
+	if (best === null) {
+		return { multiplier: 1, sub: 0, baseKey: 36 };
+	}
+
+	const { multiplier, sub, baseKey } =
+		kept && kept.outside <= best.outside && kept.error <= best.error + OCTAVE_CENTS ? kept : best;
+	return { multiplier, sub, baseKey };
 }
 
 /** Whether a key, from o1 c, plays true under the tuning: its register below the DSP's fourteen bits. */

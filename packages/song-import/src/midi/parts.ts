@@ -32,6 +32,8 @@ export interface Part {
 	notes: PartNote[];
 	/** The program most of the part's notes are played with. */
 	program: number;
+	/** The bank most of that program's notes were picked under. */
+	bank: number;
 	/** The stock instrument that program matches; a kit's parts carry their first drum. */
 	instrument: number;
 	name: string | null;
@@ -49,6 +51,14 @@ export interface Split {
 	unmappedDrums: number;
 	/** The hits on each kit key a stock drum stands in for, by GM key. */
 	drumKeys: Map<number, number>;
+}
+
+/** The longest a kit's hit is written, in quarter notes. */
+export const HIT_QUARTERS = 2;
+
+/** When hit `i` of a kit part is written to end: at the part's next one, or {@link HIT_QUARTERS} on. */
+export function hitEnd(notes: readonly PartNote[], i: number, quarter: number): number {
+	return Math.min(notes[i + 1]?.start ?? Infinity, notes[i].start + HIT_QUARTERS * quarter);
 }
 
 const FAMILY_ORDER: readonly DrumFamily[] = ["kick-snare", "cymbals", "percussion"];
@@ -205,6 +215,7 @@ function part(
 		voices,
 		notes,
 		program,
+		bank: mostCommon(notes.filter((note) => note.program === program).map((note) => note.bank)),
 		instrument: channel.drums ? (notes[0].drum?.instrument ?? 21) : GM_PROGRAMS[program],
 		name: channel.name,
 		noteCount: notes.length,

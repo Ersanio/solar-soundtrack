@@ -1,6 +1,7 @@
 /**
  * A minimal key/value store over IndexedDB, for the sample library: the files, and beside them the
- * records of the samples that have an original to be resampled from.
+ * records of the samples that have an original to be resampled from. The sound bank MIDI files are
+ * imported on is kept here too.
  *
  * `localStorage` holds the MML draft (`editor-store.ts`) because it is a
  * string. Samples are binary and can run to hundreds of kilobytes each, which
@@ -15,10 +16,10 @@
  */
 
 const DB_NAME = 'solar-soundtrack';
-const DB_VERSION = 2;
-const STORES = ['samples', 'originals'] as const;
+const DB_VERSION = 3;
+const STORES = ['samples', 'originals', 'banks'] as const;
 
-/** `samples` holds each file's bytes, `originals` a `SampleRecord` for each resampled one. */
+/** `samples` holds each file's bytes, `originals` a `SampleRecord` for each resampled one, `banks` the sound bank. */
 export type StoreName = (typeof STORES)[number];
 
 let opening: Promise<IDBDatabase | null> | undefined;
@@ -129,8 +130,9 @@ export async function loadAll(name: StoreName): Promise<Map<string, unknown>> {
   return out;
 }
 
-export async function put(name: StoreName, key: string, value: unknown): Promise<void> {
-  await run(name, 'readwrite', (store) => store.put(value, key));
+/** Whether `value` was stored. */
+export async function put(name: StoreName, key: string, value: unknown): Promise<boolean> {
+  return (await run(name, 'readwrite', (store) => store.put(value, key))) !== null;
 }
 
 export async function del(name: StoreName, key: string): Promise<void> {

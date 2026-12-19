@@ -4,7 +4,16 @@ import "../localize";
 import { compiler } from "@amk/compiler";
 import { DEFAULT_TRANSPOSE } from "@amk/core/hardcoded-tables";
 import type { CompileResult, Diagnostic } from "@amk/core/types";
-import { type MidiImport, type SongOptions, type WrittenSong, readMidi, writeMidi } from "@amk/import/midi";
+import {
+	CHANNEL_LIMIT,
+	type MidiImport,
+	type SongOptions,
+	type WrittenSong,
+	addWhileFits,
+	clashesOf,
+	readMidi,
+	writeMidi,
+} from "@amk/import/midi";
 import { loadDriver } from "@amk/spc/driver";
 import { readInstrumentTables } from "@amk/spc/instruments";
 import { type SongTimeline, type WalkNote, unreachableChannels, walkSong } from "@amk/spc/song-walk";
@@ -133,9 +142,10 @@ export interface Song {
 	diagnostics: Diagnostic[];
 }
 
-/** `text` compiled, walked and diagnosed as the editor holds it. */
-export function song(text: string): Song {
-	const result = compiler.compile({ source: text, aramAddress: ARAM, options: OPTIONS });
+/** `text` compiled with the files `extra` names beside the stock samples, walked and diagnosed as the editor holds it. */
+export function song(text: string, extra: readonly string[] = []): Song {
+	const options = { ...OPTIONS, sampleNames: [...OPTIONS.sampleNames, ...extra] };
+	const result = compiler.compile({ source: text, aramAddress: ARAM, options });
 	const index = tokenize(text);
 	const timeline = result.data ? walkSong(result.data, ARAM) : null;
 	return {
@@ -162,6 +172,12 @@ export interface Imported {
 	song: Song;
 }
 
+/** The parts the dialog suggests with sharing on: in priority order, each taken while the packing fits. */
+export function suggestedShared(midi: MidiImport, { bank, drums }: Partial<SongOptions> = {}): string[] {
+	const clash = clashesOf(midi, { bank: bank ?? null, drums: drums ?? new Map() });
+	return addWhileFits(midi.parts, [], clash, CHANNEL_LIMIT);
+}
+
 /**
  * Reads `bytes`, writes the suggested parts at a 1/64 grid (or as `options` says), and compiles the
  * song. With `share` and no `keep`, the parts suggested for sharing are kept.
@@ -172,7 +188,7 @@ export function imported(bytes: Uint8Array, options: Partial<SongOptions> = {}):
 		midi,
 		{
 			grid: 3,
-			keep: options.share ? midi.suggestedShared : midi.suggested,
+			keep: options.share ? suggestedShared(midi, options) : midi.suggested,
 			instruments: new Map(),
 			drums: new Map(),
 			echo: true,
@@ -183,7 +199,8 @@ export function imported(bytes: Uint8Array, options: Partial<SongOptions> = {}):
 		},
 		TABLES,
 	);
-	return { midi, written, song: song(written.text) };
+	const files = written.samples.map((sample) => sample.name);
+	return { midi, written, song: song(written.text, files) };
 }
 
 export function codes(built: Song): string[] {

@@ -1,5 +1,6 @@
 /**
- * A MIDI performance written out as an `#amk 4` song on the stock instruments, each kept part on a
+ * A MIDI performance written out as an `#amk 4` song on the stock instruments, or on a sound bank's
+ * samples as custom ones, each kept part on a
  * channel of its own or, where the porter lets them, sharing one with parts it never overlaps.
  *
  * Time is the file's quarter note made AddmusicK's 48 ticks, snapped to the porter's grid. Every
@@ -34,9 +35,10 @@ import { highestTrue } from "@amk/spc/pitch";
 import { audibleVolume } from "@amk/spc/volume";
 import { FULL_GATE, soundingLength, spellRestTicks, spellTicks } from "../mml/lengths";
 import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
+import { type BankOptions, type BankVoice, planBank, withVoices } from "./bank-voices";
 import { type DrumSound, GM_PROGRAMS } from "./gm";
-import { type Clashes, packChannels } from "./channels";
-import type { Part, PartNote } from "./parts";
+import { clashes, packChannels } from "./channels";
+import { HIT_QUARTERS, type Part, type PartNote } from "./parts";
 import { type ChannelPerformance, type Performance, type Point, quarterTicks, valueAt } from "./performance";
 
 /** What the writer was asked for. */
@@ -47,7 +49,7 @@ export interface SongOptions {
 	keep: readonly string[];
 	/** Let parts that never sound at once share a channel; otherwise each part has one. */
 	share: boolean;
-	/** A stock instrument chosen for a melodic part in place of its program's. */
+	/** A stock instrument chosen for a melodic part in place of its program's, or of the bank's. */
 	instruments: ReadonlyMap<string, number>;
 	/** The sound the porter chose for a GM drum key in place of `GM_DRUMS`'; the kit's families stay GM's. */
 	drums: ReadonlyMap<number, DrumSound>;
@@ -57,6 +59,18 @@ export interface SongOptions {
 	loop: "markers" | "song";
 	/** The title when the file has none: the file's own name. */
 	fallbackTitle: string | null;
+	/** The sound bank the parts are played on; without one they are on the stock instruments. */
+	bank?: BankOptions | null;
+}
+
+/** A sample of the bank the song plays, as the caller must plan and encode it. */
+export interface SongBankSample {
+	/** Into the bank's samples. */
+	index: number;
+	name: string;
+	factor: number;
+	/** How much of it the song plays, as `heardSample` takes it. */
+	frames: number | null;
 }
 
 /** Something the writer changed to make the song fit, for the porter to read. */
@@ -74,6 +88,8 @@ export interface WrittenSong {
 	warnings: ImportWarning[];
 	/** The parts written to each channel, in channel order. */
 	channels: readonly (readonly string[])[];
+	/** The bank's samples the song plays, one a file; empty for a song on the stock set. */
+	samples: readonly SongBankSample[];
 }
 
 /** AddmusicK's channels. */
@@ -251,12 +267,13 @@ function planPart(
 	songEnd: number,
 	loopAt: number | null,
 	tempoAt: (tick: number) => number,
+	voiceOf: (part: Part, note: PartNote) => BankVoice | null,
 	warnings: ImportWarning[],
 ): PartPlan {
 	const override = options.instruments.get(part.id);
 	const soundOf = (note: PartNote): DrumSound | null => (note.drum ? (options.drums.get(note.key) ?? note.drum) : null);
 	const instrumentOf = (note: PartNote): number =>
-		soundOf(note)?.instrument ?? override ?? GM_PROGRAMS[note.program] ?? 0;
+		voiceOf(part, note)?.instrument ?? soundOf(note)?.instrument ?? override ?? GM_PROGRAMS[note.program] ?? 0;
 
 	// Snap, then let no two notes start together and none run into the next.
 	interface Snapped {
@@ -284,7 +301,7 @@ function planPart(
 	for (let i = 0; i < snapped.length; i++) {
 		const next = snapped[i + 1]?.start ?? songEnd;
 		const current = snapped[i];
-		current.end = part.drums ? Math.min(next, current.start + 2 * QUARTER) : Math.min(current.end, next);
+		current.end = part.drums ? Math.min(next, current.start + HIT_QUARTERS * QUARTER) : Math.min(current.end, next);
 	}
 
 	if (merged > 0) {
@@ -305,8 +322,12 @@ function planPart(
 	// The octave shift that leaves fewest notes outside their instrument's range, and folds the rest.
 	const pitched = snapped.filter((s) => !isDrum(instrumentOf(s.note)));
 	const bendAt = (tick: number): number => Math.round(valueAt(channel.bend, tick));
-	const baseKey = (s: Snapped): number =>
-		s.note.drum ? (soundOf(s.note)?.key ?? s.note.key) : s.note.key + bendAt(s.note.start);
+	const baseKey = (s: Snapped): number => {
+		const voice = voiceOf(part, s.note);
+		return s.note.drum
+			? (voice?.key ?? soundOf(s.note)?.key ?? s.note.key)
+			: s.note.key + bendAt(s.note.start) + (voice?.offset ?? 0);
+	};
 	const outside = (octaves: number): number =>
 		pitched.filter((s) => {
 			const range = keyRange(instrumentOf(s.note), tables);
@@ -375,9 +396,10 @@ function planPart(
 			bytes.some((byte) => byte <= emitted(range.low, instrument) || byte >= emitted(range.high, instrument));
 		const modulation = edge ? 0 : valueAt(channel.modulation, startTick);
 		const pan = panOf(startTick);
+		const loudness = voiceOf(part, s.note)?.volume ?? 1;
 		const panEnd = panOf(endTick);
-		const { q, volume } = audible(velocityNybble(s.note.velocity), volumeOf(startTick), pan);
-		const endVolume = volumeOf(endTick);
+		const { q, volume } = audible(velocityNybble(s.note.velocity), Math.round(volumeOf(startTick) * loudness), pan);
+		const endVolume = Math.round(volumeOf(endTick) * loudness);
 		notes.push({
 			start: s.start,
 			end: s.end,
@@ -814,6 +836,55 @@ function trimTo(note: Written, end: number): void {
 	note.pieces = kept;
 }
 
+/**
+ * The voices the plans strike a note on, numbered afresh from `@30`: every note of a voice may have
+ * been merged away, silent or past the song's end, and an instrument nothing plays would cost its sample.
+ */
+function settleVoices(voices: readonly BankVoice[], plans: readonly ChannelPlan[]): BankVoice[] {
+	const notes = plans.flatMap((plan) => plan.notes);
+	const struck = new Set(notes.map((note) => note.instrument));
+	const used = voices.filter((voice) => struck.has(voice.instrument));
+	const numbers = new Map(used.map((voice, i) => [voice.instrument, FIRST_CUSTOM_INSTRUMENT + i]));
+	for (const note of notes) {
+		note.instrument = numbers.get(note.instrument) ?? note.instrument;
+	}
+
+	return used.map((voice, i) => ({ ...voice, instrument: FIRST_CUSTOM_INSTRUMENT + i }));
+}
+
+/** `#samples` and `#instruments` for the bank's voices, and the files they need. */
+function bankHeader(
+	voices: readonly BankVoice[],
+	options: BankOptions,
+): { lines: string[]; samples: SongBankSample[] } {
+	if (voices.length === 0 && !options.optimized) {
+		return { lines: [], samples: [] };
+	}
+
+	const files = new Map<number, SongBankSample>();
+	for (const { sample, factor, frames } of voices) {
+		if (!files.has(sample)) {
+			files.set(sample, { index: sample, name: options.sampleName(sample), factor, frames });
+		}
+	}
+
+	const samples = [...files.values()];
+	const lines = ["#samples", "{", options.optimized ? "\t#optimized" : "\t#default"];
+	lines.push(...samples.map(({ name }) => `\t"${name}"`), "}", "");
+	if (voices.length > 0) {
+		lines.push("#instruments", "{");
+		for (const v of voices) {
+			const bytes = [v.adsr1, v.adsr2, 0x7f, v.tuning.multiplier, v.tuning.sub].map((byte) => `$${hex2(byte)}`);
+			const label = v.label.replace(/["\\]/g, "");
+			lines.push(`\t"${files.get(v.sample)?.name ?? ""}" ${bytes.join(" ")} ; @${v.instrument}, ${label}`);
+		}
+
+		lines.push("}", "");
+	}
+
+	return { lines, samples };
+}
+
 /** The part's line in the song's comments. */
 function describe(part: Part): string {
 	const voice = `${part.voice + 1}/${part.voices}`;
@@ -828,7 +899,6 @@ function describe(part: Part): string {
 export function writeSong(
 	performance: Performance,
 	parts: readonly Part[],
-	clash: Clashes,
 	unmappedDrums: number,
 	options: SongOptions,
 	tables: InstrumentTables | null,
@@ -845,10 +915,9 @@ export function writeSong(
 	const time = timebase(performance, options.grid);
 	const keep = new Set(options.keep);
 	const ordered = parts.filter((p) => keep.has(p.id)).map((p) => p.id);
-	const layout = (options.share ? packChannels(parts, ordered, clash) : ordered.map((id) => [id])).slice(
-		0,
-		CHANNEL_LIMIT,
-	);
+	const shared = (): string[][] =>
+		packChannels(parts, ordered, clashes(parts, performance, { bank: options.bank ?? null, drums: options.drums }));
+	const layout = (options.share ? shared() : ordered.map((id) => [id])).slice(0, CHANNEL_LIMIT);
 	const byId = new Map(parts.map((p) => [p.id, p]));
 	const grouped = layout.map((ids) => ids.map((id) => byId.get(id)).filter((p): p is Part => p !== undefined));
 	const kept = grouped.flat();
@@ -893,6 +962,9 @@ export function writeSong(
 	const loopTick = markers ? time.snap(time.amk(markers.start)) : null;
 	const loopAt = loopTick !== null && loopTick > 0 && loopTick < songEnd ? loopTick : null;
 
+	const bank = options.bank ? planBank(kept, performance, options.instruments, options.bank) : null;
+	const ranges = bank ? withVoices(tables, bank.voices) : tables;
+	const voiceOf = bank?.voiceOf ?? (() => null);
 	const plans = grouped.map((group) =>
 		mergePlans(
 			group.map((part) => {
@@ -901,11 +973,13 @@ export function writeSong(
 					throw new Error(`part ${part.id} has no channel`);
 				}
 
-				return planPart(part, channel, options, time, tables, songEnd, loopAt, tempoAt, warnings);
+				return planPart(part, channel, options, time, ranges, songEnd, loopAt, tempoAt, voiceOf, warnings);
 			}),
 			warnings,
 		),
 	);
+
+	const header = options.bank && bank ? bankHeader(settleVoices(bank.voices, plans), options.bank) : null;
 
 	const echoMask = options.echo
 		? plans.reduce((mask, plan, index) => (plan.reverb ? mask | (1 << index) : mask), 0)
@@ -953,6 +1027,11 @@ export function writeSong(
 		"}",
 	];
 
-	const text = ["#amk 4", "", ...spc, "", body.join("\n\n"), ""].join("\n");
-	return { text, warnings, channels: plans.map((plan) => plan.parts.map((part) => part.id)) };
+	const text = ["#amk 4", "", ...(header?.lines ?? []), ...spc, "", body.join("\n\n"), ""].join("\n");
+	return {
+		text,
+		warnings,
+		channels: plans.map((plan) => plan.parts.map((part) => part.id)),
+		samples: header?.samples ?? [],
+	};
 }

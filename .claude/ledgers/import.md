@@ -62,6 +62,24 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **A sample's factor from a list of fractions** — a select of 1/1 down to 1/8 beside Auto's own
   thousandths. ARAM fills at whatever the song leaves, so the factor wanted was nearly always between two
   of them. The slider stops at each size the sample can come to (`sizeStops`).
+- **A drum hit taken to end where the file ends it** — the clashes were computed once, at read time, from
+  the file's note lengths, as a melodic part's are. A kit's key-off comes a few ticks after the hit
+  whatever it strikes, while the writer lets it ring to the next hit or a half note, so a bank's crash
+  shared a channel with a note that cut it off. Counting every hit as the half note it may be written cuts
+  nothing either, but keeps apart parts that SMW's drums, most silent within a tenth of a second, leave
+  room for. How long a hit is heard is taken from the sound it is played on (`drumRings`).
+- **One factor for every sample of a sound bank** — `fitFactor` shared one between a module's Auto samples
+  and was used for a bank's. A bank holds crash cymbals seconds long beside tones of a few hundred
+  frames, so the cymbals set the factor and every instrument was dulled for them. The factor falls with
+  the square root of a sample's length (`shareRoom`).
+- **A sound bank's samples kept whole** — every sample went in with its whole lead-in, loop and tail,
+  though a hit rings for a half note at most and many notes end before a loop starts. A large SF2 did
+  not fit at the lowest factor. Each is cut to what its longest note plays (`heardFrames`).
+- **A bank's envelope fitted over a note's first seconds** — three seconds, by level, with the DSP's fall
+  taken for an exponential. A pad that falls 6.7 dB and stays there was matched by one that went on
+  falling, 4 dB off at three seconds and silent by ten of a 42-second note. The fit runs over the
+  longest note the song holds on the voice (`adsrFor`), compares loudness, and steps the fall as the DSP
+  does (`FALL`).
 - **A note before a silence written at the file's own length** — `e32 r32` for a one-row note cut by
   `C00` at speed 3 states the module's rows and plays four ticks of six, since the driver keys off two
   ticks early. `$F4 $02` halves the loss and no more, for every channel at once, and raises `SST0512`.

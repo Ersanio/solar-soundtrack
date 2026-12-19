@@ -60,6 +60,23 @@
         <p class="text-danger text-xs">{{ problem }}</p>
       }
 
+      @if (budget(); as budget) {
+        <amk-sample-budget [used]="budget.used" [available]="budget.available" />
+      }
+
+      @if (overBudget()) {
+        <p i18n="@@import.bank.over" class="text-warn text-xs leading-relaxed">import.bank.over</p>
+      }
+
+      @if (replacing() > 0) {
+        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
+          import.mod.replaces
+          {{
+            replacing() // i18n(ph='count')
+          }}
+        </p>
+      }
+
       @if (warnings().length > 0) {
         <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
           @for (warning of warnings(); track $index) {
@@ -79,6 +96,8 @@
   } @else {
     <div class="flex flex-col gap-3">
       <p class="text-ink-muted text-xs">{{ summary() }}</p>
+
+      <amk-sound-bank-panel [(optimized)]="optimized" />
 
       <div class="flex flex-wrap items-center gap-3">
         <label class="flex items-center gap-1.5">
@@ -192,7 +211,7 @@
                       [pressed]="showDrums()"
                       (click)="showDrums.set(!showDrums())"
                     >
-                      {{ customDrums() ? text.kitCustom : text.kit }}
+                      {{ kitLabel() }}
                     </button>
                   } @else {
                     <select
@@ -200,11 +219,30 @@
                       [disabled]="!row.on"
                       (change)="setInstrument(row.id, $event)"
                     >
-                      @for (option of instrumentOptions; track option.value) {
-                        <option [value]="option.value" [selected]="option.value === row.instrument">
-                          {{ option.label }}
-                        </option>
+                      @if (bankOn()) {
+                        <optgroup [label]="text.bankGroup">
+                          @for (option of bankOptions(); track option.value) {
+                            <option
+                              [value]="option.value"
+                              [selected]="option.index === row.bankInstrument"
+                            >
+                              {{ option.label }}
+                            </option>
+                          }
+                        </optgroup>
                       }
+                      <optgroup [label]="text.stockGroup">
+                        @for (option of instrumentOptions; track option.value) {
+                          <option
+                            [value]="option.value"
+                            [selected]="
+                              row.bankInstrument === null && option.value === row.instrument
+                            "
+                          >
+                            {{ option.label }}
+                          </option>
+                        }
+                      </optgroup>
                     </select>
                   }
                 </td>
@@ -221,16 +259,14 @@
               import.drums.heading
             </h3>
             <button
-              i18n="@@import.drums.reset"
               amk-button
               size="sm"
               variant="ghost"
-              i18n-title="@@import.drums.reset.title"
-              title="import.drums.reset.title"
+              [title]="bankOn() ? text.resetBankTitle : text.resetStockTitle"
               [disabled]="!customDrums()"
               (click)="resetDrums()"
             >
-              import.drums.reset
+              {{ bankOn() ? text.resetBank : text.resetStock }}
             </button>
           </div>
 
@@ -267,10 +303,15 @@
                         class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
                         (change)="setDrumInstrument(drum.key, $event)"
                       >
+                        @if (drum.inBank) {
+                          <option [value]="bankValue" [selected]="drum.onBank">
+                            {{ text.bankGroup }}
+                          </option>
+                        }
                         @for (option of instrumentOptions; track option.value) {
                           <option
                             [value]="option.value"
-                            [selected]="option.value === drum.instrument"
+                            [selected]="!drum.onBank && option.value === drum.instrument"
                           >
                             {{ option.label }}
                           </option>
