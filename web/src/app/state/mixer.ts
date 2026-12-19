@@ -1,8 +1,25 @@
-import { Service, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Service, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 
 import type { SongTimeline } from '@amk/spc/song-walk';
+import { readStored, writeStored } from '../util/storage';
 import { EditorStore } from './editor-store';
 import { type ChannelState, channelStates, silencedMask } from './transport-view';
+
+/** The volume slider's ceiling, in percent. */
+export const VOLUME_MAX = 500;
+
+const VOLUME_DEFAULT = 150;
+
+const VOLUME_KEY = 'solar-soundtrack.volume';
+
+/** The stored level, or the default where storage holds nothing the slider could have set. */
+function readVolume(): number {
+  const stored = readStored(VOLUME_KEY);
+  // `Number('')` is 0, which would read an empty entry as silence.
+  const volume = stored ? Number(stored) : NaN;
+
+  return volume >= 0 && volume <= VOLUME_MAX ? volume : VOLUME_DEFAULT;
+}
 
 /**
  * Which channels are heard, how loudly, and which the porter has taken out.
@@ -23,13 +40,14 @@ export class Mixer {
 
   /**
    * The level both audio paths are heard at, in percent as the range input
-   * reports it. `100` is unity; the slider runs to `500`.
+   * reports it. `100` is unity; the slider runs to {@link VOLUME_MAX}. Kept
+   * in the browser, so it outlasts the page.
    *
    * One number for both, or the same note sounds at one level under the
    * playhead and another under the pointer, and only one of them moves with the
    * slider.
    */
-  readonly volume = signal(300);
+  readonly volume = signal(readVolume());
 
   /** Channels the user silenced, as a bitmask. */
   private readonly mutedMask = signal(0);
@@ -91,6 +109,11 @@ export class Mixer {
   readonly hasChannelOverrides = computed(
     () => this.mutedMask() !== 0 || this.isSoloing() || this.echoOnly(),
   );
+
+  constructor() {
+    // Sanctioned effect: mirroring the level into localStorage.
+    effect(() => writeStored(VOLUME_KEY, String(this.volume())));
+  }
 
   /** Ignored while a channel is soloed, where the mute buttons are disabled. */
   toggleMute(channel: number): void {

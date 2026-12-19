@@ -9,6 +9,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '19 December 2026',
+    items: ['The volume is remembered between visits, and starts at 150% instead of 300%'],
+  },
+  {
     date: '18 December 2026',
     items: [
       'Add resampling: Stock and imported samples can be resampled to reduce them in size and quality',

@@ -13,14 +13,11 @@ import { IconVolume } from '../../shared/icons/icon-volume';
 import { Toggle } from '../../shared/toggle/toggle';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
-import { Mixer } from '../../state/mixer';
+import { Mixer, VOLUME_MAX } from '../../state/mixer';
 import { Playback } from '../../state/playback';
 import { stopAll } from '../../state/stop-all';
 import { readStored, writeStored } from '../../util/storage';
 import { rollClock } from '../views/piano-roll/roll-clock';
-
-/** The volume slider's ceiling, in percent. */
-const VOLUME_MAX = 500;
 
 /** What the clock shows: the m:ss the song's clock gives a tick, or the tick itself. */
 type ClockFace = 'time' | 'ticks';
