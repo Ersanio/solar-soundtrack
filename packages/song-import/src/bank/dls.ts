@@ -27,6 +27,7 @@ const SRC_NONE = 0;
 const SRC_KEYNUMBER = 3;
 const DST_ATTACK = 0x206;
 const DST_DECAY = 0x207;
+const DST_RELEASE = 0x209;
 const DST_SUSTAIN = 0x20a;
 const DST_HOLD = 0x20c;
 
@@ -137,6 +138,7 @@ function envelopeOf(riff: Riff, of: Chunk): BankEnvelope | null {
 	let decay = 0;
 	let perKey = 0;
 	let level = 1;
+	let release = 0;
 	for (const block of blocks.filter((chunk) => riff.holds(chunk, 0, 8))) {
 		const first = block.start + view.getUint32(block.start, true);
 		const count = view.getUint32(block.start + 4, true);
@@ -163,6 +165,9 @@ function envelopeOf(riff: Riff, of: Chunk): BankEnvelope | null {
 					case DST_DECAY:
 						decay = seconds(scale);
 						break;
+					case DST_RELEASE:
+						release = seconds(scale);
+						break;
 					case DST_SUSTAIN:
 						level = Math.min(1, Math.max(0, scale / 65_536 / 1000));
 						break;
@@ -179,6 +184,7 @@ function envelopeOf(riff: Riff, of: Chunk): BankEnvelope | null {
 		fall: at60 > 0 ? DECAY_RANGE / at60 : Infinity,
 		fallPerKey: perKey,
 		sustain: DECAY_RANGE * (1 - level),
+		release: release > 0 ? DECAY_RANGE / release : Infinity,
 	};
 }
 

@@ -187,7 +187,13 @@ compressed samples are refused. An SF2's PCM is a view of the file, so a large b
   rounding, so a cut never falls inside a note.
 - **The envelope** is fitted by trying every decay, sustain and release against the bank's curve
   (`adsrFor`), at the mean key struck and over the longest note on the voice, in loudness and along the
-  DSP's own steps, which end a quiet fall in silence where an exponential would go on. Its release is the DSP's own key-off, which is short.
+  DSP's own steps, which end a quiet fall in silence where an exponential would go on. The DSP's key-off is a fixed fast one.
+- **A note let go rings on** where the bank's release is slow (`tailOf`, a quarter of a second or more to 40 dB
+  down): it is held into the silence after it for as long as it is heard (`ringOut`), and where the release
+  is faster than the sound's own fall, `vD,N` fades it, since the driver's squared `v` falls much as a
+  release does. The next note on the channel ends it, as does a tempo change or the loop point. It does
+  not count towards what may share a channel: a tail another part's note ends is rare, and a part left
+  out is the greater loss.
 - **Loudness.** A range's gain scales `v`, whose square is what is heard.
 
 The caller resamples: `shareRoom` gives each sample a factor that falls with the square root of its

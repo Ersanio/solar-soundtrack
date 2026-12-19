@@ -155,12 +155,12 @@ something in the directory, which load by themselves when such a file is opened.
 - `performance.ts` (500+ lines) — What a MIDI file plays: each channel's notes and controller curves, the tempo and metre maps, the loop markers and the song's names, with every track merged onto one time line.
 - `smf.ts` — A Standard MIDI File, read into its tracks of timed events.
 - `write-mml.ts` (1000+ lines) — A MIDI performance written out as an `#amk 4` song on the stock instruments, or on a sound bank's samples as custom ones, each kept part on a channel of its own or, where the porter lets them, sharing one with parts it never overlaps.
-  - `CHANNEL_LIMIT`:96 `tempoFor`:112 `velocityNybble`:117 `audible`:139 `keyRange`:151 `emitted`:162 `within`:167
-  - `timebase`:216 `barStarts`:225 `planPart`:261 `vibratoBytes`:428 `slidePieces`:443 `soundedPieces`:528
-  - `ChannelText`:550 `write`:573 `settings`:598 `qFor`:619 `instrumentFor`:627 `volumeFor`:635 `panFor`:642
-  - `vibratoFor`:649 `push`:656 `reach`:661 `flush`:674 `nextBoundary`:686 `rest`:692 `opening`:705
-  - `setOctave`:711 `note`:725 `mergePlans`:791 `trimTo`:821 `settleVoices`:843 `bankHeader`:856 `describe`:889
-  - `writeSong`:899
+  - `CHANNEL_LIMIT`:98 `tempoFor`:114 `velocityNybble`:119 `audible`:141 `keyRange`:153 `emitted`:164 `within`:169
+  - `timebase`:228 `barStarts`:237 `planPart`:273 `ringOut`:449 `vibratoBytes`:463 `slidePieces`:477
+  - `soundedPieces`:564 `ChannelText`:591 `write`:614 `settings`:639 `qFor`:660 `instrumentFor`:668
+  - `volumeFor`:676 `panFor`:683 `vibratoFor`:690 `push`:697 `reach`:702 `flush`:715 `nextBoundary`:727 `rest`:733
+  - `opening`:746 `setOctave`:752 `note`:766 `mergePlans`:837 `trimTo`:867 `settleVoices`:889 `bankHeader`:902
+  - `describe`:935 `writeSong`:945
 
 ## packages/song-import/src/mml
 
@@ -345,7 +345,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `bank-files.ts` — `miditest`: one small sound bank described once and written as a DLS and as an SF2, so the two readers are held to each other and no real bank's samples are in the repository.
 - `bank-options.ts` — `miditest`: the sound banks its sections import on, and the options that put a song on one.
-- `bank.ts` (500+ lines) — `miditest`: a song on a sound bank — a DLS and an SF2 read alike, the sample each note is played on, its pitch at the DSP, its envelope and volume, kits, and what falls back to the stock set.
+- `bank.ts` (750+ lines) — `miditest`: a song on a sound bank — a DLS and an SF2 read alike, the sample each note is played on, its pitch at the DSP, its envelope and volume, kits, and what falls back to the stock set.
 - `drums.ts` — `miditest`: drums — channel 10, a GS rhythm part and XG's drum bank read as kits, kit families split apart, every GM key played on a stock drum or the bongo, and the porter's drum map.
 - `effects.ts` — `miditest`: what a MIDI does to a note, as the driver hears it — volume, pan, velocity, each raised where the driver would play nothing, pitch bend as `$DD`, modulation as vibrato, reverb as echo, and the loop markers.
 - `end-to-end.ts` — `miditest`: a multi-track song imported whole — it compiles clean, and every note the file plays is walked at its tick and pitch.

@@ -28,6 +28,8 @@ export interface TestEnvelope {
 	fall: number;
 	/** Decibels under full. */
 	sustain: number;
+	/** Decibels a second once let go; at once where left out. */
+	release?: number;
 }
 
 export interface TestInstrument {
@@ -134,7 +136,8 @@ export function dls(bank: TestBank, tag = 1): Uint8Array {
 						"lart",
 						chunk("art1", [
 							...u32(8),
-							...u32(3),
+							...u32(e.release ? 4 : 3),
+							...(e.release ? connection(0, 0x209, time(96 / e.release)) : []),
 							...connection(0, 0x206, time(e.attack)),
 							...connection(0, 0x207, time(96 / e.fall)),
 							...connection(0, 0x20a, Math.round((1 - e.sustain / 96) * 1000 * 65_536)),
@@ -192,6 +195,7 @@ export function sf2(bank: TestBank, vorbis = false): Uint8Array {
 			// The envelope in a global zone, which every zone after it takes up.
 			ibag.push(...bagOf(igen));
 			igen.push(...gen(34, time(e.attack)), ...gen(36, time(100 / e.fall)), ...gen(37, Math.round(e.sustain * 10)));
+			igen.push(...(e.release ? gen(38, time(100 / e.release)) : []));
 		}
 
 		for (const region of instrument.regions) {

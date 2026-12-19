@@ -37,6 +37,8 @@ export interface BankEnvelope {
 	fallPerKey: number;
 	/** Decibels under full the fall stops at. */
 	sustain: number;
+	/** Decibels a second the level falls at once the key is let go; `Infinity` for at once. */
+	release: number;
 }
 
 export interface BankRegion {
@@ -92,7 +94,14 @@ export function regionHz(bank: SoundBank, region: BankRegion, semitones: number)
 }
 
 /** An envelope that sounds at full level until the key-off. */
-export const FLAT_ENVELOPE: BankEnvelope = { attack: 0, hold: 0, fall: Infinity, fallPerKey: 0, sustain: 0 };
+export const FLAT_ENVELOPE: BankEnvelope = {
+	attack: 0,
+	hold: 0,
+	fall: Infinity,
+	fallPerKey: 0,
+	sustain: 0,
+	release: Infinity,
+};
 
 /**
  * The instrument a program plays, as an index into `bank.instruments`: the variation asked for, then

@@ -75,6 +75,10 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **A sound bank's samples kept whole** — every sample went in with its whole lead-in, loop and tail,
   though a hit rings for a half note at most and many notes end before a loop starts. A large SF2 did
   not fit at the lowest factor. Each is cut to what its longest note plays (`heardFrames`).
+- **A bank's release left to the DSP's key-off** — the readers took no release, the key-off being a fixed
+  fast one, so a music box written as twelve-tick notes with a bar of silence between them was a row of
+  clicks. A note is now held into the silence for as long as its release is heard, with a `v` fade where
+  that is faster than its own fall.
 - **A bank's envelope fitted over a note's first seconds** — three seconds, by level, with the DSP's fall
   taken for an exponential. A pad that falls 6.7 dB and stays there was matched by one that went on
   falling, 4 dB off at three seconds and silent by ten of a 42-second note. The fit runs over the

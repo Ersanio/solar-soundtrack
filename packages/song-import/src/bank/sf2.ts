@@ -26,6 +26,7 @@ const GEN = {
 	hold: 35,
 	decay: 36,
 	sustain: 37,
+	release: 38,
 	keyToDecay: 40,
 	instrument: 41,
 	keyRange: 43,
@@ -47,6 +48,7 @@ const DEFAULTS: ReadonlyMap<number, number> = new Map([
 	[GEN.attack, -12000],
 	[GEN.hold, -12000],
 	[GEN.decay, -12000],
+	[GEN.release, -12000],
 	[GEN.scaleTuning, 100],
 	[GEN.root, -1],
 ]);
@@ -237,6 +239,7 @@ export function readSf2(bytes: Uint8Array): SoundBank {
 			lazySample({ name: header.name, hz: header.hz, ...loop }, () => riff.frames(smpl.start + start * 2, end - start)),
 		);
 		const decay = timecents(gen(GEN.decay));
+		const release = timecents(gen(GEN.release));
 		const stated = own(GEN.root);
 		return {
 			...keys,
@@ -253,6 +256,7 @@ export function readSf2(bytes: Uint8Array): SoundBank {
 				fall: decay > 0 ? DECAY_RANGE / decay : Infinity,
 				fallPerKey: -gen(GEN.keyToDecay) / 1200,
 				sustain: Math.min(DECAY_RANGE, Math.max(0, gen(GEN.sustain) / 10)),
+				release: release > 0 ? DECAY_RANGE / release : Infinity,
 			},
 		};
 	};

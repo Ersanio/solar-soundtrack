@@ -22,8 +22,8 @@ const REGIONS = [
 
 const ENVELOPES = [
 	undefined,
-	{ attack: 0, fall: 9, sustain: 96 },
-	{ attack: 0.1, fall: 30, sustain: 6 },
+	{ attack: 0, fall: 9, sustain: 96, release: 15 },
+	{ attack: 0.1, fall: 30, sustain: 6, release: 60 },
 	{ attack: 0.5, fall: 60, sustain: 0 },
 ];
 

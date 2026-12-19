@@ -11,9 +11,9 @@
 
 import { FIRST_CUSTOM_INSTRUMENT } from "@amk/core/hardcoded-tables";
 import type { InstrumentEntry, InstrumentTables } from "@amk/spc/instruments";
-import { adsrFor } from "../bank/envelope";
+import { adsrFor, tailOf } from "../bank/envelope";
 import { heardFrames, heardSample } from "../bank/fit";
-import { type BankRegion, type SoundBank, findInstrument, kitRegion, regionHz } from "../bank/model";
+import { type BankEnvelope, type BankRegion, type SoundBank, findInstrument, kitRegion, regionHz } from "../bank/model";
 import { type Tuning, plannedFrames, tuningFor } from "../tracker/samples";
 import { clockOf } from "./clock";
 import { type Part, type PartNote, hitEnd } from "./parts";
@@ -57,6 +57,8 @@ export interface BankVoice {
 	key: number | null;
 	/** What its notes' `v` is scaled by; the driver squares it. */
 	volume: number;
+	/** The bank's own envelope, for how its notes die away. */
+	envelope: BankEnvelope;
 }
 
 export interface BankPlan {
@@ -238,7 +240,9 @@ export function planBank(
 				drum: false,
 				baseHz: hz(region, MIDDLE - region.root),
 			});
-			strike(of, key, low - MIDDLE, high - MIDDLE, seconds(note.start, note.end));
+			const held = seconds(note.start, note.end);
+			const tail = tailOf(region.envelope, key, held)?.seconds ?? 0;
+			strike(of, key, low - MIDDLE, high - MIDDLE, held + tail);
 		}
 	}
 
@@ -277,6 +281,7 @@ export function planBank(
 			offset: tuning.baseKey - BASE_KEY,
 			key: of.drum ? 24 + tuning.baseKey : null,
 			volume: 10 ** (gain / 40),
+			envelope,
 		});
 	}
 

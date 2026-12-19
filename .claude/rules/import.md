@@ -51,7 +51,8 @@ true.
 - **A note sounds as long as its file sounds it.** The driver keys off two ticks before a note's
   written end, so both writers give one with silence after it a length reaching into the silence
   (`soundingLength`), two ticks longer at full gate or twice as long at `q2X`; the `timing` sections
-  of `modtest` and `miditest` hold the walk's `gateTicks` to the file. A MIDI kit's hit is left alone. A length read off the text is not the length heard.
+  of `modtest` and `miditest` hold the walk's `gateTicks` to the file. A MIDI kit's hit is left alone, and
+  a note on a bank whose release is slow is held on into the silence as it dies away (`tailOf`, `ringOut`). A length read off the text is not the length heard.
 - **Formats meet at the tracker model.** A format's reader and player are the only code that knows
   its units: they hand `tracker/model.ts`'s `TrackerSong` and `TrackerPlay` (pitch in semitones from
   a sample's reference note, `baseHz`, 16-bit PCM, the vibrato's and tremolo's phase step and swing)
@@ -166,5 +167,6 @@ entry goes there, with its line here, in the same change.
 - **A drum hit taken to end where the file ends it** — `drumRings`, `heardSeconds`, `stockRing`, `hitEnd`
 - **One factor for every sample of a sound bank** — `shareRoom`, `fitFactor`
 - **A sound bank's samples kept whole** — `heardFrames`, `heardSample`
+- **A bank's release left to the DSP's key-off** — `tailOf`, `ringOut`
 - **A bank's envelope fitted over a note's first seconds** — `adsrFor`, `FALL`
 - **A note before a silence written at the file's own length** — `soundingLength`, `WAIT_TIME`, `$F4 $02`, `q3F`

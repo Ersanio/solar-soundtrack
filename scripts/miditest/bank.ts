@@ -13,7 +13,9 @@ import { adsrFor } from "@amk/import/bank/envelope";
 import { type BankOptions, readMidi, writeMidi } from "@amk/import/midi";
 import { chooseRegions } from "@amk/import/midi/bank-voices";
 import { planSample, plannedFrames } from "@amk/import/tracker";
+import { parseBrr } from "@amk/spc/brr";
 import { brrDataBytes, encodeBrrWithHeadroom } from "@amk/spc/brr-encode";
+import { DSP_RATE } from "@amk/spc/fir";
 import { NOTE_MIN } from "@amk/core/hardcoded-tables";
 import { CLOCKS, decodeAdsr } from "@amk/spc/adsr";
 import type { WalkNote } from "@amk/spc/song-walk";
@@ -21,10 +23,25 @@ import { setPitchWide } from "@amk/spc/pitch";
 import { bankLocation } from "../../web/src/app/editor/import-dialog/sound-bank/bank-location";
 import { bankSampleNames } from "../../web/src/app/editor/import-dialog/sound-bank/bank-names";
 import { isRecordOf } from "../../web/src/app/editor/resample/sample-original";
+import { renderMuted } from "../audiotest/support";
 import { check, section } from "../harness";
-import { type TestBank, burst, dls, sf2, tone } from "./bank-files";
+import { song as assemble } from "../modtest/support";
+import { type TestBank, type TestEnvelope, burst, dls, sf2, tone } from "./bank-files";
 import { GM_BANK, GM_SOUNDS, allAt, onBank } from "./bank-options";
-import { type Imported, TABLES, bend, cc, imported, note, played, problems, program, smf, tempo } from "./support";
+import {
+	type Ev,
+	type Imported,
+	TABLES,
+	bend,
+	cc,
+	imported,
+	note,
+	played,
+	problems,
+	program,
+	smf,
+	tempo,
+} from "./support";
 
 const Q = 96;
 
@@ -41,7 +58,7 @@ function model(bank: SoundBank): string {
 			[i.name, i.drums, i.bank, i.program],
 			i.regions.map((r) => [
 				[r.low, r.high, r.sample, r.root, r.cents, round(r.gain)],
-				[r.envelope.attack, r.envelope.fall, r.envelope.sustain].map(round),
+				[r.envelope.attack, r.envelope.fall, r.envelope.sustain, r.envelope.release].map(round),
 			]),
 		]),
 	});
@@ -484,6 +501,95 @@ section("bank: envelopes");
 	check("a high key falls sooner where the bank says so", levelAt(high, 1) > levelAt(low, 1) + 6);
 	const slow = adsrFor({ attack: 0.5, hold: 0, fall: Infinity, fallPerKey: 0, sustain: 0 }, 60, 2);
 	check("a slow attack is kept", (slow.adsr1 & 15) < 8 && (slow.adsr1 & 15) > 0, String(slow.adsr1 & 15));
+}
+
+section("bank: notes that ring on once let go");
+
+{
+	const sounds: [string, TestEnvelope][] = [
+		["Music box", { attack: 0, fall: 30, sustain: 96, release: 32 }],
+		["Pad", { attack: 0, fall: 60, sustain: 0, release: 40 }],
+		["Organ", { attack: 0, fall: 60, sustain: 0, release: 4800 }],
+	];
+	const bank = readSoundBank(
+		dls({
+			name: "Ringing",
+			copyright: "",
+			waves: [tone("TONE", 63, 4, 22_050)],
+			instruments: sounds.map(([name, envelope], at) => ({
+				name,
+				program: at,
+				envelope,
+				regions: [{ low: 0, high: 127, wave: 0, root: 60 }],
+			})),
+		}),
+	);
+	/** An eighth of a second on a sound, and whatever else the song holds, at 120 BPM. */
+	const ring = (sound: number, rest: readonly Ev[] = []): Imported =>
+		imported(smf([[tempo(0, 120), program(0, 0, sound), ...note(0, 0, 60, Q / 4), ...rest]]), { bank: onBank(bank) });
+	const gates = (on: Imported): number[] => played(on.song, 0).map((n) => n.gateTicks);
+
+	// 36.25 dB are left to fall at 32 a second, 1.13 seconds: 109 ticks past the note's own 12.
+	const box = ring(0);
+	check("a struck sound is held for as long as it rings", Math.abs(gates(box)[0] - 119) <= 3, gates(box).join());
+	check("with no fade, its own fall being as fast", !/v\d+,/.test(box.written.text), box.written.text);
+	check("an organ stops where the file stops it", gates(ring(2))[0] === 12, gates(ring(2)).join());
+
+	const next = ring(0, note(Q, 0, 60, Q / 4));
+	check(
+		"a note rings no further than the next",
+		played(next.song, 0)[1].tick === 48 && gates(next)[0] >= 46,
+		gates(next).join(),
+	);
+	const change = ring(0, [tempo(Q, 90)]);
+	check("nor past a tempo change", gates(change)[0] <= 48 && gates(change)[0] >= 46, gates(change).join());
+
+	const pad = ring(1, note(8 * Q, 0, 60, Q / 4));
+	const volumes = [...pad.written.text.matchAll(/\bv(\d+)(?:,(\d+))?/g)].map((m) => m[2] ?? m[1]);
+	check("a held sound fades to nothing instead", volumes[1] === "0", volumes.join());
+	check("and the next note has its volume back", volumes[2] === volumes[0], volumes.join());
+	const cut = ring(1, note(Q, 0, 60, Q / 4));
+	const part = [...cut.written.text.matchAll(/\bv\d+,(\d+)/g)].map((m) => Number(m[1]));
+	check("a fade a note cuts short stops part of the way", part[0] > 0 && part[0] < Number(volumes[0]), part.join());
+	for (const on of [box, next, change, pad, cut]) {
+		check("and raises nothing", problems(on.song).length === 0, problems(on.song).join("; "));
+	}
+
+	// Rendered: what the DSP makes of each, against the release, from the tick the file lets go.
+	for (const [sound, at, within] of [
+		[0, 0.25, 3],
+		[0, 0.75, 6],
+		[1, 0.25, 5],
+		[1, 0.5, 6],
+	] as const) {
+		const { written } = ring(sound);
+		const { spc } = assemble(
+			written.text,
+			written.samples.map((sample) => {
+				const plan = planSample(heardSample(bank.samples[sample.index], sample.frames), sample.factor);
+				return parseBrr(sample.name, encodeBrrWithHeadroom(plan.pcm, plan.loopStart).bytes);
+			}),
+		);
+		if (typeof spc === "string") {
+			check("a ringing note assembles", false, spc);
+			continue;
+		}
+
+		const audio = renderMuted(spc, 0, DSP_RATE * 2, () => 0);
+		const level = (from: number): number => {
+			const frames = audio.subarray(Math.round(from * DSP_RATE) * 2, Math.round((from + 0.02) * DSP_RATE) * 2);
+			return 10 * Math.log10(frames.reduce((sum, value) => sum + value ** 2, 1) / frames.length);
+		};
+
+		const start = audio.findIndex((value) => Math.abs(value) > 200) / 2 / DSP_RATE;
+		const fell = level(start + 0.125) - level(start + 0.125 + at);
+		const wanted = (sounds[sound][1].release ?? 0) * at;
+		check(
+			`${sounds[sound][0]} falls as its release does, ${at} seconds on`,
+			Math.abs(fell - wanted) <= within,
+			`${fell.toFixed(1)} / ${wanted}`,
+		);
+	}
 }
 
 section("bank: kits");

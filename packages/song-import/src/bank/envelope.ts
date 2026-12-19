@@ -4,7 +4,7 @@
  * The DSP falls to one of eight levels at one of eight rates and goes on from there at one of 32, so
  * no rule turns a decay time and a sustain level into the three fields well: every combination is
  * held to the bank's curve over as long as the song holds a note on it and the nearest kept. The
- * key-off is the DSP's own fast release, so the bank's is not used.
+ * DSP's key-off is a fixed fast release, so a bank's slower one is the writer's to make ({@link tailOf}).
  */
 
 import { CLOCKS, ENVELOPE_MAX, type Envelope, attackSeconds, encodeAdsr } from "@amk/spc/adsr";
@@ -52,9 +52,41 @@ export function levelAfter({ decay, sustain, release }: Envelope, seconds: numbe
 	return LEVELS[Math.min(LEVELS.length - 1, Math.floor(step))];
 }
 
+/** An envelope up to the key-off, which is all the DSP's bytes can say of it. */
+type Held = Omit<BankEnvelope, "release">;
+
+/** Decibels a second the envelope falls at on MIDI key `key`. */
+const fallOn = ({ fall, fallPerKey }: Held, key: number): number => fall / 2 ** (fallPerKey * (key - 60));
+
+/** A note's end as a bank plays it. */
+export interface Tail {
+	/** How long it is still heard once let go. */
+	seconds: number;
+	/** Decibels a second the release takes off over what the note, held on, would lose by itself. */
+	extra: number;
+}
+
+/** Decibels under its loudest a note is taken to be gone at. */
+const GONE = 40;
+/** The shortest tail worth writing, in seconds: a shorter one is near enough the DSP's own key-off. */
+const SHORTEST_TAIL = 0.25;
+
+/** How a note on MIDI key `key` let go after `held` seconds dies away, or `null` where it stops about at once. */
+export function tailOf(envelope: BankEnvelope, key: number, held: number): Tail | null {
+	const fall = fallOn(envelope, key);
+	const since = Math.max(0, held - envelope.attack - envelope.hold);
+	const down = envelope.sustain === 0 || since === 0 ? 0 : Math.min(envelope.sustain, fall * since);
+	const seconds = (GONE - down) / envelope.release;
+	if (seconds < SHORTEST_TAIL) {
+		return null;
+	}
+
+	return { seconds, extra: Math.max(0, envelope.release - (down < envelope.sustain ? fall : 0)) };
+}
+
 /** The bank's loudness from the end of the attack, at each of `times`. */
-function wantedLoudness(envelope: BankEnvelope, key: number, times: readonly number[]): number[] {
-	const fall = envelope.fall / 2 ** (envelope.fallPerKey * (key - 60));
+function wantedLoudness(envelope: Held, key: number, times: readonly number[]): number[] {
+	const fall = fallOn(envelope, key);
 	return times.map((t) => {
 		const since = t - envelope.hold;
 		const down = since <= 0 || envelope.sustain === 0 ? 0 : Math.min(envelope.sustain, fall * since);
@@ -80,7 +112,7 @@ function nearestAttack(seconds: number): number {
  * The ADSR bytes nearest `envelope` on notes at MIDI key `key` held for up to `seconds`. A fall a little
  * fast is inaudible on a short note and silence on a long one, so the longest is what is fitted.
  */
-export function adsrFor(envelope: BankEnvelope, key: number, seconds: number): { adsr1: number; adsr2: number } {
+export function adsrFor(envelope: Held, key: number, seconds: number): { adsr1: number; adsr2: number } {
 	// Closer together at the start, where an envelope moves the most.
 	const times = Array.from({ length: INSTANTS }, (_, i) => Math.max(seconds, SHORTEST) * ((i + 1) / INSTANTS) ** 2);
 	const wanted = wantedLoudness(envelope, key, times);

@@ -27,12 +27,14 @@ import {
 	NSPC_VELOCITY_OFFSET,
 	TICKS_PER_WHOLE,
 	VELOCITY_VALUES,
+	WAIT_TIME,
 } from "@amk/core/hardcoded-tables";
 import { hex2 } from "@amk/core/hex";
 import { octaveFor, spellNote } from "@amk/core/mml-text";
 import type { InstrumentTables } from "@amk/spc/instruments";
 import { highestTrue } from "@amk/spc/pitch";
 import { audibleVolume } from "@amk/spc/volume";
+import { tailOf } from "../bank/envelope";
 import { FULL_GATE, soundingLength, spellRestTicks, spellTicks } from "../mml/lengths";
 import { simplify, tagText, tempoForBpm, yForBalance } from "../mml/song-text";
 import { type BankOptions, type BankVoice, planBank, withVoices } from "./bank-voices";
@@ -180,6 +182,14 @@ interface Piece {
 	start: number;
 	length: number;
 	slide: { duration: number; target: number } | null;
+	/** What is left of the volume at the end of the piece, where it fades. */
+	fade?: number;
+}
+
+/** A note ringing on past its end: for how long, and over how long a fade would silence it (`Infinity` for none). */
+interface RingOut {
+	ticks: number;
+	fade: number;
 }
 
 /** One note as the channel will write it. */
@@ -192,6 +202,8 @@ interface Written {
 	pieces: Piece[];
 	/** A kit's hit, which rings to the next one and so has no end to keep. */
 	kit: boolean;
+	/** How it rings on into the silence after it, in ticks; `null` where it stops at its end. */
+	tail: RingOut | null;
 	/** The `q`'s velocity nybble. */
 	q: number;
 	volume: number;
@@ -396,7 +408,8 @@ function planPart(
 			bytes.some((byte) => byte <= emitted(range.low, instrument) || byte >= emitted(range.high, instrument));
 		const modulation = edge ? 0 : valueAt(channel.modulation, startTick);
 		const pan = panOf(startTick);
-		const loudness = voiceOf(part, s.note)?.volume ?? 1;
+		const voice = voiceOf(part, s.note);
+		const loudness = voice?.volume ?? 1;
 		const panEnd = panOf(endTick);
 		const { q, volume } = audible(velocityNybble(s.note.velocity), Math.round(volumeOf(startTick) * loudness), pan);
 		const endVolume = Math.round(volumeOf(endTick) * loudness);
@@ -407,6 +420,7 @@ function planPart(
 			key,
 			pieces,
 			kit: part.drums,
+			tail: voice && !part.drums ? ringOut(voice, s.note.key, length, tempoAt(s.end)) : null,
 			q,
 			volume,
 			volumeEnd: endVolume === 0 ? 0 : (audibleVolume(velocityOf(q), endVolume, MASTER, panEnd) ?? endVolume),
@@ -424,10 +438,30 @@ function planPart(
 	return { part, notes, reverb };
 }
 
+/** Driver ticks a second at a `t`. */
+const ticksPerSecond = (tempo: number): number => (500 * (tempo + 1)) / 256;
+
+/**
+ * How a note of `length` ticks on a bank's voice rings on. The driver squares `v`, so a straight fade to
+ * nothing falls much as a release does: 12 dB by half way and 24 by three quarters, so it is given the time
+ * the release takes to fall 30.
+ */
+function ringOut(voice: BankVoice, key: number, length: number, tempo: number): RingOut | null {
+	const rate = ticksPerSecond(tempo);
+	const tail = tailOf(voice.envelope, key, length / rate);
+	if (!tail) {
+		return null;
+	}
+
+	const ticks = Math.round(tail.seconds * rate);
+	const fade = Math.round((30 / tail.extra) * rate);
+	// A release hardly faster than the sound's own fall is left to it.
+	return tail.extra * tail.seconds < 12 ? { ticks, fade: Infinity } : { ticks: Math.min(ticks, fade, 255), fade };
+}
+
 /** `$DE`'s rate and depth for a modulation wheel value, packed as `rate << 8 | depth`. */
 function vibratoBytes(modulation: number, tempo: number): number {
-	const ticksPerSecond = (500 * (tempo + 1)) / 256;
-	const rate = Math.min(255, Math.max(1, Math.round((256 * VIBRATO_HZ) / ticksPerSecond)));
+	const rate = Math.min(255, Math.max(1, Math.round((256 * VIBRATO_HZ) / ticksPerSecond(tempo))));
 	const depth = Math.max(1, Math.round((modulation / 127) * VIBRATO_DEPTH));
 	return (rate << 8) | depth;
 }
@@ -523,7 +557,9 @@ function slidePieces(
 
 /**
  * The pieces of `note` written so that it sounds to its end with silence after it up to `limit`, the
- * tick they reach, and the gate ({@link soundingLength}). `split` is a note a tempo change ties across.
+ * tick they reach, and the gate ({@link soundingLength}). One that rings on is held into the silence for
+ * as long as it is heard, fading where its release is faster than its own fall. `split` is a note a tempo
+ * change ties across.
  */
 function soundedPieces(note: Written, limit: number, split: boolean): { pieces: Piece[]; end: number; gate: number } {
 	const length = note.end - note.start;
@@ -533,10 +569,15 @@ function soundedPieces(note: Written, limit: number, split: boolean): { pieces: 
 	}
 
 	const whole = note.pieces.length === 1 && last.slide === null && !split;
-	const { ticks, gate } = soundingLength(length, Math.max(0, limit - note.end), whole);
+	const room = Math.max(0, limit - note.end);
+	const ringing = Math.min(note.tail?.ticks ?? 0, room);
+	const { ticks, gate } =
+		ringing > WAIT_TIME ? { ticks: length + ringing, gate: FULL_GATE } : soundingLength(length, room, whole);
 	const more = ticks - length;
 	const pieces = note.pieces.slice(0, -1);
-	if (last.slide && last.length + more > ONE_FRAME) {
+	if (note.tail && ringing > WAIT_TIME && note.tail.fade !== Infinity) {
+		pieces.push(last, { start: length, length: more, slide: null, fade: Math.max(0, 1 - more / note.tail.fade) });
+	} else if (last.slide && last.length + more > ONE_FRAME) {
 		// A slide plays within one frame, so what does not fit in it is tied on.
 		pieces.push(last, { start: length, length: more, slide: null });
 	} else {
@@ -754,6 +795,11 @@ class ChannelText {
 			const at = note.start + piece.start;
 			if (index > 0) {
 				this.flush(at);
+			}
+
+			if (piece.fade !== undefined) {
+				this.volume = Math.round((this.volume ?? 0) * piece.fade);
+				this.push(`v${piece.length},${this.volume}`);
 			}
 
 			// A tempo inside a still piece splits it with a tie; inside a moving one it waits for the slide.
