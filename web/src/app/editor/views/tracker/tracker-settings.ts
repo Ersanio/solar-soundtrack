@@ -41,9 +41,9 @@ type Stored = Partial<Record<keyof TrackerSettings, unknown>>;
 
 export function readTrackerSettings(): TrackerSettings {
   const settings: TrackerSettings = {
-    // A sixteenth: a tracker module imports at two driver ticks a tracker tick
-    // and six of those a row, so its rows line up with these.
-    rowTicks: 12,
+    // A thirty-second: a tracker module imports at two driver ticks a tracker
+    // tick and six of those a row, so each of its rows is two of these.
+    rowTicks: 6,
     patternRows: 64,
     commandsAsText: false,
     follow: true,
