@@ -11,7 +11,7 @@ export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
  */
 export const CONTROL_BASE =
   'inline-flex items-center justify-center gap-1.5 rounded-sm border leading-none ' +
-  'whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
+  'whitespace-nowrap select-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Everything a button is before its size and variant. */
 export const BUTTON_BASE = `${CONTROL_BASE} transition-colors`;

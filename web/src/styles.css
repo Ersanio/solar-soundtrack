@@ -412,6 +412,13 @@ body {
   font-size: 14px;
 }
 
+/* A button's label is not text to select; layered so a utility can still override it. */
+@layer base {
+  button {
+    user-select: none;
+  }
+}
+
 /*
  * The MML editor's Go to line dialog. CodeMirror builds its field and button itself, so they take
  * the app's material here rather than by class.
