@@ -28,11 +28,15 @@ export class AramMeter {
   /** Over ARAM, by the test the budget panel colours its own free label on. */
   protected readonly overflowing = computed(() => (this.store.budget()?.overflowBytes ?? 0) > 0);
 
-  /** "n% free" on the bar, or the full over-by label once the song does not fit. */
+  /** "n% free" on the bar, or "Budget exceeded" once the song does not fit. */
   protected readonly label = computed(() => {
     const budget = this.store.budget();
-    if (!budget || budget.overflowBytes > 0) {
-      return this.store.freeLabel();
+    if (!budget) {
+      return '';
+    }
+
+    if (budget.overflowBytes > 0) {
+      return $localize`:@@topbar.aram.budget-exceeded:topbar.aram.budget-exceeded`;
     }
 
     const percent = ((budget.freeBytes / ARAM_SIZE) * 100).toFixed(0);
