@@ -352,6 +352,52 @@
   }
 }
 
+/*
+ * An amber outline with a pale highlight running round it, for a link that should catch the eye
+ * (the top bar's Docs). It is a pseudo-element masked to its rim, so it needs no ground colour,
+ * and it holds still under reduced motion.
+ */
+@property --shine-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes shine-turn {
+  to {
+    --shine-angle: 360deg;
+  }
+}
+
+@utility shine-outline {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--shine-angle),
+      var(--color-lit) 0deg 230deg,
+      oklch(from var(--color-lit) calc(l + 0.18) calc(c* 0.4) calc(h + 20)) 290deg,
+      var(--color-lit) 350deg
+    );
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    animation: shine-turn 2.5s linear infinite;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+}
+
 /* A recessed ground: a segment track, the transport's clock. */
 @utility well {
   background-color: var(--color-inset);

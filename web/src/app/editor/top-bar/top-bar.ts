@@ -1,6 +1,6 @@
 /** The top bar: the transport, the ARAM meter, the suppressed warnings, the MIDI keyboard switch, the Export menu and the import, the theme picker, the changelog and the commit link. */
 
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 
 import { detectFormat } from '@amk/import/format';
 import { Changelog } from '../../changelog/changelog';
@@ -25,8 +25,10 @@ import { ModImportDialog } from '../mod-import-dialog/mod-import-dialog';
 import { ScopeMini } from '../scope-mini/scope-mini';
 import { SuppressionsButton } from './suppressions-button/suppressions-button';
 import { TransportControls } from '../transport-controls/transport-controls';
+import { readStored, writeStored } from '../../util/storage';
 
 const REPO_URL = 'https://github.com/Ersanio/solar-soundtrack';
+const DOCS_OPENED_KEY = 'solar-soundtrack.docs-opened';
 
 /**
  * One row at `lg` and above; between 768 and 1023 the items may wrap onto a
@@ -86,6 +88,14 @@ export class TopBar {
 
   protected readonly commitUrl = `${REPO_URL}/commit/${GIT_COMMIT_SHA}`;
   protected readonly commitShort = GIT_COMMIT_SHA.slice(0, 7);
+
+  /** The Docs link shines until it is first opened, on this visit or an earlier one. */
+  protected readonly docsOpened = signal(readStored(DOCS_OPENED_KEY) === '1');
+
+  protected openedDocs(): void {
+    this.docsOpened.set(true);
+    writeStored(DOCS_OPENED_KEY, '1');
+  }
 
   /** Whether a keyboard is being listened to, which follows one being plugged in or out. */
   protected readonly midiLabel = computed(() => {
