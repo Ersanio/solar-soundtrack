@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 
 const kilobytes = (bytes: number): string => (bytes / 1024).toFixed(1);
 
-/** A bar of the ARAM a song's own samples take against what it has for them. */
+/** A bar of the ARAM a song's own samples take against what it has for them, in the colour the ARAM meter gives samples. */
 @Component({
   selector: 'amk-sample-budget',
   templateUrl: './sample-budget.html',

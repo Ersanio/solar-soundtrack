@@ -1,16 +1,19 @@
 import { Component, input, output } from '@angular/core';
 
 import { Button } from '../../../shared/button/button';
+import { ButtonGroup } from '../../../shared/button-group/button-group';
+import { IconPlay } from '../../../shared/icons/icon-play';
+import { IconStop } from '../../../shared/icons/icon-stop';
 
 /**
- * An import row's two buttons: hear the sample as it will be encoded, over hearing it as the file
+ * An import row's two buttons: hear the sample as it will be encoded, beside hearing it as the file
  * holds it. Each stops what it started.
  */
 @Component({
   selector: 'amk-sample-plays',
-  imports: [Button],
+  imports: [Button, ButtonGroup, IconPlay, IconStop],
   templateUrl: './sample-plays.html',
-  host: { class: 'flex shrink-0 flex-col gap-1' },
+  host: { class: 'block shrink-0' },
 })
 export class SamplePlays {
   readonly sounding = input.required<boolean>();

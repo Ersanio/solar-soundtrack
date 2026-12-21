@@ -1,21 +1,29 @@
-<button
-  amk-button
-  size="sm"
-  class="justify-start"
-  [title]="sounding() ? text.stop : sampleTitle()"
-  [disabled]="!playable()"
-  (click)="sample.emit()"
->
-  <span class="font-mono">{{ sounding() ? '■' : '▶' }}</span>
-  <ng-container i18n="@@samples.play.sample">samples.play.sample</ng-container>
-</button>
-<button
-  amk-button
-  size="sm"
-  class="justify-start"
-  [title]="soundingOriginal() ? text.stop : originalTitle()"
-  (click)="original.emit()"
->
-  <span class="font-mono">{{ soundingOriginal() ? '■' : '▶' }}</span>
-  <ng-container i18n="@@samples.play.original">samples.play.original</ng-container>
-</button>
+<amk-button-group>
+  <button
+    amk-button
+    size="sm"
+    icon
+    [title]="sounding() ? text.stop : sampleTitle()"
+    [disabled]="!playable()"
+    (click)="sample.emit()"
+  >
+    @if (sounding()) {
+      <amk-icon-stop class="text-accent" />
+    } @else {
+      <amk-icon-play />
+    }
+  </button>
+  <button
+    amk-button
+    size="sm"
+    [title]="soundingOriginal() ? text.stop : originalTitle()"
+    (click)="original.emit()"
+  >
+    @if (soundingOriginal()) {
+      <amk-icon-stop class="text-accent" />
+    } @else {
+      <amk-icon-play />
+    }
+    <ng-container i18n="@@samples.play.original">samples.play.original</ng-container>
+  </button>
+</amk-button-group>

@@ -1537,7 +1537,7 @@
     "samples.add-samples": "Add samples…",
     "samples.b-free-of": "{$free} B free of {$size}",
     "samples.blocks-s": "{$count} blocks · {$seconds}s · {$loop}",
-    "samples.budget": "Samples {$USED} KB of the {$AVAILABLE} KB ARAM has for them",
+    "samples.budget": "{$USED} of {$AVAILABLE} KB for samples",
     "samples.delete": "Delete",
     "samples.does-not-loop": "does not loop",
     "samples.download-all": "Download all",

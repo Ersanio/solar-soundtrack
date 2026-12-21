@@ -749,13 +749,13 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `samples.md`
 
-- `sample-budget.ts` — A bar of the ARAM a song's own samples take against what it has for them.
+- `sample-budget.ts` — A bar of the ARAM a song's own samples take against what it has for them, in the colour the ARAM meter gives samples.
 
 ## web/src/app/editor/resample/sample-plays
 
 **Rules:** `samples.md`
 
-- `sample-plays.ts` — An import row's two buttons: hear the sample as it will be encoded, over hearing it as the file holds it.
+- `sample-plays.ts` — An import row's two buttons: hear the sample as it will be encoded, beside hearing it as the file holds it.
 
 ## web/src/app/editor/sample-import-dialog
 
