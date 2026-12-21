@@ -38,8 +38,8 @@ Grep for an existing harness's name (`git grep -n brrtest`) and match every hit:
   are load-bearing in ways the name does not suggest. A split harness gets a table of section file
   to what it pins. A file under `.claude/rules/` without `paths:` loads in every session, so never
   leave it out.
-- **`.claude/skills/verify-change/SKILL.md`**: which source files the harness covers, if that
-  skill carries a table of them.
+- **`.claude/skills/verify-change/SKILL.md`**: its list of the harnesses `HARNESS_ONLY` works on, if
+  the new one is split into section files.
 - **The module's own rule or `CLAUDE.md`**, where it says which harness pins it.
 
 `scripts/tsconfig.json` includes `**/*.ts` and `eslint.config.js` covers `scripts/**/*.ts`, so

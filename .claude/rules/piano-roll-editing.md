@@ -8,7 +8,6 @@ paths:
   - 'web/src/app/editor/views/piano-roll/roll-command-move.ts'
   - 'web/src/app/editor/views/piano-roll/roll-write/**'
   - 'web/src/app/editor/views/piano-roll/percussion.ts'
-  - 'web/src/app/editor/views/piano-roll/percussion-panel/**'
   - 'scripts/pianorolltest/**'
 ---
 

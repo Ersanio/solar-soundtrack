@@ -13,7 +13,7 @@ paths:
 # Import
 
 Read before changing an importer in `@amk/import` or an Import dialog. The package's own
-`CLAUDE.md` explains each step of reading and writing a MIDI or a MOD file; this is what must stay
+`CLAUDE.md` explains each step of reading and writing each format; this is what must stay
 true.
 
 ## The package
@@ -126,7 +126,7 @@ true.
   hears of the bank's beside it, so it can be resampled later.
 - Import replaces the whole document through `EditorRequests.applyAll` with `show`, one undo step
   back to the song that was open, as `held-song-banner.ts` does.
-- Both dialogs hold the preview's transport, the ARAM bar and every message over the scrolling part
+- All three dialogs hold the preview's transport, the ARAM bar and every message over the scrolling part
   (`modalTop`), so the song can be heard from any row.
 - **The tracker dialog** (`mod-import-dialog/`), for any tracker module, is the MIDI dialog's shape on the same preview and
   candidate chain (`import-candidate.ts`), with the song's samples passed beside the library

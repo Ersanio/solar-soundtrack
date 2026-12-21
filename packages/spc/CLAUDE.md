@@ -534,9 +534,11 @@ tick count, which still runs per 32-frame block, does not notice it (`worklettes
 `AnalyserNode` hangs beside its gain rather than after it, so the spectrum reads the song and not
 the listening level.
 
-Neither thread of the worklet, nor the app's four workers, has a `$localize`, so the modules they
-load — `worklet.ts`, `protocol.ts`, `driver-state.ts`, `wasm-host.ts`, `note-audition.ts`, `render.ts` — hold no
-message and their errors are written in English in the code. Everything else here that a porter
+Neither thread of the worklet, nor the app's five workers, has a `$localize`, so nothing they call may
+build a message. The modules written for them
+— `worklet.ts`, `protocol.ts`, `driver-state.ts`, `wasm-host.ts`, `note-audition.ts`, `render.ts`, `dsp-trace.ts`, `dsp-compare.ts` — hold no
+message and their errors are written in English in the code; `dsp-trace.ts` takes only `decodeBrr` and
+`loopFrame` from `brr.ts`, which build none. Everything else here that a porter
 reads (the FIR presets, the ARAM segment labels, the GAIN mode names, the BRR and driver errors) is
 a `$localize` message written by its ID, with its English in `web/src/locale/messages.en.json`;
 the presets carry an `id` because their names are display text.

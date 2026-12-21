@@ -94,7 +94,7 @@ setting on one view goes in an `<amk-toolbar>` as that view's first child, group
 and a mode — Follow playback, Scroll the notes, All octaves, word wrap — is an
 `amk-toggle` there, a button whose lit plate is the state, rather than a checkbox. This is the point
 of the arrangement — word wrap is meaningless in the sample library, and a piano roll's zoom and snap
-will be meaningless in the source, so there is no honest way for one shared header to serve all of
+are meaningless in the source, so there is no honest way for one shared header to serve all of
 them. Host class is `flex min-h-0 min-w-0 flex-col`, as the panes' own is.
 
 **The source view is the one that is hidden rather than destroyed**, because CodeMirror holds undo

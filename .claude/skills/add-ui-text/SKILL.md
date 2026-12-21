@@ -45,7 +45,7 @@ element is added or removed, the code's placeholders must change with it.
 - A string that is compared, stored or used as a key is a key: compare `kind`, `vcmd`, an `id`,
   never `Command.name` or a label.
 - A diagnostic's message is an entry in `@amk/core/messages/`: the `add-diagnostic` skill.
-- Workers and the AudioWorklet have no `$localize`; the modules they import hold no message
+- Workers and the AudioWorklet have no `$localize`; nothing they call may build a message
   (`i18n.md`, "Packages, workers and the worklet").
 - The changelog's entries, `index.html`, MML spellings and number formatting are not marked.
 - No `aria-*`, `role` or `tabindex` text: accessibility is not supported (root `CLAUDE.md`).

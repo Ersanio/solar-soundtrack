@@ -101,7 +101,7 @@ per profile so a reload inside a steps file keeps what the steps typed:
 
 - `solar-soundtrack.draft` — the MML as plain text (`EditorStore`'s `source` reads it; with no key
   the app opens on `SAMPLE_SONG`). Written only under `--song`.
-- `solar-soundtrack.view` — the bare word `source`, `roll` or `samples` (`editor-pane.ts`). It is
+- `solar-soundtrack.view` — a bare word, one of the ids in `VIEWS` (`editor-pane.ts`). It is
   not JSON: `'"roll"'` matches no view and leaves the app on Source.
 - `solar-soundtrack.pianoroll` — JSON, read field by field by `readSettings` in
   `roll-settings.ts`, which keeps its default for any field that fails its check. The driver

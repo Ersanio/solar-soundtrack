@@ -13,9 +13,9 @@ handling, selection or toolbar.
 
 ## How it works now
 
-`piano-roll.ts` holds the song's shape and the porter's settings and calls four composables from
-its field initialisers, in dependency order: `rollView`, `rollTarget`, `rollGestures`,
-`rollPictures`. The flat `roll-*.ts` files they lean on are Angular-free so `charttest` and
+`piano-roll.ts` holds the song's shape and the porter's settings and calls five composables from
+its field initialisers, in dependency order: `rollRecord`, `rollView`, `rollTarget`, `rollGestures`,
+`rollPictures`; `rollCheckpoints` is called from the constructor. The flat `roll-*.ts` files they lean on are Angular-free so `charttest` and
 `pianorolltest` can import them. `piano-roll-architecture.md` has the reasoning; this is the map.
 
 **Camera** (`roll-view.ts`, `roll-camera.ts`, `roll-layout.ts`). `rollCamera` is a module record

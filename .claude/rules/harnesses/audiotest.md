@@ -9,7 +9,7 @@ MML → SPC → actual PCM through the real wasm host. **This is what proves the
 wrong compiler, layout, sample directory or CPUIO handshake produces silence. It pins that **muting
 happens in the DSP and the driver never sees it**: APU RAM after a muted run is byte for byte what an
 unmuted run leaves. A channel whose volume the song rewrites every tick — an `$E8` fade with a `v` and
-a `q` at the head of every pass, which used to play louder muted than unmuted — is silent, and comes
+a `q` at the head of every pass, which a mute made in the driver's registers would leak — is silent, and comes
 back mid-fade at the song's own level. A ringing note is cut and comes back mid-note. And **muting does
 not change how fast the song plays**: `$5E` is left alone, because disabling a channel makes the
 driver's main loop cheaper and a song at the one-tick-per-pass ceiling turns that into a 29% speed-up.

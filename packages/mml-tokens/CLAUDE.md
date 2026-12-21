@@ -186,7 +186,7 @@ onto its use site, so a `$F5` and a `$F1` written inside the _same_ macro share 
 neither check sees the other. The alternative — a secondary order carried on every command just for
 this — costs more than the warning is worth.
 
-`commands/in-force.ts` is the third module under that rule, and the one place where it happens to be
+`commands/in-force.ts` is under that rule too, and is the one place where it happens to be
 the whole truth rather than a compromise. It answers which commands act on a note for the piano
 roll's glyphs, and it covers only the ones that emit no bytes at all: `q` folds into each note's
 duration byte, `h` and `@21`-`@29` into the note byte itself. `parser.ts` does that folding in one
