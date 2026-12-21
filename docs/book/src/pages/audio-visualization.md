@@ -6,7 +6,7 @@ The audio visualization shows the song's spectrum, stereo field and the waveform
 
 Clicking the small waveform in the top bar also opens this tab.
 
-The [channel mixer](../components/channel-mixer.md) affects what's displayed in this page. The volume slider doesn't affect anything here, so you can turn down the volume and still read the same levels.
+The [channel mixer](../shared/channels-mixer.md) affects what's displayed in this page. The volume slider doesn't affect anything here, so you can turn down the volume and still read the same levels.
 
 ## Spectrum
 

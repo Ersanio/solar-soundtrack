@@ -8,7 +8,7 @@ The song inspector shows various visual information about the song, including th
 
 Solar Soundtrack analyzes the song and this may take up some time. There is a progress bar at the top that shows the progress. The analysis only runs whenever you switch to this tab. A song with errors can't be analyzed, so an analysis will be out of date until you fix the errors.
 
-The [channel mixer](../components/channel-mixer.md) affects the analysis. Muting a channel excludes it from everything except from the build statistics.
+The [channel mixer](../shared/channels-mixer.md) affects the analysis. Muting a channel excludes it from everything except from the build statistics.
 
 ## Summary
 

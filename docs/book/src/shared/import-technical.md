@@ -39,7 +39,7 @@ The start and end of each note are quantized to the nearest step of the `Snap` s
 | --------------------------------- | -------------------------------------------------------- |
 | Note on, note off                 | A note. See also: [Note lengths](#note-lengths)          |
 | Velocity                          | The second digit of `q`. See also: [Velocity](#velocity) |
-| Program change                    | `@`. See also: [Programs](#programs)                     |
+| Program change                    | `@`. See also: [Programs](#programs-instruments-mapping) |
 | Pitch bend at the start of a note | The note itself is written higher or lower               |
 | Pitch bend during a note          | `$DD`                                                    |
 | Polyphonic and channel aftertouch | Not supported                                            |
@@ -56,7 +56,7 @@ The start and end of each note are quantized to the nearest step of the `Snap` s
 | CC7 Volume, CC11 Expression              | Together they become `v` (Volume), which is `255 x CC7 x CC11 / 127²`. If it changes during a note, a `vD,N` (Volume fade) is used instead               |
 | CC10 Pan                                 | `y`. If it changes during a note, `$DC` (Pan fade) is used. See also: [Panning](#panning)                                                                |
 | CC64 Sustain pedal                       | Notes last until the pedal is released                                                                                                                   |
-| CC91 Reverb                              | Turns on echo for the channel if it's 16 or higher at the start of a note. See also: [Echo](#echo)                                                       |
+| CC91 Reverb                              | Turns on echo for the channel if it's 16 or higher at the start of a note. See also: [Echo](#echo-cc91)                                                  |
 | CC111                                    | Loop point                                                                                                                                               |
 | CC120 All sound off, CC123 All notes off | Ends the notes                                                                                                                                           |
 | CC121 Reset all controllers              | Resets expression, modulation, pitch bend and the sustain pedal                                                                                          |

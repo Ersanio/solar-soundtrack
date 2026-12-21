@@ -88,7 +88,7 @@ Solar Soundtrack memorizes the original samples as well, so you can always resam
 
 ## Limitations
 
-Not everything in these music formats have an equivalent in AddmusicK. The importer mentions what changed or is left out. The [Technical specifications](export-technical.md) has the full list of what becomes what.
+Not everything in these music formats have an equivalent in AddmusicK. The importer mentions what changed or is left out. The [Technical specifications](import-technical.md) has the full list of what becomes what.
 
 The following files can't be imported at all:
 
