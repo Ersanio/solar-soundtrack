@@ -7,7 +7,8 @@ import { ChannelChip } from '../channel-chip/channel-chip';
 export interface KeepRow {
   id: number;
   name: string;
-  notes: number;
+  /** How many it plays, or `null` while that is not known. */
+  notes: number | null;
   on: boolean;
   /** Whether there is no channel left to keep it on. */
   disabled: boolean;

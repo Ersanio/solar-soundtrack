@@ -335,6 +335,8 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   moving later), what is unlike in the echo, and the note as the text spells it (`keyOfDifference`). A note is held to the
   one of its own pitch before a nearer one of another (`OTHER_PITCH`), or a quick run is paired one off. The dialog
   pages through all of them.
+- **A voice's notes are counted in the import, one pass of it** (`Candidate.channelNotes`, `voiceNotes`). The song data holds a
+  loop's notes once and its rests and ties beside them, and a trace holds every pass that was heard.
 - **A brief note takes the ticks that sound nearest its length** (`CUT_SHORT`, `BRIEF`). The driver plays each
   about 5 ms short of its ticks, which on a slow attack is most of its loudness.
 - **An import is judged by the pass it writes** (`passEnd`, `TraceComparison.everyPass`): the loop is the first pass as it was

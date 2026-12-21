@@ -16,6 +16,8 @@ export interface Candidate {
   error: string | null;
   /** The compile, when it ran: an import that measures the room it leaves reads it. */
   result: CompileResult | null;
+  /** The notes each channel plays in one pass of the song, when there is one. */
+  channelNotes?: ReadonlyMap<number, number>;
 }
 
 /** Samples the text names that the library does not hold yet, and how a compile's sample list resolves with them. */
@@ -78,7 +80,13 @@ export function buildCandidate(
   const data = result.data;
   const timeline = parsing(() => walkSong(data, aramAddress));
   const stats = result.stats;
+  const channelNotes = new Map<number, number>();
+  for (const { channel } of timeline?.notes ?? []) {
+    channelNotes.set(channel, (channelNotes.get(channel) ?? 0) + 1);
+  }
+
   return {
+    channelNotes,
     song: spc
       ? {
           spc,

@@ -13,12 +13,14 @@
     <amk-channel-chip [channel]="row.channel" />
     <span class="min-w-0 text-xs" [class.text-ink-muted]="!row.on">
       <span class="block truncate">{{ row.name }}</span>
-      <span class="text-ink-muted block text-[11px] tabular-nums">
-        <ng-container i18n="@@import.grid.notes">{row.notes, plural,
-          =1 {import.grid.notes}
-          other {import.grid.notes {{ row.notes // i18n(ph='count') }}}
-        }</ng-container>
-      </span>
+      @if (row.notes !== null) {
+        <span class="text-ink-muted block text-[11px] tabular-nums">
+          <ng-container i18n="@@import.grid.notes">{row.notes, plural,
+            =1 {import.grid.notes}
+            other {import.grid.notes {{ row.notes // i18n(ph='count') }}}
+          }</ng-container>
+        </span>
+      }
     </span>
   </label>
 }

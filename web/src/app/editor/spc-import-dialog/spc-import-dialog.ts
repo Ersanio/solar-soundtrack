@@ -448,6 +448,33 @@ export class SpcImportDialog {
     () => (this.written()?.files ?? []).filter((file) => this.library.has(file.name)).length,
   );
 
+  /**
+   * The notes each voice plays in one pass of the import, its loops counted out. A voice left out is
+   * not in the song to be counted, so it keeps the count it had.
+   */
+  private readonly voiceNotes = linkedSignal<
+    { read: SpcImport | null; candidate: Candidate; voices: readonly number[] },
+    ReadonlyMap<number, number>
+  >({
+    source: () => ({
+      read: this.read(),
+      candidate: this.candidate(),
+      voices: this.written()?.voiceMap ?? [],
+    }),
+    computation: ({ read, candidate, voices }, previous) => {
+      const counts = new Map(previous?.source.read === read ? previous.value : []);
+      if (candidate.channelNotes) {
+        for (const [voice, channel] of voices.entries()) {
+          if (channel >= 0) {
+            counts.set(voice, candidate.channelNotes.get(channel) ?? 0);
+          }
+        }
+      }
+
+      return counts;
+    },
+  });
+
   protected readonly channelRows = computed((): KeepRow[] => {
     const read = this.read();
     if (!read) {
@@ -456,19 +483,10 @@ export class SpcImportDialog {
 
     const keep = this.keep();
     const map = this.written()?.voiceMap ?? [];
-    const notesOf = (voice: number): number | null => {
-      if (read.song) {
-        const channel = read.song.channels[voice];
-        return channel ? channel.events.filter((event) => event.kind === 'note').length : null;
-      }
-
-      const trace = this.original();
-      return trace ? trace.notes.filter((note) => note.voice === voice).length : null;
-    };
-
+    const counts = this.voiceNotes();
+    const heard = new Set(this.original()?.notes.map((note) => note.voice));
     return keep.flatMap((on, voice) => {
-      const notes = notesOf(voice);
-      if (notes === null || (!read.song && notes === 0)) {
+      if (read.song ? !read.song.channels[voice] : !heard.has(voice)) {
         return [];
       }
 
@@ -479,7 +497,7 @@ export class SpcImportDialog {
           name: $localize`:@@import.spc.voice:import.spc.voice ${voice}:number:`,
           on,
           disabled: false,
-          notes,
+          notes: counts.get(voice) ?? null,
           channel: at >= 0 ? at : null,
         },
       ];
