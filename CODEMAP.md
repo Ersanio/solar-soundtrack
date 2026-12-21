@@ -720,6 +720,12 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `mod-import-dialog.ts` (750+ lines) — The Import dialog for a tracker module (a MOD, an S3M, an XM or an IT, or a UMX holding one): its channels to keep, each sample's resampling, and a preview of the song they make before it replaces the document and its samples join the library.
 
+## web/src/app/editor/palette-toggle
+
+**Rules:** `inspector-and-palette.md`
+
+- `palette-toggle.ts` — The toolbar's switch for the command palette, beside undo and redo in the source, the piano roll and the tracker.
+
 ## web/src/app/editor/resample
 
 **Rules:** `samples.md`
@@ -810,15 +816,15 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `percussion.ts` — Which notes the roll draws on drum lanes, and where a note goes as a result.
 - `piano-roll.ts` (1500+ lines) — The song as music: a keyboard down the left, time running right, and all eight channels in one roll.
-  - `PianoRoll`:107 `onLaneGrab`:399 `onLaneResize`:406 `onLaneRelease`:416 `resetLaneHeight`:422
-  - `addressesOf`:647 `wrapSelection`:704 `askAboutSelection`:736 `laneTickAt`:821 `onLanePlace`:841
-  - `setZoom`:1028 `setRowHeight`:1032 `setScrollNotes`:1039 `setAllOctaves`:1043 `setBeatsPerBar`:1047
-  - `setBeatUnit`:1051 `setSnap`:1055 `setEditMode`:1059 `setKeySounds`:1063 `setPlaySong`:1067
-  - `toggleChordChannel`:1071 `setEditChannel`:1076 `clearEditChannel`:1086 `selectEditChannel`:1103
-  - `followMixer`:1123 `isolateChannel`:1144 `svgBox`:1153 `onEditDown`:1177 `onEditMove`:1206 `onEditUp`:1221
-  - `onEditLeave`:1240 `onContextMenu`:1245 `onWheel`:1257 `typingDown`:1333 `onKeyUp`:1359 `revealRows`:1371
-  - `releaseTyping`:1384 `onKey`:1392 `onKeyPress`:1451 `onMove`:1479 `enter`:1493 `leave`:1497
-  - `onViewportScroll`:1502
+  - `PianoRoll`:108 `onLaneGrab`:402 `onLaneResize`:409 `onLaneRelease`:419 `resetLaneHeight`:425
+  - `addressesOf`:650 `wrapSelection`:707 `askAboutSelection`:739 `laneTickAt`:824 `onLanePlace`:844
+  - `setZoom`:1031 `setRowHeight`:1035 `setScrollNotes`:1042 `setAllOctaves`:1046 `setBeatsPerBar`:1050
+  - `setBeatUnit`:1054 `setSnap`:1058 `setEditMode`:1062 `setKeySounds`:1066 `setPlaySong`:1070
+  - `toggleChordChannel`:1074 `setEditChannel`:1079 `clearEditChannel`:1089 `selectEditChannel`:1106
+  - `followMixer`:1126 `isolateChannel`:1147 `svgBox`:1156 `onEditDown`:1180 `onEditMove`:1209 `onEditUp`:1224
+  - `onEditLeave`:1243 `onContextMenu`:1248 `onWheel`:1260 `typingDown`:1336 `onKeyUp`:1362 `revealRows`:1374
+  - `releaseTyping`:1387 `onKey`:1395 `onKeyPress`:1454 `onMove`:1482 `enter`:1496 `leave`:1500
+  - `onViewportScroll`:1505
 - `refusal.ts` — A refusal: why the roll will not splice a channel or write a gesture out, in the words it shows.
 - `roll-bar-text.ts` — How wide a plate of `text` at `size` comes to, padding included.
 - `roll-camera.ts` — The camera's own fractions, and where it is left between visits.
@@ -1033,11 +1039,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `tracker-settings.ts` — The tracker's own settings — row length, pattern length and its toggles — kept in storage and checked field by field.
 - `tracker-view.ts` (300+ lines) — The tracker as view models — the grid's columns and rows and the pattern matrix — with every class and tooltip resolved, so no template calls a method per row.
 - `tracker.ts` (1000+ lines) — The song as a tracker: rows down, the eight channels across, one pattern at a time.
-  - `Tracker`:147 `transportTick`:305 `askAboutRange`:641 `armRecording`:660 `toggleChordChannel`:665 `change`:669
-  - `moveTo`:674 `extendTo`:686 `pickChannel`:698 `isolate`:703 `viewPattern`:709 `stopFollowing`:722 `grab`:732
-  - `place`:739 `onKey`:743 `enterNote`:861 `sounded`:887 `pickInstrument`:901 `midiKey`:910 `recordingKey`:928
-  - `onKeyUp`:949 `releaseKeys`:960 `releaseKey`:971 `navigate`:985 `rangeKey`:1048 `rangeOp`:1120 `write`:1167
-  - `enqueue`:1178 `perform`:1187 `wrapRows`:1254 `paste`:1273 `instrumentKey`:1311
+  - `Tracker`:148 `transportTick`:308 `askAboutRange`:644 `armRecording`:663 `toggleChordChannel`:668 `change`:672
+  - `moveTo`:677 `extendTo`:689 `pickChannel`:701 `isolate`:706 `viewPattern`:712 `stopFollowing`:725 `grab`:735
+  - `place`:742 `onKey`:746 `enterNote`:864 `sounded`:890 `pickInstrument`:904 `midiKey`:913 `recordingKey`:931
+  - `onKeyUp`:952 `releaseKeys`:963 `releaseKey`:974 `navigate`:988 `rangeKey`:1051 `rangeOp`:1123 `write`:1170
+  - `enqueue`:1181 `perform`:1190 `wrapRows`:1257 `paste`:1276 `instrumentKey`:1314
 
 ## web/src/app/editor/views/tracker/tracker-grid
 

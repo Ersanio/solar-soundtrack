@@ -11,6 +11,7 @@
 
   <!-- The same pair the roll's toolbar carries. -->
   <amk-history-buttons />
+  <amk-palette-toggle />
 
   <!-- Why Ctrl+L wrapped nothing, beside the caret it was asked at. -->
   @if (loopRefusal(); as reason) {
@@ -23,8 +24,8 @@
 
 <!-- Above the editor rather than beside it: what it writes lands at the caret, or
      in front of the note the caret is on, so it belongs to the text below. Built
-     only while this view is showing. -->
-@if (active()) {
+     only while this view is showing and the palette is switched on. -->
+@if (active() && paletteOpen()) {
   <amk-command-palette atCaret />
 }
 

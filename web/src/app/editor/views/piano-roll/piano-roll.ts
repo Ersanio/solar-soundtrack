@@ -72,6 +72,7 @@ import { type RecordedNote, type TakeBar, keyOfCode, takeBar } from './roll-take
 import { RollTake } from './roll-take/roll-take';
 import { RollToolbar } from './roll-toolbar/roll-toolbar';
 import { CommandPalette } from '../../command-palette/command-palette';
+import { paletteOpen } from '../../palette-toggle/palette-toggle';
 import { rollPictures } from './roll-pictures';
 import { rollShortcut } from './roll-shortcuts';
 import { spanOfItems } from './roll-selection';
@@ -149,6 +150,8 @@ export class PianoRoll {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+
+  protected readonly paletteOpen = paletteOpen;
   private readonly viewport = viewChild.required<ElementRef<HTMLElement>>('viewport');
   private readonly size = elementSize(this.viewport);
 

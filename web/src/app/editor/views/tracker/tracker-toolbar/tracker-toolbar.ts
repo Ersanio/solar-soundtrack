@@ -6,6 +6,7 @@ import { IconRecording } from '../../../../shared/icons/icon-recording';
 import { Toggle } from '../../../../shared/toggle/toggle';
 import { Toolbar } from '../../../../shared/toolbar/toolbar';
 import { HistoryButtons } from '../../../history-buttons/history-buttons';
+import { PaletteToggle } from '../../../palette-toggle/palette-toggle';
 import { type RecordPhase, recordStatus } from '../../piano-roll/roll-record';
 import { RollRecordDialog } from '../../piano-roll/roll-record-dialog/roll-record-dialog';
 import {
@@ -27,7 +28,15 @@ const FIELD =
  */
 @Component({
   selector: 'amk-tracker-toolbar',
-  imports: [HistoryButtons, IconRecord, IconRecording, RollRecordDialog, Toggle, Toolbar],
+  imports: [
+    HistoryButtons,
+    IconRecord,
+    IconRecording,
+    PaletteToggle,
+    RollRecordDialog,
+    Toggle,
+    Toolbar,
+  ],
   templateUrl: './tracker-toolbar.html',
   host: { class: 'contents' },
 })

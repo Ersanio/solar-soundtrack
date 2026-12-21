@@ -80,6 +80,7 @@ import {
 } from './tracker-settings';
 import { TrackerToolbar } from './tracker-toolbar/tracker-toolbar';
 import { CommandPalette } from '../../command-palette/command-palette';
+import { paletteOpen } from '../../palette-toggle/palette-toggle';
 import { HEADER_HEIGHT, ROW_HEIGHT, columnViews, matrixViews, rowViews } from './tracker-view';
 
 /**
@@ -170,6 +171,8 @@ export class Tracker {
   private readonly audition = inject(Audition);
   private readonly drivers = inject(DriverStore);
   private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly paletteOpen = paletteOpen;
 
   protected readonly settings = signal<TrackerSettings>(readTrackerSettings());
   protected readonly patternsHeight = HEADER_HEIGHT + PATTERN_LIST_ROWS * ROW_HEIGHT;

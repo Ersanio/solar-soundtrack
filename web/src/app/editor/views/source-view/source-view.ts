@@ -43,6 +43,7 @@ import { clamp } from '../../../util/math';
 import { CommandPalette } from '../../command-palette/command-palette';
 import { isWrap, wrapEdits, wrapSelection, wrapVerdict } from '../../command-palette/loop-wrap';
 import { HistoryButtons } from '../../history-buttons/history-buttons';
+import { PaletteToggle, paletteOpen } from '../../palette-toggle/palette-toggle';
 import { commandHover } from '../../codemirror/command-hover';
 import { type Link, linkJump } from '../../codemirror/link-jump';
 import { mmlLanguage } from '../../codemirror/mml-language';
@@ -99,7 +100,7 @@ const libraryHistory = invertedEffects.of((transaction) =>
  */
 @Component({
   selector: 'amk-source-view',
-  imports: [Toolbar, Toggle, IconWrap, CommandPalette, HistoryButtons],
+  imports: [Toolbar, Toggle, IconWrap, CommandPalette, HistoryButtons, PaletteToggle],
   templateUrl: './source-view.html',
   host: { class: 'flex min-h-0 min-w-0 flex-col' },
 })
@@ -110,6 +111,8 @@ export class SourceView {
   private readonly library = inject(SampleStore);
   private readonly injector = inject(Injector);
   private readonly environment = inject(EnvironmentInjector);
+
+  protected readonly paletteOpen = paletteOpen;
 
   protected readonly text = {
     wrapOn: $localize`:@@source.wrap.on.title:source.wrap.on.title`,

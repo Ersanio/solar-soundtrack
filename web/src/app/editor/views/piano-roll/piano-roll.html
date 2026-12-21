@@ -33,7 +33,9 @@
 />
 
 <!-- Aimed at the note the inspector is showing, which a click on a bar picks. -->
-<amk-command-palette />
+@if (paletteOpen()) {
+  <amk-command-palette />
+}
 
 @if (problems().length > 0) {
   <ul class="border-edge bg-warn/10 text-warn border-b px-3 py-2 text-xs leading-relaxed">

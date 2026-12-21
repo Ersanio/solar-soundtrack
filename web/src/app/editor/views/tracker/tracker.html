@@ -31,7 +31,9 @@
 />
 
 <!-- Aimed at the note under the cursor, which the tracker has the inspector show. -->
-<amk-command-palette />
+@if (paletteOpen()) {
+  <amk-command-palette />
+}
 
 <div class="flex min-h-0 flex-1">
   <amk-tracker-keys

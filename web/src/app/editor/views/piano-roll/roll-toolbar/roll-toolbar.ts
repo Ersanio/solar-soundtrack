@@ -7,6 +7,7 @@ import { IconPlus } from '../../../../shared/icons/icon-plus';
 import { Toggle } from '../../../../shared/toggle/toggle';
 import { Toolbar } from '../../../../shared/toolbar/toolbar';
 import { HistoryButtons } from '../../../history-buttons/history-buttons';
+import { PaletteToggle } from '../../../palette-toggle/palette-toggle';
 import { IconRecord } from '../../../../shared/icons/icon-record';
 import { IconRecording } from '../../../../shared/icons/icon-recording';
 import { EDIT_MODES, type EditMode } from '../roll-edit';
@@ -44,6 +45,7 @@ import {
     IconRecord,
     IconRecording,
     HistoryButtons,
+    PaletteToggle,
     RollRecordDialog,
     Toolbar,
   ],

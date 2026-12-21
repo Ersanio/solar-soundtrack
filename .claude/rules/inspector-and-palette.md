@@ -2,6 +2,7 @@
 paths:
   - 'web/src/app/output/command-inspector/**'
   - 'web/src/app/editor/command-palette/**'
+  - 'web/src/app/editor/palette-toggle/**'
   - 'packages/mml-tokens/src/{command-hazards,edits}.ts'
   - 'packages/mml-tokens/src/commands/{param,hex-params,letter-params,units,describe,remote,instruments}.ts'
 ---
@@ -15,9 +16,10 @@ The inspector's rows come from the descriptor tables in `@amk/tokens/commands` a
 `@amk/tokens/edits`, which is why those files load this rule; `packages/mml-tokens/CLAUDE.md`
 describes both. Adding or changing a command is the `add-command` skill.
 
-**There is one command palette**, `editor/command-palette/`, always shown under the toolbar of the
-source, the piano roll and the tracker. It aims at the note the inspector is showing — the same
-gating, and the same pass, through `note-aim.ts`, which `NoteCommand` reads too — and writes in
+**There is one command palette**, `editor/command-palette/`, under the toolbar of the source, the
+piano roll and the tracker, shown or hidden in all three at once by the Commands toggle after undo
+and redo (`palette-toggle/`, `paletteOpen`, stored). It aims at the note the inspector is showing —
+the same gating, and the same pass, through `note-aim.ts`, which `NoteCommand` reads too — and writes in
 front of that note's unit (`unitStartBefore`), a `$DD` after it. A command that note already puts
 in force is **disabled, never hidden**, with the reason on the readout line. With no note, the
 source's palette (`atCaret`) types at the caret and the roll's and the tracker's are greyed out but
