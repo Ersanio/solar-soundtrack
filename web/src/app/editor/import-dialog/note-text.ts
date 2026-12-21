@@ -1,6 +1,7 @@
 /** What the Import dialogs say an import could not take over: the notes about a file, and the ones a part's or a sample's own row carries. */
 
 import type { ImportWarning } from '@amk/import/midi';
+import type { SpcImportWarning, TraceImportWarning } from '@amk/import/spc';
 import type { TrackerImportWarning } from '@amk/import/tracker';
 
 /** What became of something in the file, then why. */
@@ -161,5 +162,107 @@ export function sampleNote({ code, count }: SampleWarning): string {
       return count === 1
         ? $localize`:@@import.mod.warn.folded.one:import.mod.warn.folded.one`
         : $localize`:@@import.mod.warn.folded.other:import.mod.warn.folded.other ${count}:count:`;
+  }
+}
+
+/** A decoded SPC's warning: what could not be written as read, and where it sits in ARAM. */
+export function spcNote(warning: SpcImportWarning): ImportNote {
+  const address = `$${warning.address.toString(16).toUpperCase().padStart(4, '0')}`;
+  const bytes = warning.bytes
+    .map((byte) => `$${byte.toString(16).toUpperCase().padStart(2, '0')}`)
+    .join(' ');
+  const where =
+    warning.channel < 0
+      ? $localize`:@@import.spc.where.body:import.spc.where.body ${address}:address:`
+      : $localize`:@@import.spc.where.channel:import.spc.where.channel ${warning.channel}:channel: ${address}:address:`;
+  switch (warning.code) {
+    case 'unknown-command':
+      return {
+        text: $localize`:@@import.spc.warn.unknown-command:import.spc.warn.unknown-command ${bytes}:bytes:`,
+        detail: where,
+      };
+    case 'unwritable-command':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-command:import.spc.warn.unwritable-command ${bytes}:bytes:`,
+        detail: where,
+      };
+    case 'unwritable-note':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-note:import.spc.warn.unwritable-note`,
+        detail: where,
+      };
+    case 'unwritable-length':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-length:import.spc.warn.unwritable-length`,
+        detail: where,
+      };
+    case 'unwritable-q':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-q:import.spc.warn.unwritable-q`,
+        detail: where,
+      };
+    case 'unwritable-loop':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-loop:import.spc.warn.unwritable-loop`,
+        detail: where,
+      };
+    case 'unwritable-remote':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-remote:import.spc.warn.unwritable-remote`,
+        detail: where,
+      };
+    case 'unwritable-instrument':
+      return {
+        text: $localize`:@@import.spc.warn.unwritable-instrument:import.spc.warn.unwritable-instrument ${bytes}:bytes:`,
+        detail: null,
+      };
+    case 'loop-order':
+      return {
+        text: $localize`:@@import.spc.warn.loop-order:import.spc.warn.loop-order`,
+        detail: where,
+      };
+    case 'echo-size':
+      return {
+        text: $localize`:@@import.spc.warn.echo-size:import.spc.warn.echo-size`,
+        detail: $localize`:@@import.spc.warn.echo-size.detail:import.spc.warn.echo-size.detail`,
+      };
+  }
+}
+
+/** A rebuilt SPC's warnings of one kind, with how many notes they touch. */
+export function traceNote(code: TraceImportWarning['code'], count: number): ImportNote {
+  switch (code) {
+    case 'folded-note':
+      return {
+        text:
+          count === 1
+            ? $localize`:@@import.spc.warn.folded.one:import.spc.warn.folded.one`
+            : $localize`:@@import.spc.warn.folded.other:import.spc.warn.folded.other ${count}:count:`,
+        detail: $localize`:@@import.spc.warn.folded.detail:import.spc.warn.folded.detail`,
+      };
+    case 'pitch-modulation':
+      return {
+        text:
+          count === 1
+            ? $localize`:@@import.spc.warn.pitch-modulation.one:import.spc.warn.pitch-modulation.one`
+            : $localize`:@@import.spc.warn.pitch-modulation.other:import.spc.warn.pitch-modulation.other ${count}:count:`,
+        detail: null,
+      };
+    case 'surround':
+      return {
+        text:
+          count === 1
+            ? $localize`:@@import.spc.warn.surround.one:import.spc.warn.surround.one`
+            : $localize`:@@import.spc.warn.surround.other:import.spc.warn.surround.other ${count}:count:`,
+        detail: null,
+      };
+    case 'missing-sample':
+      return {
+        text:
+          count === 1
+            ? $localize`:@@import.spc.warn.missing-sample.one:import.spc.warn.missing-sample.one`
+            : $localize`:@@import.spc.warn.missing-sample.other:import.spc.warn.missing-sample.other ${count}:count:`,
+        detail: $localize`:@@import.spc.warn.missing-sample.detail:import.spc.warn.missing-sample.detail`,
+      };
   }
 }

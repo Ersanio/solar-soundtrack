@@ -707,6 +707,12 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `channel-slots.ts` — AddmusicK's eight channels, the ones the import fills in their own colours and the rest empty, so the limit is seen filling up beside the list that fills it.
 
+## web/src/app/editor/import-dialog/fact-list
+
+**Rules:** `import.md`
+
+- `fact-list.ts` — What a file is, as names and values: its format, its tags, how much is in it.
+
 ## web/src/app/editor/import-dialog
 
 **Rules:** `import.md`
@@ -715,7 +721,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `import-dialog.ts` (750+ lines) — The Import dialog: a file read into parts, the parts to keep and what to play them on, and a preview of the song they make before it replaces the document.
 - `import-drums.ts` — The Import dialog's drum map: the porter's sound for each GM drum key, kept in storage across imports.
 - `import-preview.ts` — The Import dialog's preview: the candidate song on a player of its own, with a playhead in driver ticks and a seek bar over them.
-- `import-text.ts` (300+ lines) — What the Import dialogs call things: why a file could not be read, what each part is, and how a note of an SPC and its import differ.
+- `import-text.ts` — What the Import dialogs call things: why a file could not be read, what each part is, and how a note of an SPC and its import differ.
 - `note-text.ts` — What the Import dialogs say an import could not take over: the notes about a file, and the ones a part's or a sample's own row carries.
 - `read-module.ts` — A tracker module read for a dialog, whatever its format: what it holds or why it cannot be read, and what its samples are called.
 
@@ -810,7 +816,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `spc-import-dialog.ts` (500+ lines) — The Import dialog for an `.spc`.
+- `spc-import-dialog.ts` (750+ lines) — The Import dialog for an `.spc`.
 - `spc-tracer.ts` — The SPC Import dialog's side of `spc-import.worker.ts`: a trace or a comparison asked for, and its answer as a promise.
 
 ## web/src/app/editor/spectrum

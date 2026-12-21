@@ -1,326 +1,39 @@
-<amk-modal size="md" [heading]="heading()" (closed)="onClosed()">
-  @if (preview(); as player) {
-    <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
-    <div class="flex flex-col gap-2" modalTop>
-      <div class="flex items-center gap-2">
-        <amk-button-group pill>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            [title]="player.state() === 'playing' ? text.pause : text.play"
-            [disabled]="!canImport()"
-            (click)="player.toggle()"
-          >
-            @if (player.state() === 'playing') {
-              <amk-icon-pause class="text-accent" />
-            } @else {
-              <amk-icon-play />
-            }
-          </button>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            i18n-title="@@import.preview.stop.title"
-            title="import.preview.stop.title"
-            [disabled]="player.state() === 'idle'"
-            (click)="player.stop()"
-          >
-            <amk-icon-stop />
-          </button>
-        </amk-button-group>
-
-        <input
-          type="range"
-          min="0"
-          step="1"
-          class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-          i18n-title="@@import.preview.seek.title"
-          title="import.preview.seek.title"
-          [max]="player.durationTicks()"
-          [value]="player.position()"
-          [disabled]="!player.canSeek() || !canImport()"
-          (input)="onScrub($event)"
-          (change)="player.commitScrub()"
-          (pointerup)="player.commitScrub()"
-          (pointercancel)="player.commitScrub()"
-        />
-
-        <span
-          class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
-        >
-          {{ player.clock() }}
-        </span>
-      </div>
-
-      @if (previewError(); as problem) {
-        <p class="text-danger text-xs">{{ problem }}</p>
-      }
-
-      @if (budget(); as budget) {
-        <amk-sample-budget [used]="budget.used" [available]="budget.available" />
-      }
-
-      @if (songBytes(); as bytes) {
-        <p i18n="@@import.spc.song-data" class="text-ink text-xs tabular-nums">
-          import.spc.song-data
-          {{
-            bytes // i18n(ph='bytes')
-          }}
-        </p>
-      }
-
-      @if (comparing()) {
-        <p i18n="@@import.spc.comparing" class="text-ink-muted text-xs">import.spc.comparing</p>
-      } @else if (score() !== null) {
-        <p i18n="@@import.spc.score" class="text-ink text-xs">
-          import.spc.score
-          {{
-            score() // i18n(ph='percent')
-          }}
-        </p>
-      }
-
-      @if (compareError(); as problem) {
-        <p i18n="@@import.spc.compare-failed" class="text-warn text-xs">
-          import.spc.compare-failed
-          {{
-            problem // i18n(ph='problem')
-          }}
-        </p>
-      }
-
-      @if (replacing() > 0) {
-        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
-          import.mod.replaces
-          {{
-            replacing() // i18n(ph='count')
-          }}
-        </p>
-      }
-
-      @if (warnings().length > 0) {
-        <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
-          @for (warning of warnings(); track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      @if (error(); as error) {
-        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
-      }
-    </div>
-  }
-
+<amk-modal
+  [size]="refusal() ? 'sm' : 'xl'"
+  [heading]="refusal() ? text.refused : text.heading"
+  [subject]="fileName()"
+  (closed)="onClosed()"
+>
   @if (refusal(); as why) {
-    <p class="text-danger text-sm leading-relaxed">{{ why }}</p>
+    <p class="text-ink text-sm leading-relaxed">{{ why }}</p>
   } @else {
-    <div class="flex flex-col gap-3">
-      @if (engine(); as engine) {
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span class="text-ink font-medium">{{ engine }}</span>
-          @if (confidence(); as sure) {
-            <span class="text-ink-muted">{{ sure }}</span>
-          }
-        </div>
-      }
-
-      @if (decoded()) {
-        <p i18n="@@import.spc.decoded" class="text-ink-muted text-xs leading-relaxed">
-          import.spc.decoded
+    <amk-section i18n-heading="@@import.channels.heading" heading="import.channels.heading" sticky>
+      <amk-channel-slots sectionAside [names]="slots()" />
+      @if (channelRows().length > 0) {
+        <amk-keep-grid [rows]="channelRows()" (toggled)="toggleKeep($event)" />
+      } @else if (tracing()) {
+        <p class="text-ink-muted flex items-center gap-2 px-3 py-4 text-xs">
+          <span class="bg-accent h-2 w-2 shrink-0 animate-pulse rounded-full"></span>
+          <ng-container i18n="@@import.spc.tracing">import.spc.tracing</ng-container>
         </p>
-      } @else if (songProblem(); as why) {
-        <p class="text-ink-muted text-xs">{{ why }}</p>
       }
+    </amk-section>
 
-      @if (tracing()) {
-        <p i18n="@@import.spc.tracing" class="text-ink-muted text-xs">import.spc.tracing</p>
-      }
-
-      @if (tags().length > 0) {
-        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-          @for (tag of tags(); track tag.label) {
-            <dt class="text-ink-muted">{{ tag.label }}</dt>
-            <dd class="text-ink">{{ tag.value }}</dd>
-          }
-        </dl>
-      }
-
-      @if (!decoded()) {
-        <label class="flex items-center gap-1.5">
-          <span i18n="@@import.spc.group" class="text-ink-muted text-xs">import.spc.group</span>
-          <select
-            class="bg-inset border-edge text-ink h-7 cursor-pointer rounded-md border px-1.5 text-xs"
-            i18n-title="@@import.spc.group.title"
-            title="import.spc.group.title"
-            (change)="setGroup($event)"
-          >
-            @for (option of groups; track option) {
-              <option [value]="option" [selected]="option === group()">
-                @switch (option) {
-                  @case ('default') {
-                    <ng-container i18n="@@import.spc.group.default"
-                      >import.spc.group.default</ng-container
-                    >
-                  }
-                  @case ('optimized') {
-                    <ng-container i18n="@@import.spc.group.optimized"
-                      >import.spc.group.optimized</ng-container
-                    >
-                  }
-                  @default {
-                    <ng-container i18n="@@import.spc.group.none"
-                      >import.spc.group.none</ng-container
-                    >
-                  }
-                }
-              </option>
-            }
-          </select>
-        </label>
-      }
-
-      <div class="border-edge overflow-auto rounded-md border">
-        <table class="w-full text-xs">
-          <thead class="bg-inset text-ink-muted text-left">
-            <tr>
-              <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
-              <th i18n="@@import.column.channel" class="px-2 py-1 font-medium">
-                import.column.channel
-              </th>
-              <th i18n="@@import.spc.column.voice" class="px-2 py-1 font-medium">
-                import.spc.column.voice
-              </th>
-              <th class="px-2 py-1 text-right font-medium">
-                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of channelRows(); track row.voice) {
-              <tr class="border-edge border-t" [class.opacity-50]="!row.on">
-                <td class="px-2 py-1">
-                  <button
-                    i18n="@@import.keep"
-                    amk-toggle
-                    [pressed]="row.on"
-                    (click)="toggleKeep(row.voice)"
-                  >
-                    import.keep
-                  </button>
-                </td>
-                <td class="px-2 py-1">
-                  @if (row.channel; as channel) {
-                    <span [class]="row.chipClass">{{ channel }}</span>
-                  }
-                </td>
-                <td i18n="@@import.spc.voice" class="text-ink px-2 py-1">
-                  import.spc.voice
-                  {{
-                    row.voice // i18n(ph='number')
-                  }}
-                </td>
-                <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.notes }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-      @if (sampleRows().length > 0) {
-        <div class="border-edge overflow-auto rounded-md border">
-          <table class="w-full text-xs">
-            <thead class="bg-inset text-ink-muted text-left">
-              <tr>
-                <th i18n="@@import.spc.column.srcn" class="px-2 py-1 font-medium">
-                  import.spc.column.srcn
-                </th>
-                <th i18n="@@import.spc.column.sample" class="px-2 py-1 font-medium">
-                  import.spc.column.sample
-                </th>
-                <th i18n="@@import.spc.column.kind" class="px-2 py-1 font-medium">
-                  import.spc.column.kind
-                </th>
-                <th i18n="@@import.spc.column.bytes" class="px-2 py-1 text-right font-medium">
-                  import.spc.column.bytes
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of sampleRows(); track row.name) {
-                <tr class="border-edge border-t">
-                  <td class="px-2 py-1 font-mono">{{ row.srcn }}</td>
-                  <td class="text-ink px-2 py-1">{{ row.name }}</td>
-                  <td class="text-ink-muted px-2 py-1">{{ row.kind }}</td>
-                  <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.bytes }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-
-      @if (differenceRows().length > 0) {
-        <p i18n="@@import.spc.differences.limits" class="text-ink-muted text-xs">
-          import.spc.differences.limits
-        </p>
-        <div #differences class="border-edge max-h-48 overflow-auto rounded-md border">
-          <table class="w-full text-xs">
-            <thead class="bg-inset text-ink-muted text-left">
-              <tr>
-                <th i18n="@@import.column.channel" class="px-2 py-1 font-medium">
-                  import.column.channel
-                </th>
-                <th i18n="@@import.spc.column.tick" class="px-2 py-1 text-right font-medium">
-                  import.spc.column.tick
-                </th>
-                <th i18n="@@import.spc.column.note" class="px-2 py-1 font-medium">
-                  import.spc.column.note
-                </th>
-                <th i18n="@@import.spc.column.difference" class="px-2 py-1 font-medium">
-                  import.spc.column.difference
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of differenceRows(); track row.index) {
-                <tr class="border-edge border-t">
-                  <td class="px-2 py-1">
-                    <span [class]="row.chipClass">{{ row.channel }}</span>
-                  </td>
-                  <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.tick }}</td>
-                  <td class="px-2 py-1 font-mono whitespace-nowrap">{{ row.note }}</td>
-                  <td class="text-ink px-2 py-1">{{ row.what }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        @if (paged()) {
-          <div class="flex items-center gap-2">
-            <button
-              i18n="@@import.spc.differences.previous"
-              amk-button
-              size="sm"
-              [disabled]="firstShown() === 0"
-              (click)="turnPage(-1); differences.scrollTop = 0"
+    @if (differenceRows().length > 0) {
+      <amk-section
+        #differences
+        i18n-heading="@@import.spc.differences.heading"
+        heading="import.spc.differences.heading"
+        sticky
+      >
+        <span sectionAside class="flex items-center gap-1">
+          @if (!paged()) {
+            <span class="text-ink-muted text-xs tabular-nums">{{ differenceCount() }}</span>
+          } @else {
+            <span
+              i18n="@@import.spc.differences.shown"
+              class="text-ink-muted mr-1 text-xs tabular-nums"
             >
-              import.spc.differences.previous
-            </button>
-            <button
-              i18n="@@import.spc.differences.next"
-              amk-button
-              size="sm"
-              [disabled]="lastShown() >= differenceCount()"
-              (click)="turnPage(1); differences.scrollTop = 0"
-            >
-              import.spc.differences.next
-            </button>
-            <p i18n="@@import.spc.differences.shown" class="text-ink-muted text-xs tabular-nums">
               import.spc.differences.shown
               {{
                 firstShown() + 1 // i18n(ph='first')
@@ -331,27 +44,217 @@
               {{
                 differenceCount() // i18n(ph='count')
               }}
-            </p>
+            </span>
+            <button
+              i18n="@@import.spc.differences.previous"
+              amk-button
+              size="sm"
+              [disabled]="firstShown() === 0"
+              (click)="turnPage(-1)"
+            >
+              import.spc.differences.previous
+            </button>
+            <button
+              i18n="@@import.spc.differences.next"
+              amk-button
+              size="sm"
+              [disabled]="lastShown() >= differenceCount()"
+              (click)="turnPage(1)"
+            >
+              import.spc.differences.next
+            </button>
+          }
+        </span>
+
+        <p
+          i18n="@@import.spc.differences.limits"
+          class="border-edge text-ink-muted border-b px-3 py-1.5 text-[11px] leading-snug"
+        >
+          import.spc.differences.limits
+        </p>
+        <div
+          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs"
+          [class]="differenceColumns"
+        >
+          <span i18n="@@import.column.channel">import.column.channel</span>
+          <span i18n="@@import.spc.column.tick" class="text-right">import.spc.column.tick</span>
+          <span i18n="@@import.spc.column.note">import.spc.column.note</span>
+          <span i18n="@@import.spc.column.difference">import.spc.column.difference</span>
+        </div>
+        @for (row of differenceRows(); track row.index) {
+          <div class="border-edge items-center border-b py-1 text-xs" [class]="differenceColumns">
+            <amk-channel-chip [channel]="row.channel" />
+            <span class="text-right tabular-nums">{{ row.tick }}</span>
+            <span class="font-mono whitespace-nowrap">{{ row.note }}</span>
+            <span class="min-w-0">{{ row.what }}</span>
           </div>
         }
+      </amk-section>
+    }
+
+    @if (sampleRows().length > 0) {
+      <amk-section
+        i18n-heading="@@import.samples.heading"
+        heading="import.samples.heading"
+        collapsible
+        sticky
+        [(open)]="showSamples"
+      >
+        <span sectionAside i18n="@@import.spc.samples.count" class="text-ink-muted text-xs">
+          import.spc.samples.count
+          {{
+            ownSamples() // i18n(ph='own')
+          }}
+          {{
+            sampleRows().length - ownSamples() // i18n(ph='stock')
+          }}
+        </span>
+        <div
+          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs"
+          [class]="sampleColumns"
+        >
+          <span i18n="@@import.spc.column.srcn">import.spc.column.srcn</span>
+          <span i18n="@@import.spc.column.sample">import.spc.column.sample</span>
+          <span i18n="@@import.spc.column.kind">import.spc.column.kind</span>
+          <span i18n="@@import.spc.column.bytes" class="text-right">import.spc.column.bytes</span>
+        </div>
+        @for (row of sampleRows(); track row.name) {
+          <div class="border-edge items-center border-b py-1 text-xs" [class]="sampleColumns">
+            <span class="text-ink-muted font-mono">{{ row.srcn }}</span>
+            <span class="min-w-0 truncate" [class.text-ink-muted]="row.stock" [title]="row.name">{{
+              row.name
+            }}</span>
+            <span class="text-ink-muted">{{ row.stock ? text.stock : text.custom }}</span>
+            <span class="text-right tabular-nums">{{ row.bytes }}</span>
+          </div>
+        }
+      </amk-section>
+    }
+  }
+
+  @if (preview(); as player) {
+    <div class="flex flex-col gap-1" modalTop>
+      <amk-import-player [player]="player" [ready]="canImport()" />
+      @if (previewError(); as problem) {
+        <p class="text-danger text-xs">{{ problem }}</p>
       }
     </div>
   }
 
-  <button amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    <ng-container i18n="@@import.cancel">import.cancel</ng-container>
-  </button>
+  @if (!refusal()) {
+    <div class="flex min-h-0 flex-1 flex-col" modalAside>
+      <div class="min-h-0 flex-1 lg:overflow-auto">
+        <amk-section i18n-heading="@@import.result.heading" heading="import.result.heading">
+          <div class="bg-edge border-edge grid grid-cols-2 gap-px border-b">
+            <amk-stat-tile
+              i18n-label="@@import.spc.score"
+              label="import.spc.score"
+              i18n-title="@@import.spc.score.title"
+              title="import.spc.score.title"
+              [value]="accuracy()"
+              [dim]="score() === null"
+            />
+            <amk-stat-tile
+              i18n-label="@@import.spc.song-data"
+              label="import.spc.song-data"
+              [value]="songSize()"
+              [dim]="!canImport()"
+            />
+          </div>
+          @if (budget(); as budget) {
+            <amk-sample-budget
+              class="px-3 py-2.5"
+              [used]="budget.used"
+              [available]="budget.available"
+            />
+          }
+        </amk-section>
+
+        @if (!decoded()) {
+          <amk-section i18n-heading="@@import.settings.heading" heading="import.settings.heading">
+            <div class="flex flex-col gap-2 px-3 py-2.5">
+              <amk-setting
+                i18n-label="@@import.spc.group"
+                label="import.spc.group"
+                i18n-title="@@import.spc.group.title"
+                title="import.spc.group.title"
+                i18n-note="@@import.spc.group.note"
+                note="import.spc.group.note"
+              >
+                <select
+                  class="bg-inset border-edge text-ink h-7 w-32 cursor-pointer rounded-md border px-1.5 text-xs"
+                  (change)="setGroup($event)"
+                >
+                  @for (option of groups; track option) {
+                    <option [value]="option" [selected]="option === group()">
+                      @switch (option) {
+                        @case ('default') {
+                          <ng-container i18n="@@import.spc.group.default"
+                            >import.spc.group.default</ng-container
+                          >
+                        }
+                        @case ('optimized') {
+                          <ng-container i18n="@@import.spc.group.optimized"
+                            >import.spc.group.optimized</ng-container
+                          >
+                        }
+                        @default {
+                          <ng-container i18n="@@import.spc.group.none"
+                            >import.spc.group.none</ng-container
+                          >
+                        }
+                      }
+                    </option>
+                  }
+                </select>
+              </amk-setting>
+            </div>
+          </amk-section>
+        }
+
+        @if (facts().length > 0) {
+          <amk-section i18n-heading="@@import.file.heading" heading="import.file.heading">
+            <dl amk-fact-list [facts]="facts()"></dl>
+          </amk-section>
+        }
+      </div>
+
+      <amk-import-notes [notes]="notes()" />
+    </div>
+  }
+
+  <!-- A block of its own: one with two elements in it is projected into neither slot. -->
+  @if (!refusal()) {
+    <amk-import-outcome
+      modalFooter
+      [error]="error()"
+      [blocked]="blocked()"
+      [samples]="ownSamples()"
+      [replacing]="replacing()"
+    />
+  }
+
   <button
-    i18n="@@import.spc.confirm"
     amk-button
+    autofocus
     size="sm"
-    variant="primary"
     modalFooter
-    i18n-title="@@import.spc.confirm.title"
-    title="import.spc.confirm.title"
-    [disabled]="!canImport()"
-    (click)="confirm()"
+    [variant]="refusal() ? 'default' : 'ghost'"
+    (click)="close()"
   >
-    import.spc.confirm
+    {{ refusal() ? text.close : text.cancel }}
   </button>
+  @if (!refusal()) {
+    <button
+      i18n="@@import.confirm"
+      amk-button
+      size="sm"
+      variant="primary"
+      modalFooter
+      [disabled]="!canImport()"
+      (click)="confirm()"
+    >
+      import.confirm
+    </button>
+  }
 </amk-modal>

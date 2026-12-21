@@ -1,5 +1,6 @@
 import {
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -24,12 +25,10 @@ import {
 } from '@amk/import/spc';
 import type { BrrSample } from '@amk/spc/brr';
 import { Button } from '../../shared/button/button';
-import { ButtonGroup } from '../../shared/button-group/button-group';
-import { IconPause } from '../../shared/icons/icon-pause';
-import { IconPlay } from '../../shared/icons/icon-play';
-import { IconStop } from '../../shared/icons/icon-stop';
 import { Modal } from '../../shared/modal/modal';
-import { Toggle } from '../../shared/toggle/toggle';
+import { Section } from '../../shared/section/section';
+import { Setting } from '../../shared/setting/setting';
+import { StatTile } from '../../shared/stat-tile/stat-tile';
 import { Audition } from '../../state/audition';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
@@ -38,7 +37,6 @@ import { Mixer } from '../../state/mixer';
 import { Playback } from '../../state/playback';
 import { SampleStore } from '../../state/sample-store';
 import { stopAll } from '../../state/stop-all';
-import { CHANNEL_BG, CHANNEL_SCOPE } from '../../util/channel-palette';
 import { errorMessage } from '../../util/format';
 import { optimizeText } from '../finalize-dialog/optimize-text';
 import {
@@ -47,21 +45,23 @@ import {
   buildCandidate,
   freeAram,
 } from '../import-dialog/import-candidate';
+import { ChannelChip } from '../import-dialog/channel-chip/channel-chip';
+import { ChannelSlots } from '../import-dialog/channel-slots/channel-slots';
+import { type Fact, FactList } from '../import-dialog/fact-list/fact-list';
+import { ImportNotes } from '../import-dialog/import-notes/import-notes';
+import { ImportOutcome } from '../import-dialog/import-outcome/import-outcome';
+import { ImportPlayer } from '../import-dialog/import-player/import-player';
 import { ImportPreview } from '../import-dialog/import-preview';
-import {
-  SPC_REFUSALS,
-  SPC_SONG_PROBLEMS,
-  spcDifferenceText,
-  spcWarningText,
-  traceWarningText,
-} from '../import-dialog/import-text';
+import { SPC_REFUSALS, SPC_SONG_PROBLEMS, spcDifferenceText } from '../import-dialog/import-text';
+import { KeepGrid, type KeepRow } from '../import-dialog/keep-grid/keep-grid';
+import { type ImportNote, spcNote, traceNote } from '../import-dialog/note-text';
 import { stemOf } from '../import-dialog/read-module';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
 import { keyName } from '../views/piano-roll/roll-layout';
 import { SpcTracer } from './spc-tracer';
 
-const CHIP_CLASS =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-[3px] px-1 font-mono text-[10px] leading-none font-semibold text-(--on-ch)';
+const DIFFERENCE_COLUMNS = 'grid gap-x-3 px-3 grid-cols-[3.5rem_3rem_3rem_minmax(0,1fr)]';
+const SAMPLE_COLUMNS = 'grid gap-x-3 px-3 grid-cols-[2.5rem_minmax(0,1fr)_7rem_4rem]';
 
 /** The stock set a rebuilt song lists first: a key, worded by the template. */
 type Group = 'default' | 'optimized' | 'none';
@@ -93,7 +93,21 @@ interface SongFile {
  */
 @Component({
   selector: 'amk-spc-import-dialog',
-  imports: [Button, ButtonGroup, IconPause, IconPlay, IconStop, Modal, SampleBudget, Toggle],
+  imports: [
+    Button,
+    ChannelChip,
+    ChannelSlots,
+    FactList,
+    ImportNotes,
+    ImportOutcome,
+    ImportPlayer,
+    KeepGrid,
+    Modal,
+    SampleBudget,
+    Section,
+    Setting,
+    StatTile,
+  ],
   templateUrl: './spc-import-dialog.html',
   host: { class: 'contents' },
 })
@@ -107,22 +121,32 @@ export class SpcImportDialog {
   private readonly mixer = inject(Mixer);
 
   private readonly modal = viewChild.required(Modal);
+  private readonly differenceSection = viewChild<string, ElementRef<HTMLElement>>('differences', {
+    read: ElementRef,
+  });
 
   protected readonly text = {
-    play: $localize`:@@import.preview.play.title:import.preview.play.title`,
-    pause: $localize`:@@import.preview.pause.title:import.preview.pause.title`,
+    heading: $localize`:@@import.spc.heading:import.spc.heading`,
+    refused: $localize`:@@import.refused.heading:import.refused.heading`,
+    cancel: $localize`:@@import.cancel:import.cancel`,
+    close: $localize`:@@import.close:import.close`,
+    nothing: $localize`:@@import.blocked.no-channels:import.blocked.no-channels`,
+    unheard: $localize`:@@import.spc.blocked.tracing:import.spc.blocked.tracing`,
     stock: $localize`:@@import.spc.sample.stock:import.spc.sample.stock`,
     custom: $localize`:@@import.spc.sample.custom:import.spc.sample.custom`,
     notice: $localize`:@@import.spc.notice:import.spc.notice`,
     unplayable: $localize`:@@import.refuse.spc-unplayable:import.refuse.spc-unplayable`,
     fitted: $localize`:@@import.spc.fitted:import.spc.fitted`,
     plain: $localize`:@@import.spc.plain:import.spc.plain`,
+    fittedWhy: $localize`:@@import.spc.fitted.detail:import.spc.fitted.detail`,
     exact: $localize`:@@import.spc.confidence.exact:import.spc.confidence.exact`,
     patched: $localize`:@@import.spc.confidence.patched:import.spc.confidence.patched`,
     likely: $localize`:@@import.spc.confidence.likely:import.spc.confidence.likely`,
   };
 
   protected readonly groups: readonly Group[] = ['default', 'optimized', 'none'];
+  protected readonly differenceColumns = DIFFERENCE_COLUMNS;
+  protected readonly sampleColumns = SAMPLE_COLUMNS;
 
   protected readonly fileName = signal('');
   protected readonly refusal = signal<string | null>(null);
@@ -139,6 +163,8 @@ export class SpcImportDialog {
   protected readonly comparison = signal<TraceComparison | null>(null);
   protected readonly comparing = signal(false);
   protected readonly compareError = signal<string | null>(null);
+  /** Whether the samples are listed; their count is told either way. */
+  protected readonly showSamples = signal(true);
   protected readonly preview = signal<ImportPreview | null>(null);
   protected readonly previewError = signal<string | null>(null);
   private tracer: SpcTracer | null = null;
@@ -147,23 +173,18 @@ export class SpcImportDialog {
   /** Optimized texts by the flat text written, so a choice that writes the same song costs nothing. */
   private readonly optimizedTexts = new Map<string, string>();
 
-  protected readonly heading = computed(() => {
-    const name = this.fileName();
-    return $localize`:@@import.spc.heading:import.spc.heading ${name}:name:`;
-  });
-
   /** Whether the song is decoded, its driver being one this reads, rather than rebuilt from the chip. */
   protected readonly decoded = computed(() => this.read()?.song != null);
 
   /** The AddmusicK whose song this is, or `null` for another engine's, which the porter need not be told. */
-  protected readonly engine = computed(() => {
+  private readonly engine = computed(() => {
     const recognition = this.read()?.recognition;
     return recognition?.engine === 'addmusick'
       ? $localize`:@@import.spc.engine.addmusick:import.spc.engine.addmusick ${recognition.version}:version:`
       : null;
   });
 
-  protected readonly confidence = computed(() => {
+  private readonly confidence = computed(() => {
     const recognition = this.read()?.recognition;
     switch (recognition?.confidence) {
       case 'exact':
@@ -176,24 +197,39 @@ export class SpcImportDialog {
     }
   });
 
-  /** Why an AddmusicK SPC is rebuilt rather than decoded. */
-  protected readonly songProblem = computed(() => {
-    const problem = this.read()?.songProblem;
-    return problem ? SPC_SONG_PROBLEMS[problem] : null;
-  });
-
-  protected readonly tags = computed(() => {
+  /** The SPC's tags, and the driver where the import tells of it. */
+  protected readonly facts = computed((): Fact[] => {
     const tags = this.read()?.file.tags;
     if (!tags) {
       return [];
     }
 
-    return [
+    const engine = this.engine();
+    const driver: Fact[] = engine
+      ? [
+          {
+            label: $localize`:@@import.spc.driver:import.spc.driver`,
+            value: engine,
+            detail: this.confidence(),
+          },
+        ]
+      : [];
+    const decoded: Fact[] = this.decoded()
+      ? [
+          {
+            label: $localize`:@@import.spc.read-as:import.spc.read-as`,
+            value: $localize`:@@import.spc.decoded:import.spc.decoded`,
+            detail: $localize`:@@import.spc.decoded.detail:import.spc.decoded.detail`,
+          },
+        ]
+      : [];
+    const named: Fact[] = [
       { label: $localize`:@@import.spc.tag.title:import.spc.tag.title`, value: tags.title },
       { label: $localize`:@@import.spc.tag.game:import.spc.tag.game`, value: tags.game },
       { label: $localize`:@@import.spc.tag.artist:import.spc.tag.artist`, value: tags.artist },
       { label: $localize`:@@import.spc.tag.comment:import.spc.tag.comment`, value: tags.comment },
     ].filter((tag) => tag.value !== '');
+    return [...named, ...driver, ...decoded];
   });
 
   /** The text written, with what it says it could not write, and the SPC's samples it plays. */
@@ -219,7 +255,7 @@ export class SpcImportDialog {
       });
       return {
         text: out.text,
-        warnings: out.warnings.map(spcWarningText),
+        notes: out.warnings.map(spcNote),
         files: [...files.values()],
         samples: read.samples.samples,
         voiceMap: keep.map((on, channel) => (on && read.song?.channels[channel] ? channel : -1)),
@@ -298,9 +334,16 @@ export class SpcImportDialog {
     const text = this.optimized(out.text, files);
     return {
       text,
-      warnings: [
-        ...(out.plan.fitted ? [detail === 'plain' ? this.text.plain : this.text.fitted] : []),
-        ...[...counts].map(([code, count]) => traceWarningText(code, count)),
+      notes: [
+        ...(out.plan.fitted
+          ? [
+              {
+                text: detail === 'plain' ? this.text.plain : this.text.fitted,
+                detail: this.text.fittedWhy,
+              },
+            ]
+          : []),
+        ...[...counts].map(([code, count]) => traceNote(code, count)),
       ],
       files,
       samples: out.samples.samples,
@@ -351,12 +394,46 @@ export class SpcImportDialog {
 
   protected readonly error = computed(() => this.candidate().error);
   protected readonly canImport = computed(() => this.candidate().song !== null);
-  protected readonly warnings = computed(() => this.written()?.warnings ?? []);
+  /** What the text could not take over, why the song is not decoded, and why it is not compared. */
+  protected readonly notes = computed((): ImportNote[] => {
+    const problem = this.read()?.songProblem;
+    const uncompared = this.compareError();
+    return [
+      ...(problem
+        ? [
+            {
+              text: $localize`:@@import.spc.not-decoded:import.spc.not-decoded`,
+              detail: SPC_SONG_PROBLEMS[problem],
+            },
+          ]
+        : []),
+      ...(this.written()?.notes ?? []),
+      ...(uncompared === null
+        ? []
+        : [
+            {
+              text: $localize`:@@import.spc.compare-failed:import.spc.compare-failed`,
+              detail: uncompared,
+            },
+          ]),
+    ];
+  });
 
-  /** The bytes the song compiles to, or `null` where it does not. */
-  protected readonly songBytes = computed(
-    () => this.candidate().result?.data?.length.toLocaleString() ?? null,
-  );
+  /** Why there is no song to import yet: nothing kept, or the SPC not heard out. */
+  protected readonly blocked = computed(() => {
+    const rows = this.channelRows();
+    if (rows.length === 0) {
+      return this.tracing() ? this.text.unheard : null;
+    }
+
+    return rows.some((row) => row.on) ? null : this.text.nothing;
+  });
+
+  /** The bytes the song compiles to. */
+  protected readonly songSize = computed(() => {
+    const bytes = this.candidate().result?.data?.length;
+    return bytes === undefined ? '–' : `${bytes.toLocaleString()} B`;
+  });
 
   /** The song's own samples against what ARAM has for them. */
   protected readonly budget = computed(() => {
@@ -371,7 +448,7 @@ export class SpcImportDialog {
     () => (this.written()?.files ?? []).filter((file) => this.library.has(file.name)).length,
   );
 
-  protected readonly channelRows = computed(() => {
+  protected readonly channelRows = computed((): KeepRow[] => {
     const read = this.read();
     if (!read) {
       return [];
@@ -398,15 +475,26 @@ export class SpcImportDialog {
       const at = map[voice] ?? -1;
       return [
         {
-          voice,
+          id: voice,
+          name: $localize`:@@import.spc.voice:import.spc.voice ${voice}:number:`,
           on,
+          disabled: false,
           notes,
-          channel: at >= 0 ? `#${at}` : null,
-          chipClass: at >= 0 ? `${CHIP_CLASS} ${CHANNEL_BG[at]} ${CHANNEL_SCOPE[at]}` : '',
+          channel: at >= 0 ? at : null,
         },
       ];
     });
   });
+
+  /** The SPC's voice on each channel the song uses. */
+  protected readonly slots = computed(
+    () =>
+      new Map(
+        this.channelRows().flatMap(({ channel, name }): [number, string[]][] =>
+          channel === null ? [] : [[channel, [name]]],
+        ),
+      ),
+  );
 
   protected readonly sampleRows = computed(() => {
     const read = this.read();
@@ -433,16 +521,27 @@ export class SpcImportDialog {
         {
           srcn: sample.srcn.toString(16).toUpperCase().padStart(2, '0'),
           name: sample.name,
-          kind: stock ? this.text.stock : this.text.custom,
+          stock,
           bytes: sample.data.length,
         },
       ];
     });
   });
 
+  /** The samples the song brings of its own, which the import adds to the library. */
+  protected readonly ownSamples = computed(() => this.written()?.files.length ?? 0);
+
   protected readonly score = computed(() => {
     const comparison = this.comparison();
     return comparison === null ? null : Math.round(comparison.score * 1000) / 10;
+  });
+  protected readonly accuracy = computed(() => {
+    const score = this.score();
+    if (score !== null) {
+      return `${score}%`;
+    }
+
+    return this.comparing() ? $localize`:@@import.spc.comparing:import.spc.comparing` : '–';
   });
 
   /** The page of differences shown, back at the first for every comparison. */
@@ -465,8 +564,7 @@ export class SpcImportDialog {
           difference.channel >= 0 ? difference.channel : (written?.voiceMap[difference.voice] ?? 0);
         return {
           index,
-          channel: `#${channel}`,
-          chipClass: `${CHIP_CLASS} ${CHANNEL_BG[channel]} ${CHANNEL_SCOPE[channel]}`,
+          channel,
           tick: difference.tick,
           note: this.noteOf(difference, written),
           what: spcDifferenceText(difference),
@@ -637,6 +735,7 @@ export class SpcImportDialog {
 
   protected turnPage(by: number): void {
     this.page.update((page) => page + by);
+    this.differenceSection()?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
   protected toggleKeep(voice: number): void {
@@ -645,10 +744,6 @@ export class SpcImportDialog {
 
   protected setGroup(event: Event): void {
     this.groupChoice.set((event.target as HTMLSelectElement).value as Group);
-  }
-
-  protected onScrub(event: Event): void {
-    this.preview()?.scrubTo(Number((event.target as HTMLInputElement).value));
   }
 
   /** Adds the SPC's own samples to the library and replaces the whole document with the song, one undo step back to what was open. */

@@ -9,12 +9,7 @@ import type { XmErrorCode } from '@amk/import/xm';
 import type { UmxErrorCode } from '@amk/import/umx';
 import type { WavErrorCode } from '@amk/import/wav';
 import type { ItErrorCode } from '@amk/import/it';
-import type {
-  AmkSongProblem,
-  SpcErrorCode,
-  SpcImportWarning,
-  TraceImportWarning,
-} from '@amk/import/spc';
+import type { AmkSongProblem, SpcErrorCode } from '@amk/import/spc';
 import type { TraceDifference } from '@amk/core/dsp-trace';
 
 export const REFUSALS: Readonly<Record<SmfErrorCode, string>> = {
@@ -270,52 +265,4 @@ export function spcDifferenceText(difference: TraceDifference): string {
       }
     })
     .join('; ');
-}
-
-/** A decoded SPC's warning in words: what could not be written as read, and where it sits in ARAM. */
-export function spcWarningText(warning: SpcImportWarning): string {
-  const address = `$${warning.address.toString(16).toUpperCase().padStart(4, '0')}`;
-  const bytes = warning.bytes
-    .map((byte) => `$${byte.toString(16).toUpperCase().padStart(2, '0')}`)
-    .join(' ');
-  const where =
-    warning.channel < 0
-      ? $localize`:@@import.spc.where.body:import.spc.where.body ${address}:address:`
-      : $localize`:@@import.spc.where.channel:import.spc.where.channel ${warning.channel}:channel: ${address}:address:`;
-  switch (warning.code) {
-    case 'unknown-command':
-      return $localize`:@@import.spc.warn.unknown-command:import.spc.warn.unknown-command ${where}:where: ${bytes}:bytes:`;
-    case 'unwritable-command':
-      return $localize`:@@import.spc.warn.unwritable-command:import.spc.warn.unwritable-command ${where}:where: ${bytes}:bytes:`;
-    case 'unwritable-note':
-      return $localize`:@@import.spc.warn.unwritable-note:import.spc.warn.unwritable-note ${where}:where:`;
-    case 'unwritable-length':
-      return $localize`:@@import.spc.warn.unwritable-length:import.spc.warn.unwritable-length ${where}:where:`;
-    case 'unwritable-q':
-      return $localize`:@@import.spc.warn.unwritable-q:import.spc.warn.unwritable-q ${where}:where:`;
-    case 'unwritable-loop':
-      return $localize`:@@import.spc.warn.unwritable-loop:import.spc.warn.unwritable-loop ${where}:where:`;
-    case 'unwritable-remote':
-      return $localize`:@@import.spc.warn.unwritable-remote:import.spc.warn.unwritable-remote ${where}:where:`;
-    case 'unwritable-instrument':
-      return $localize`:@@import.spc.warn.unwritable-instrument:import.spc.warn.unwritable-instrument ${bytes}:bytes:`;
-    case 'loop-order':
-      return $localize`:@@import.spc.warn.loop-order:import.spc.warn.loop-order ${where}:where:`;
-    case 'echo-size':
-      return $localize`:@@import.spc.warn.echo-size:import.spc.warn.echo-size`;
-  }
-}
-
-/** A rebuilt SPC's warnings of one kind in words, with how many notes they touch. */
-export function traceWarningText(code: TraceImportWarning['code'], count: number): string {
-  switch (code) {
-    case 'folded-note':
-      return $localize`:@@import.spc.warn.folded:import.spc.warn.folded ${count}:count:`;
-    case 'pitch-modulation':
-      return $localize`:@@import.spc.warn.pitch-modulation:import.spc.warn.pitch-modulation ${count}:count:`;
-    case 'surround':
-      return $localize`:@@import.spc.warn.surround:import.spc.warn.surround ${count}:count:`;
-    case 'missing-sample':
-      return $localize`:@@import.spc.warn.missing-sample:import.spc.warn.missing-sample ${count}:count:`;
-  }
 }
