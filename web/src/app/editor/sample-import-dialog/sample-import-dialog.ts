@@ -2,8 +2,8 @@ import { Component, computed, inject, output, signal, viewChild } from '@angular
 
 import { decodeBrr, loopFrame, parseBrr } from '@amk/spc/brr';
 import { Button } from '../../shared/button/button';
+import { Check } from '../../shared/check/check';
 import { Modal } from '../../shared/modal/modal';
-import { Toggle } from '../../shared/toggle/toggle';
 import { Audition, originalKey } from '../../state/audition';
 import { EditorStore } from '../../state/editor-store';
 import { Playback } from '../../state/playback';
@@ -29,6 +29,15 @@ import {
   readSources,
 } from '../resample/sample-sources';
 
+/**
+ * The columns of a row, with and without the count of notes only a module has: the name and the
+ * slider take what the rest leave.
+ */
+const COLUMNS =
+  'grid gap-x-3 gap-y-1 px-3 grid-cols-[minmax(0,1fr)_7.25rem_3.75rem] @2xl:grid-cols-[minmax(0,1fr)_7.25rem_minmax(0,1.3fr)_3.75rem_3.5rem]';
+const COLUMNS_WITH_NOTES =
+  'grid gap-x-3 gap-y-1 px-3 grid-cols-[minmax(0,1fr)_7.25rem_3.75rem] @2xl:grid-cols-[minmax(0,1fr)_7.25rem_2.5rem_minmax(0,1.3fr)_3.75rem_3.5rem]';
+
 /** A sample to import, in the version and at the factor the porter left it at. */
 interface Chosen {
   sample: SourceSample;
@@ -47,7 +56,7 @@ interface Chosen {
  */
 @Component({
   selector: 'amk-sample-import-dialog',
-  imports: [Button, Modal, ResampleSlider, SamplePlays, Toggle],
+  imports: [Button, Check, Modal, ResampleSlider, SamplePlays],
   templateUrl: './sample-import-dialog.html',
   host: { class: 'contents' },
 })
@@ -67,6 +76,9 @@ export class SampleImportDialog {
     heading: $localize`:@@samples.import.heading:samples.import.heading`,
     hear: $localize`:@@samples.import.play.title:samples.import.play.title`,
     hearOriginal: $localize`:@@samples.import.play-original.title:samples.import.play-original.title`,
+    cancel: $localize`:@@import.cancel:import.cancel`,
+    keep: $localize`:@@import.keep.title:import.keep.title`,
+    leaveOut: $localize`:@@import.keep.leave-out.title:import.keep.leave-out.title`,
   };
 
   private readonly sources = signal<readonly SampleSource[]>([]);
@@ -101,6 +113,8 @@ export class SampleImportDialog {
   protected readonly hasNotes = computed(() =>
     this.sources().some((source) => source.samples.some((sample) => sample.notes !== null)),
   );
+
+  protected readonly columns = computed(() => (this.hasNotes() ? COLUMNS_WITH_NOTES : COLUMNS));
 
   protected readonly groups = computed(() => {
     const keep = this.keep();

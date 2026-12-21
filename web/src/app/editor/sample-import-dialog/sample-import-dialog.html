@@ -1,199 +1,187 @@
-<amk-modal size="md" [heading]="text.heading" (closed)="onClosed()">
-  <div class="flex flex-col gap-2">
-    @if (repeated() > 0) {
-      <p i18n="@@samples.import.repeats" class="text-ink-muted text-xs">
-        samples.import.repeats
-        {{
-          repeated() // i18n(ph='count')
-        }}
-      </p>
+<amk-modal size="lg" [heading]="text.heading" (closed)="onClosed()">
+  <div
+    class="bg-inset text-ink-muted border-edge sticky top-0 z-10 h-7 items-center border-b text-xs @max-2xl:hidden"
+    [class]="columns()"
+  >
+    <span i18n="@@import.mod.column.sample" class="pl-6.5">import.mod.column.sample</span>
+    <span i18n="@@import.mod.column.hear">import.mod.column.hear</span>
+    @if (hasNotes()) {
+      <span i18n="@@import.column.notes" class="text-right">import.column.notes</span>
     }
-
-    <div class="border-edge overflow-auto rounded-md border">
-      <table class="w-full text-xs">
-        <thead class="bg-inset text-ink-muted text-left">
-          <tr>
-            <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
-            <th class="px-2 py-1 font-medium">
-              <ng-container i18n="@@import.mod.column.sample"
-                >import.mod.column.sample</ng-container
-              >
-            </th>
-            @if (hasNotes()) {
-              <th class="px-2 py-1 text-right font-medium">
-                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
-              </th>
-            }
-            <!-- Takes what the others leave, for the sliders. -->
-            <th class="w-full px-2 py-1 font-medium">
-              <ng-container i18n="@@import.mod.column.rate">import.mod.column.rate</ng-container>
-            </th>
-            <th class="px-2 py-1 text-right font-medium whitespace-nowrap">
-              <ng-container i18n="@@import.mod.column.c2">import.mod.column.c2</ng-container>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (group of groups(); track group.index) {
-            <tr class="border-edge bg-inset/50 border-t">
-              <td class="px-2 py-1">
-                @if (group.count > 0) {
-                  <button
-                    i18n="@@samples.import.keep-all"
-                    amk-toggle
-                    class="whitespace-nowrap"
-                    i18n-title="@@samples.import.keep-all.title"
-                    title="samples.import.keep-all.title"
-                    [pressed]="group.allKept"
-                    [disabled]="!group.canKeepAll"
-                    (click)="toggleAll(group.index, !group.allKept)"
-                  >
-                    samples.import.keep-all
-                  </button>
-                }
-              </td>
-              <td class="px-2 py-1" [attr.colspan]="hasNotes() ? 4 : 3">
-                @if (group.file === null) {
-                  <span i18n="@@samples.import.recordings" class="text-ink font-semibold">
-                    samples.import.recordings
-                  </span>
-                } @else {
-                  <span class="text-ink font-semibold break-all">{{ group.file }}</span>
-                }
-                @if (group.refusal; as why) {
-                  <p class="text-danger leading-relaxed">{{ why }}</p>
-                } @else if (group.allRepeats) {
-                  <p i18n="@@samples.import.all-repeats" class="text-ink-muted">
-                    samples.import.all-repeats
-                  </p>
-                } @else if (group.file === null) {
-                  <span
-                    i18n="@@samples.import.recordings.count"
-                    class="text-ink-muted ml-2 whitespace-nowrap"
-                  >
-                    samples.import.recordings.count
-                    {{
-                      group.count // i18n(ph='count')
-                    }}
-                  </span>
-                } @else {
-                  <span i18n="@@samples.import.file" class="text-ink-muted ml-2 whitespace-nowrap">
-                    samples.import.file
-                    {{
-                      group.format // i18n(ph='format')
-                    }}
-                    {{
-                      group.count // i18n(ph='count')
-                    }}
-                  </span>
-                }
-              </td>
-            </tr>
-            @for (row of group.rows; track row.sample.name) {
-              <tr class="border-edge border-t" [class.opacity-50]="!row.on">
-                <td class="px-2 py-1">
-                  <button
-                    i18n="@@import.keep"
-                    amk-toggle
-                    [pressed]="row.on"
-                    (click)="toggleKeep(row.sample)"
-                  >
-                    import.keep
-                  </button>
-                </td>
-                <td class="text-ink px-2 py-1">
-                  <div class="flex items-center gap-2">
-                    <amk-sample-plays
-                      [sounding]="row.sounding"
-                      [soundingOriginal]="row.soundingOriginal"
-                      [sampleTitle]="text.hear"
-                      [originalTitle]="text.hearOriginal"
-                      (sample)="toggleSample(row.sample)"
-                      (original)="toggleOriginal(row.sample)"
-                    />
-                    <div class="w-max max-w-48 break-words">
-                      <span class="text-ink-muted mr-1 font-mono tabular-nums">{{
-                        row.sample.number
-                      }}</span>
-                      {{ row.label }}
-                      @if (row.repeats; as repeats) {
-                        <span class="text-ink-muted ml-1">{{ repeats }}</span>
-                      }
-                      @if (row.held; as held) {
-                        <p i18n="@@samples.import.held" class="text-warn">
-                          samples.import.held
-                          {{
-                            held // i18n(ph='name')
-                          }}
-                        </p>
-                      }
-                    </div>
-                  </div>
-                </td>
-                @if (hasNotes()) {
-                  <td class="px-2 py-1 text-right font-mono tabular-nums">
-                    {{ row.sample.notes }}
-                  </td>
-                }
-                <td class="px-2 py-1">
-                  <div class="flex items-center gap-2">
-                    <amk-resample-slider
-                      class="min-w-0 flex-1"
-                      [original]="row.original"
-                      [factor]="row.factor"
-                      (commit)="setFactor(row.sample, $event)"
-                    />
-                    @if (row.looped !== null) {
-                      <button
-                        i18n="@@samples.import.loop"
-                        amk-toggle
-                        i18n-title="@@samples.import.loop.title"
-                        title="samples.import.loop.title"
-                        [pressed]="row.looped"
-                        (click)="toggleLoop(row.sample)"
-                      >
-                        samples.import.loop
-                      </button>
-                    }
-                  </div>
-                </td>
-                <td class="px-2 py-1 text-right font-mono whitespace-nowrap tabular-nums">
-                  {{ row.rate }}
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
-    </div>
-
-    @if (replacing() > 0) {
-      <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
-        import.mod.replaces
-        {{
-          replacing() // i18n(ph='count')
-        }}
-      </p>
-    }
+    <span i18n="@@import.mod.column.rate" class="col-span-2">import.mod.column.rate</span>
+    <span
+      i18n="@@import.mod.column.c2"
+      class="text-right whitespace-nowrap"
+      i18n-title="@@import.mod.column.c2.title"
+      title="import.mod.column.c2.title"
+      >import.mod.column.c2</span
+    >
   </div>
 
-  <button amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    <ng-container i18n="@@import.cancel">import.cancel</ng-container>
+  @for (group of groups(); track group.index) {
+    <div
+      class="border-edge bg-raised flex min-h-9 items-center gap-2 border-b px-3 py-1.5 text-xs @2xl:sticky @2xl:top-7 @2xl:z-9"
+    >
+      <label
+        class="flex min-w-0 items-center gap-2"
+        i18n-title="@@samples.import.keep-all.title"
+        title="samples.import.keep-all.title"
+        [class.cursor-pointer]="group.canKeepAll"
+      >
+        @if (group.count > 0) {
+          <button
+            amk-check
+            [pressed]="group.allKept"
+            [disabled]="!group.canKeepAll"
+            (click)="toggleAll(group.index, !group.allKept)"
+          ></button>
+        }
+        @if (group.file === null) {
+          <span i18n="@@samples.import.recordings" class="text-ink font-semibold">
+            samples.import.recordings
+          </span>
+        } @else {
+          <span class="text-ink min-w-0 truncate font-semibold" [title]="group.file">{{
+            group.file
+          }}</span>
+        }
+      </label>
+      @if (group.refusal; as why) {
+        <span class="text-danger min-w-0 leading-snug">{{ why }}</span>
+      } @else if (group.allRepeats) {
+        <span i18n="@@samples.import.all-repeats" class="text-ink-muted">
+          samples.import.all-repeats
+        </span>
+      } @else if (group.file === null) {
+        <span i18n="@@samples.import.recordings.count" class="text-ink-muted whitespace-nowrap">
+          samples.import.recordings.count
+          {{
+            group.count // i18n(ph='count')
+          }}
+        </span>
+      } @else {
+        <span i18n="@@samples.import.file" class="text-ink-muted whitespace-nowrap">
+          samples.import.file
+          {{
+            group.format // i18n(ph='format')
+          }}
+          {{
+            group.count // i18n(ph='count')
+          }}
+        </span>
+      }
+    </div>
+
+    @for (row of group.rows; track row.sample.name) {
+      <div class="border-edge items-center border-b py-1 text-xs" [class]="columns()">
+        <label
+          class="flex min-w-0 cursor-pointer items-center gap-2"
+          [title]="row.on ? text.leaveOut : text.keep"
+        >
+          <button amk-check [pressed]="row.on" (click)="toggleKeep(row.sample)"></button>
+          <span class="min-w-0">
+            <span class="block truncate" [class.text-ink-muted]="!row.on"
+              ><span class="text-ink-muted mr-1.5 tabular-nums">{{ row.sample.number }}</span
+              >{{ row.label }}</span
+            >
+            @if (row.repeats; as repeats) {
+              <span class="text-ink-muted block truncate text-[11px]">{{ repeats }}</span>
+            }
+            @if (row.held; as held) {
+              <span
+                i18n="@@samples.import.held"
+                class="text-ink-muted block truncate text-[11px]"
+                [title]="held"
+              >
+                samples.import.held
+                {{
+                  held // i18n(ph='name')
+                }}
+              </span>
+            }
+          </span>
+        </label>
+        <amk-sample-plays
+          [sounding]="row.sounding"
+          [soundingOriginal]="row.soundingOriginal"
+          [sampleTitle]="text.hear"
+          [originalTitle]="text.hearOriginal"
+          (sample)="toggleSample(row.sample)"
+          (original)="toggleOriginal(row.sample)"
+        />
+        @if (hasNotes()) {
+          <span
+            class="text-right tabular-nums"
+            [class]="row.sample.notes === null ? '@max-2xl:hidden' : ''"
+            [class.text-ink-muted]="!row.on"
+            >{{ row.sample.notes }}</span
+          >
+        }
+        <amk-resample-slider
+          inline
+          class="min-w-0 @max-2xl:order-1 @max-2xl:col-span-2"
+          [class.col-span-2]="row.looped === null"
+          [original]="row.original"
+          [factor]="row.factor"
+          (commit)="setFactor(row.sample, $event)"
+        />
+        @if (row.looped !== null) {
+          <label
+            class="text-ink-muted flex cursor-pointer items-center gap-1.5"
+            i18n-title="@@samples.import.loop.title"
+            title="samples.import.loop.title"
+          >
+            <button amk-check [pressed]="row.looped" (click)="toggleLoop(row.sample)"></button>
+            <ng-container i18n="@@samples.import.loop">samples.import.loop</ng-container>
+          </label>
+        }
+        <span
+          class="text-right tabular-nums whitespace-nowrap @max-2xl:order-2"
+          [class.text-ink-muted]="!row.on"
+          >{{ row.rate }}</span
+        >
+      </div>
+    }
+  }
+
+  @if (repeated() > 0) {
+    <p i18n="@@samples.import.repeats" class="text-ink-muted px-3 py-2 text-[11px] leading-snug">
+      samples.import.repeats
+      {{
+        repeated() // i18n(ph='count')
+      }}
+    </p>
+  }
+
+  <p class="mr-auto min-w-0 flex-1 basis-72 text-xs leading-snug max-sm:basis-full" modalFooter>
+    @if (count() === 0) {
+      <span i18n="@@samples.import.blocked" class="text-ink">samples.import.blocked</span>
+    } @else {
+      <span i18n="@@samples.import.outcome" class="text-ink-muted">samples.import.outcome</span>
+      @if (replacing() > 0) {
+        <span class="text-warn">
+          <ng-container i18n="@@import.outcome.replaces">{replacing(), plural,
+            =1 {import.outcome.replaces}
+            other {import.outcome.replaces {{ replacing() // i18n(ph='count') }}}
+          }</ng-container>
+        </span>
+      }
+    }
+  </p>
+  <button amk-button autofocus size="sm" variant="ghost" modalFooter (click)="close()">
+    {{ text.cancel }}
   </button>
   <button
-    i18n="@@samples.import.confirm"
     amk-button
     size="sm"
     variant="primary"
     modalFooter
-    i18n-title="@@samples.import.confirm.title"
-    title="samples.import.confirm.title"
     [disabled]="!canImport()"
     (click)="confirm()"
   >
-    samples.import.confirm
-    {{
-      count() // i18n(ph='count')
-    }}
+    <ng-container i18n="@@samples.import.confirm">{count(), plural,
+      =1 {samples.import.confirm}
+      other {samples.import.confirm {{ count() // i18n(ph='count') }}}
+    }</ng-container>
   </button>
 </amk-modal>
