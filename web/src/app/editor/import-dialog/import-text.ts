@@ -6,7 +6,6 @@ import type { Part, PartSound, SmfErrorCode } from '@amk/import/midi';
 import type { ModErrorCode } from '@amk/import/mod';
 import type { S3mErrorCode } from '@amk/import/s3m';
 import type { XmErrorCode } from '@amk/import/xm';
-import type { TrackerImportWarning } from '@amk/import/tracker';
 import type { UmxErrorCode } from '@amk/import/umx';
 import type { WavErrorCode } from '@amk/import/wav';
 import type { ItErrorCode } from '@amk/import/it';
@@ -168,47 +167,6 @@ export const IT_REFUSALS: Readonly<Record<ItErrorCode, string>> = {
   'not-it': $localize`:@@import.refuse.not-it:import.refuse.not-it`,
   'old-instruments': $localize`:@@import.refuse.it-old-instruments:import.refuse.it-old-instruments`,
 };
-
-/** A MOD import's warning in words, naming the sample it is about by `label`. */
-export function modWarningText(
-  warning: TrackerImportWarning,
-  label: (index: number) => string,
-): string {
-  switch (warning.code) {
-    case 'offsets':
-      return warning.count === 1
-        ? $localize`:@@import.mod.warn.offsets.one:import.mod.warn.offsets.one`
-        : $localize`:@@import.mod.warn.offsets.other:import.mod.warn.offsets.other ${warning.count}:count:`;
-    case 'arpeggio':
-      return warning.count === 1
-        ? $localize`:@@import.mod.warn.arpeggio.one:import.mod.warn.arpeggio.one`
-        : $localize`:@@import.mod.warn.arpeggio.other:import.mod.warn.arpeggio.other ${warning.count}:count:`;
-    case 'unsupported':
-      return warning.count === 1
-        ? $localize`:@@import.mod.warn.unsupported.one:import.mod.warn.unsupported.one`
-        : $localize`:@@import.mod.warn.unsupported.other:import.mod.warn.unsupported.other ${warning.count}:count:`;
-    case 'mod-truncated':
-      return $localize`:@@import.mod.warn.truncated:import.mod.warn.truncated`;
-    case 'too-long':
-      return $localize`:@@import.mod.warn.too-long:import.mod.warn.too-long`;
-    case 'dropped-notes': {
-      const sample = label(warning.sample);
-      return warning.count === 1
-        ? $localize`:@@import.mod.warn.dropped.one:import.mod.warn.dropped.one ${sample}:sample:`
-        : $localize`:@@import.mod.warn.dropped.other:import.mod.warn.dropped.other ${warning.count}:count: ${sample}:sample:`;
-    }
-
-    case 'mod-folded': {
-      const sample = label(warning.sample);
-      return warning.count === 1
-        ? $localize`:@@import.mod.warn.folded.one:import.mod.warn.folded.one ${sample}:sample:`
-        : $localize`:@@import.mod.warn.folded.other:import.mod.warn.folded.other ${warning.count}:count: ${sample}:sample:`;
-    }
-
-    case 'mod-tempo-clamped':
-      return $localize`:@@import.warn.tempo-clamped:import.warn.tempo-clamped ${warning.bpm}:bpm: ${warning.tempo}:tempo:`;
-  }
-}
 
 export const SPC_REFUSALS: Readonly<Record<SpcErrorCode, string>> = {
   'not-spc': $localize`:@@import.refuse.not-spc:import.refuse.not-spc`,

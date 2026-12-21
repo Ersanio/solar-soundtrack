@@ -737,6 +737,12 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `import-player.ts` — The transport over every song Import dialog: Play and Stop, the seek bar and the clock, in the top bar's own shapes.
 
+## web/src/app/editor/import-dialog/keep-grid
+
+**Rules:** `import.md`
+
+- `keep-grid.ts` — The channels of a tracker module or an SPC to keep, four across: each is a tick, a channel, a name and a count, which as rows of a table would be four short words spread over the whole window.
+
 ## web/src/app/editor/import-dialog/sound-bank
 
 **Rules:** `import.md`

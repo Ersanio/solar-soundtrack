@@ -1,6 +1,7 @@
 /** What the Import dialogs say an import could not take over: the notes about a file, and the ones a part's or a sample's own row carries. */
 
 import type { ImportWarning } from '@amk/import/midi';
+import type { TrackerImportWarning } from '@amk/import/tracker';
 
 /** What became of something in the file, then why. */
 export interface ImportNote {
@@ -10,6 +11,9 @@ export interface ImportNote {
 
 /** A MIDI import's warning about one part, which its row says. */
 export type PartWarning = Extract<ImportWarning, { part: string }>;
+
+/** A tracker import's warning about one sample, which its row says. */
+export type SampleWarning = Extract<TrackerImportWarning, { sample: number }>;
 
 function tempoNote({ bpm, tempo }: { bpm: number; tempo: number }): ImportNote {
   return {
@@ -87,4 +91,75 @@ export function partsNote(count: number): ImportNote[] {
           detail: $localize`:@@import.notes.rows.detail:import.notes.rows.detail`,
         },
       ];
+}
+
+/** As {@link partsNote}, for a module's samples. */
+export function samplesNote(count: number): ImportNote[] {
+  return count === 0
+    ? []
+    : [
+        {
+          text:
+            count === 1
+              ? $localize`:@@import.notes.samples.one:import.notes.samples.one`
+              : $localize`:@@import.notes.samples.other:import.notes.samples.other ${count}:count:`,
+          detail: $localize`:@@import.notes.rows.detail:import.notes.rows.detail`,
+        },
+      ];
+}
+
+/** A warning about a tracker module as a whole. */
+export function trackerNote(warning: Exclude<TrackerImportWarning, SampleWarning>): ImportNote {
+  switch (warning.code) {
+    case 'offsets':
+      return {
+        text:
+          warning.count === 1
+            ? $localize`:@@import.mod.warn.offsets.one:import.mod.warn.offsets.one`
+            : $localize`:@@import.mod.warn.offsets.other:import.mod.warn.offsets.other ${warning.count}:count:`,
+        detail: $localize`:@@import.mod.warn.offsets.detail:import.mod.warn.offsets.detail`,
+      };
+    case 'arpeggio':
+      return {
+        text:
+          warning.count === 1
+            ? $localize`:@@import.mod.warn.arpeggio.one:import.mod.warn.arpeggio.one`
+            : $localize`:@@import.mod.warn.arpeggio.other:import.mod.warn.arpeggio.other ${warning.count}:count:`,
+        detail: $localize`:@@import.mod.warn.arpeggio.detail:import.mod.warn.arpeggio.detail`,
+      };
+    case 'unsupported':
+      return {
+        text:
+          warning.count === 1
+            ? $localize`:@@import.mod.warn.unsupported.one:import.mod.warn.unsupported.one`
+            : $localize`:@@import.mod.warn.unsupported.other:import.mod.warn.unsupported.other ${warning.count}:count:`,
+        detail: $localize`:@@import.mod.warn.unsupported.detail:import.mod.warn.unsupported.detail`,
+      };
+    case 'mod-truncated':
+      return {
+        text: $localize`:@@import.mod.warn.truncated:import.mod.warn.truncated`,
+        detail: $localize`:@@import.mod.warn.truncated.detail:import.mod.warn.truncated.detail`,
+      };
+    case 'too-long':
+      return {
+        text: $localize`:@@import.mod.warn.too-long:import.mod.warn.too-long`,
+        detail: $localize`:@@import.mod.warn.too-long.detail:import.mod.warn.too-long.detail`,
+      };
+    case 'mod-tempo-clamped':
+      return tempoNote(warning);
+  }
+}
+
+/** What became of a sample's notes, on its row. */
+export function sampleNote({ code, count }: SampleWarning): string {
+  switch (code) {
+    case 'dropped-notes':
+      return count === 1
+        ? $localize`:@@import.mod.warn.dropped.one:import.mod.warn.dropped.one`
+        : $localize`:@@import.mod.warn.dropped.other:import.mod.warn.dropped.other ${count}:count:`;
+    case 'mod-folded':
+      return count === 1
+        ? $localize`:@@import.mod.warn.folded.one:import.mod.warn.folded.one`
+        : $localize`:@@import.mod.warn.folded.other:import.mod.warn.folded.other ${count}:count:`;
+  }
 }

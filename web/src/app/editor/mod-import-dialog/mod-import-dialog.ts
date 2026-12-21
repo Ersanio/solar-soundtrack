@@ -20,12 +20,10 @@ import { type BrrSample, decodeBrr, emptySample, loopFrame, parseBrr } from '@am
 import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
 import { SPC_SAMPLE_RATE } from '@amk/spc/wasm-host';
 import { Button } from '../../shared/button/button';
-import { ButtonGroup } from '../../shared/button-group/button-group';
-import { IconPause } from '../../shared/icons/icon-pause';
-import { IconPlay } from '../../shared/icons/icon-play';
-import { IconStop } from '../../shared/icons/icon-stop';
+import { Check } from '../../shared/check/check';
 import { Modal } from '../../shared/modal/modal';
-import { Toggle } from '../../shared/toggle/toggle';
+import { Section } from '../../shared/section/section';
+import { Setting } from '../../shared/setting/setting';
 import { Audition, originalKey } from '../../state/audition';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
@@ -34,7 +32,6 @@ import { Mixer } from '../../state/mixer';
 import { Playback } from '../../state/playback';
 import { SampleStore } from '../../state/sample-store';
 import { stopAll } from '../../state/stop-all';
-import { CHANNEL_BG, CHANNEL_SCOPE } from '../../util/channel-palette';
 import { errorMessage } from '../../util/format';
 import { optimizeText } from '../finalize-dialog/optimize-text';
 import {
@@ -43,12 +40,17 @@ import {
   buildCandidate,
   freeAram,
 } from '../import-dialog/import-candidate';
+import { ChannelSlots } from '../import-dialog/channel-slots/channel-slots';
+import { ImportNotes } from '../import-dialog/import-notes/import-notes';
+import { ImportOutcome } from '../import-dialog/import-outcome/import-outcome';
+import { ImportPlayer } from '../import-dialog/import-player/import-player';
 import { ImportPreview } from '../import-dialog/import-preview';
+import { KeepGrid, type KeepRow } from '../import-dialog/keep-grid/keep-grid';
 import { ResampleSlider } from '../resample/resample-slider/resample-slider';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
 import { type PcmOriginal, sampledRate, sizeStops, stopAt } from '../resample/sample-original';
 import { SamplePlays } from '../resample/sample-plays/sample-plays';
-import { modWarningText } from '../import-dialog/import-text';
+import { samplesNote, sampleNote, trackerNote } from '../import-dialog/note-text';
 import {
   moduleOriginals,
   moduleSampleName,
@@ -89,8 +91,9 @@ interface Encoding {
   rate: number;
 }
 
-const CHIP_CLASS =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-[3px] px-1 font-mono text-[10px] leading-none font-semibold text-(--on-ch)';
+/** The columns of the samples: the name and the slider take what the rest leave. */
+const COLUMNS =
+  'grid gap-x-3 gap-y-1 px-3 grid-cols-[7rem_minmax(0,1fr)_7.25rem_3.5rem] @3xl:gap-x-4 @3xl:grid-cols-[minmax(0,1fr)_7.25rem_2.5rem_8.5rem_minmax(0,1.6fr)_3.5rem]';
 /** How long a looping sample is heard for at least, so a short loop is a tone rather than a click. */
 const LOOP_SECONDS = 2;
 
@@ -157,15 +160,18 @@ const nonEmpty = (text: string | undefined): string | null =>
   selector: 'amk-mod-import-dialog',
   imports: [
     Button,
-    ButtonGroup,
-    IconPause,
-    IconPlay,
-    IconStop,
+    ChannelSlots,
+    Check,
+    ImportNotes,
+    ImportOutcome,
+    ImportPlayer,
+    KeepGrid,
     Modal,
     ResampleSlider,
     SampleBudget,
     SamplePlays,
-    Toggle,
+    Section,
+    Setting,
   ],
   templateUrl: './mod-import-dialog.html',
   host: { class: 'contents' },
@@ -182,14 +188,21 @@ export class ModImportDialog {
   private readonly modal = viewChild.required(Modal);
 
   protected readonly text = {
-    play: $localize`:@@import.preview.play.title:import.preview.play.title`,
-    pause: $localize`:@@import.preview.pause.title:import.preview.pause.title`,
+    refused: $localize`:@@import.refused.heading:import.refused.heading`,
+    cancel: $localize`:@@import.cancel:import.cancel`,
+    close: $localize`:@@import.close:import.close`,
+    nothing: $localize`:@@import.blocked.no-channels:import.blocked.no-channels`,
+    silent: $localize`:@@import.mod.blocked.no-samples:import.mod.blocked.no-samples`,
+    full: $localize`:@@import.keep.full.title:import.keep.full.title`,
+    fullShared: $localize`:@@import.keep.full-shared.title:import.keep.full-shared.title`,
+    unplayed: $localize`:@@import.mod.sample.unplayed:import.mod.sample.unplayed`,
+    leftOut: $localize`:@@import.mod.sample.left-out:import.mod.sample.left-out`,
+    loopNote: $localize`:@@import.mod.loop-repeats.note:import.mod.loop-repeats.note`,
     auto: $localize`:@@import.mod.rate.auto:import.mod.rate.auto`,
     byHand: $localize`:@@import.mod.rate.by-hand:import.mod.rate.by-hand`,
     drop: $localize`:@@import.mod.rate.drop:import.mod.rate.drop`,
     hear: $localize`:@@import.mod.sample.play.title:import.mod.sample.play.title`,
     hearLibrary: $localize`:@@import.mod.sample.play-library.title:import.mod.sample.play-library.title`,
-    stopHearing: $localize`:@@import.mod.sample.stop.title:import.mod.sample.stop.title`,
     hearOriginal: $localize`:@@import.mod.sample.play-original.title:import.mod.sample.play-original.title`,
   };
   protected readonly semitoneReach = SEMITONE_REACH;
@@ -200,7 +213,7 @@ export class ModImportDialog {
     { value: 0.25, label: '25%' },
     { value: 0, label: $localize`:@@import.mod.separation.mono:import.mod.separation.mono` },
   ];
-  protected readonly limit = TRACKER_CHANNEL_LIMIT;
+  protected readonly columns = COLUMNS;
 
   protected readonly fileName = signal('');
   protected readonly refusal = signal<string | null>(null);
@@ -295,9 +308,8 @@ export class ModImportDialog {
   });
 
   protected readonly heading = computed(() => {
-    const name = this.fileName();
     const format = this.format();
-    return $localize`:@@import.mod.heading:import.mod.heading ${format}:format: ${name}:name:`;
+    return $localize`:@@import.mod.heading:import.mod.heading ${format}:format:`;
   });
 
   protected readonly summary = computed(() => {
@@ -308,7 +320,10 @@ export class ModImportDialog {
 
     const { tag, channels, orders: count } = mod.song;
     const samples = mod.samples.length;
-    return $localize`:@@import.mod.summary:import.mod.summary ${tag}:tag: ${channels}:channels: ${count}:orders: ${samples}:samples:`;
+    // A MOD's tag says which tracker wrote it; another format's is the one in the heading.
+    return tag === this.format()
+      ? $localize`:@@import.mod.summary:import.mod.summary ${channels}:channels: ${count}:orders: ${samples}:samples:`
+      : $localize`:@@import.mod.summary.tag:import.mod.summary.tag ${tag}:tag: ${channels}:channels: ${count}:orders: ${samples}:samples:`;
   });
 
   protected readonly loops = computed(() => (this.mod()?.play.loopTick ?? 0) > 0);
@@ -515,7 +530,7 @@ export class ModImportDialog {
   });
 
   /** The song's samples, encoded, in `#instruments` order. */
-  private readonly brrs = computed(() => {
+  protected readonly brrs = computed(() => {
     const mod = this.mod();
     const written = this.written();
     if (!mod || !written) {
@@ -540,8 +555,22 @@ export class ModImportDialog {
     return buildCandidate(this.store, written.text, this.beside(extra));
   });
 
-  /** Song bytes Loop Repeated Music saved. */
-  protected readonly saved = computed(() => this.written()?.saved ?? 0);
+  /** Under Loop Repeated Music, the song bytes it saves, or what it does while it saves none. */
+  protected readonly loopNote = computed(() => {
+    const bytes = this.written()?.saved ?? 0;
+    return bytes > 0
+      ? $localize`:@@import.mod.loop-repeats.saved:import.mod.loop-repeats.saved ${bytes.toLocaleString()}:bytes:`
+      : this.text.loopNote;
+  });
+
+  /** Why there is no song to import: nothing kept, or every sample dropped. */
+  protected readonly blocked = computed(() => {
+    if (this.keep().length === 0) {
+      return this.text.nothing;
+    }
+
+    return this.written()?.samples.length === 0 ? this.text.silent : null;
+  });
   protected readonly error = computed(() => this.candidate().error);
   protected readonly canImport = computed(
     () => this.written() !== null && this.candidate().song !== null,
@@ -555,7 +584,7 @@ export class ModImportDialog {
     return free === null ? null : { used, available: Math.max(1, used + free) };
   });
 
-  protected readonly channelRows = computed(() => {
+  protected readonly channelRows = computed((): KeepRow[] => {
     const mod = this.mod();
     if (!mod) {
       return [];
@@ -568,20 +597,51 @@ export class ModImportDialog {
       ),
     );
     return mod.used.map((index) => {
-      const notes = mod.channelNotes[index];
+      const number = index + 1;
       const on = keep.includes(index);
-      const at = channelOf.get(index) ?? -1;
       return {
-        index,
-        number: index + 1,
+        id: index,
+        name: $localize`:@@import.mod.channel:import.mod.channel ${number}:number:`,
+        notes: mod.channelNotes[index],
         on,
         disabled: !on && !this.room(mod, keep, index),
-        channel: at >= 0 ? `#${at}` : null,
-        chipClass: at >= 0 ? `${CHIP_CLASS} ${CHANNEL_BG[at]} ${CHANNEL_SCOPE[at]}` : '',
-        notes,
+        channel: channelOf.get(index) ?? null,
       };
     });
   });
+
+  /** The module's channels on each channel the song uses. */
+  protected readonly slots = computed(() => {
+    const slots = new Map<number, string[]>();
+    for (const { channel, name } of this.channelRows()) {
+      if (channel !== null) {
+        slots.set(channel, [...(slots.get(channel) ?? []), name]);
+      }
+    }
+
+    return slots;
+  });
+
+  /** What the writer changed of each sample's notes, but for those a drop leaves out. */
+  private readonly sampleChanges = computed(() => {
+    const changes = new Map<number, string[]>();
+    for (const warning of this.written()?.warnings ?? []) {
+      if ('sample' in warning && warning.code !== 'dropped-notes') {
+        changes.set(warning.sample, [...(changes.get(warning.sample) ?? []), sampleNote(warning)]);
+      }
+    }
+
+    return changes;
+  });
+
+  /** What stands where the slider of a sample with nothing to encode would. */
+  private idle(summary: TrackerImport['samples'][number]): string {
+    if (this.choiceOf(summary.index) === 'drop') {
+      return sampleNote({ code: 'dropped-notes', sample: summary.index, count: summary.notes });
+    }
+
+    return summary.notes === 0 ? this.text.unplayed : this.text.leftOut;
+  }
 
   /** What a sample's row shows of the module's own sample, whatever it is played on. */
   private sampleRow(summary: TrackerImport['samples'][number]) {
@@ -597,6 +657,8 @@ export class ModImportDialog {
           ? null
           : $localize`:@@import.mod.sample.copies:import.mod.sample.copies ${summary.copies.join(', ')}:copies:`,
       notes: summary.notes,
+      notices: this.sampleChanges().get(summary.index) ?? [],
+      idle: this.idle(summary),
     };
   }
 
@@ -650,36 +712,18 @@ export class ModImportDialog {
     });
   });
 
-  protected readonly warnings = computed(() => {
-    const mod = this.mod();
-    const written = this.written();
-    if (!mod || !written) {
-      return [];
-    }
-
-    const label = (index: number): string =>
-      nonEmpty(mod.samples.find((s) => s.index === index)?.name) ??
-      $localize`:@@import.mod.sample.unnamed:import.mod.sample.unnamed ${index}:index:`;
-    return written.warnings.map((warning) => modWarningText(warning, label));
-  });
+  /** What became of the module as a whole, and how many samples say something of their own. */
+  protected readonly notes = computed(() => [
+    ...(this.written()?.warnings ?? []).flatMap((warning) =>
+      'sample' in warning ? [] : [trackerNote(warning)],
+    ),
+    ...samplesNote(this.sampleChanges().size),
+  ]);
 
   /** How many of the song's samples would replace a library file of the same name. */
   protected readonly replacing = computed(
     () => this.brrs().filter((b) => this.library.has(b.name)).length,
   );
-
-  protected readonly keptCount = computed(() => this.keep().length);
-  protected readonly channelCount = computed(() => this.written()?.channels.length ?? 0);
-  /** Whether no channel left out could be kept. */
-  protected readonly full = computed(() => {
-    const mod = this.mod();
-    if (!mod) {
-      return false;
-    }
-
-    const keep = this.keep();
-    return mod.used.every((index) => keep.includes(index) || !this.room(mod, keep, index));
-  });
 
   constructor() {
     // Sanctioned effect: mirrors the candidate into the preview's player.
@@ -878,10 +922,6 @@ export class ModImportDialog {
 
   protected setSeparation(event: Event): void {
     this.separation.set(Number((event.target as HTMLSelectElement).value));
-  }
-
-  protected onScrub(event: Event): void {
-    this.preview()?.scrubTo(Number((event.target as HTMLInputElement).value));
   }
 
   /** Adds the samples to the library, each with the module's own beside it, and replaces the whole document with the song, one undo step back to what was open. */

@@ -256,6 +256,9 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **A warning that names its part or sample, in one list with the rest** — "Synth Bass Layer is moved up an octave" sent
   the porter down 28 rows to find the part, and three parts of a kit are all called Drum Kit. The row says it, and the list
   of changes says how many rows do.
+- **A module's or an SPC's channels as a table** — a tick, a channel, a name and a count are four short words, spread
+  over the whole window, and fourteen rows of them pushed the samples, which take the work, out of sight. Four
+  across, they are four rows.
 - **The drum map opened by a toggle in each drum part** — it opened under the whole table, out of view of the toggle
   that had been pressed, and three toggles lit at once for one map. It is a section of its own that folds, always
   in its place under the parts, and a drum part has a button that opens it and brings it up.

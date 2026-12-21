@@ -14,8 +14,10 @@
         <thead class="bg-inset text-ink-muted text-left">
           <tr>
             <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
-            <th i18n="@@import.mod.column.sample" class="px-2 py-1 font-medium">
-              import.mod.column.sample
+            <th class="px-2 py-1 font-medium">
+              <ng-container i18n="@@import.mod.column.sample"
+                >import.mod.column.sample</ng-container
+              >
             </th>
             @if (hasNotes()) {
               <th class="px-2 py-1 text-right font-medium">
@@ -23,14 +25,11 @@
               </th>
             }
             <!-- Takes what the others leave, for the sliders. -->
-            <th i18n="@@import.mod.column.rate" class="w-full px-2 py-1 font-medium">
-              import.mod.column.rate
+            <th class="w-full px-2 py-1 font-medium">
+              <ng-container i18n="@@import.mod.column.rate">import.mod.column.rate</ng-container>
             </th>
-            <th
-              i18n="@@import.mod.column.c2"
-              class="px-2 py-1 text-right font-medium whitespace-nowrap"
-            >
-              import.mod.column.c2
+            <th class="px-2 py-1 text-right font-medium whitespace-nowrap">
+              <ng-container i18n="@@import.mod.column.c2">import.mod.column.c2</ng-container>
             </th>
           </tr>
         </thead>

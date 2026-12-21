@@ -373,6 +373,7 @@ entry goes there, with its line here, in the same change.
 - **Keep and the import's settings as lit toggles** — `amk-check`, `amk-setting`, `recess-lit`
 - **Every message of the import over the scrolling part** — `modalTop`, `ImportNotes`, `ImportOutcome`
 - **A warning that names its part or sample, in one list with the rest** — `partNote`, `sampleNote`, `partsNote`
+- **A module's or an SPC's channels as a table** — `KeepGrid`
 - **The drum map opened by a toggle in each drum part** — `showDrums`, `openDrums`
 - **`KON` read to find key-ons** — `voiceStates`, `TRACE_STEP`
 - **An SPC decoded with `song-walk`'s command lengths** — `commandLength`, `CommandLengthTable`

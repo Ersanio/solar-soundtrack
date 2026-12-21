@@ -1,405 +1,292 @@
-<amk-modal size="md" [heading]="heading()" (closed)="onClosed()">
-  @if (preview(); as player) {
-    <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
-    <div class="flex flex-col gap-2" modalTop>
-      <div class="flex items-center gap-2">
-        <amk-button-group pill>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            [title]="player.state() === 'playing' ? text.pause : text.play"
-            [disabled]="!canImport()"
-            (click)="player.toggle()"
-          >
-            @if (player.state() === 'playing') {
-              <amk-icon-pause class="text-accent" />
-            } @else {
-              <amk-icon-play />
-            }
-          </button>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            i18n-title="@@import.preview.stop.title"
-            title="import.preview.stop.title"
-            [disabled]="player.state() === 'idle'"
-            (click)="player.stop()"
-          >
-            <amk-icon-stop />
-          </button>
-        </amk-button-group>
+<amk-modal
+  [size]="refusal() ? 'sm' : 'xl'"
+  [heading]="refusal() ? text.refused : heading()"
+  [subject]="fileName()"
+  [detail]="summary()"
+  (closed)="onClosed()"
+>
+  @if (refusal(); as why) {
+    <p class="text-ink text-sm leading-relaxed">{{ why }}</p>
+  } @else {
+    <amk-section i18n-heading="@@import.channels.heading" heading="import.channels.heading" sticky>
+      <amk-channel-slots sectionAside [names]="slots()" />
+      <amk-keep-grid
+        [rows]="channelRows()"
+        [full]="share() ? text.fullShared : text.full"
+        (toggled)="toggleKeep($event)"
+      />
+    </amk-section>
 
-        <input
-          type="range"
-          min="0"
-          step="1"
-          class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-          i18n-title="@@import.preview.seek.title"
-          title="import.preview.seek.title"
-          [max]="player.durationTicks()"
-          [value]="player.position()"
-          [disabled]="!player.canSeek() || !canImport()"
-          (input)="onScrub($event)"
-          (change)="player.commitScrub()"
-          (pointerup)="player.commitScrub()"
-          (pointercancel)="player.commitScrub()"
+    <amk-section i18n-heading="@@import.samples.heading" heading="import.samples.heading" sticky>
+      @if (budget(); as budget) {
+        <amk-sample-budget
+          sectionAside
+          class="w-72 max-w-full"
+          [used]="budget.used"
+          [available]="budget.available"
         />
+      }
 
+      <div
+        class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs @max-3xl:hidden"
+        [class]="columns"
+      >
+        <span i18n="@@import.mod.column.sample">import.mod.column.sample</span>
+        <span i18n="@@import.mod.column.hear">import.mod.column.hear</span>
+        <span i18n="@@import.column.notes" class="text-right">import.column.notes</span>
+        <span i18n="@@import.mod.column.rate" class="col-span-2">import.mod.column.rate</span>
         <span
-          class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
+          i18n="@@import.mod.column.c2"
+          class="text-right whitespace-nowrap"
+          i18n-title="@@import.mod.column.c2.title"
+          title="import.mod.column.c2.title"
+          >import.mod.column.c2</span
         >
-          {{ player.clock() }}
-        </span>
       </div>
 
+      @for (row of sampleRows(); track row.index) {
+        <div class="border-edge items-center border-b py-1 text-xs" [class]="columns">
+          <div class="min-w-0 @max-3xl:col-span-2" [class.text-ink-muted]="!row.playable">
+            <span class="block truncate" [title]="row.name"
+              ><span class="text-ink-muted mr-1.5 tabular-nums">{{ row.index }}</span
+              >{{ row.name }}</span
+            >
+            @if (row.copies; as copies) {
+              <span class="text-ink-muted block truncate text-[11px]">{{ copies }}</span>
+            }
+            @for (note of row.notices; track note) {
+              <span class="text-warn block text-[11px] leading-snug">{{ note }}</span>
+            }
+          </div>
+          <amk-sample-plays
+            [sounding]="row.sounding"
+            [soundingOriginal]="row.soundingOriginal"
+            [playable]="row.playable"
+            [sampleTitle]="row.replaced ? text.hearLibrary : text.hear"
+            [originalTitle]="text.hearOriginal"
+            (sample)="toggleSample(row.index)"
+            (original)="toggleOriginal(row.index)"
+          />
+          <span class="text-right tabular-nums" [class.text-ink-muted]="!row.playable">{{
+            row.notes
+          }}</span>
+          <select
+            class="bg-inset border-edge text-ink h-7 w-full min-w-0 cursor-pointer rounded-md border px-1.5 text-xs"
+            i18n-title="@@import.mod.rate.title"
+            title="import.mod.rate.title"
+            (change)="setChoice(row.index, $event)"
+          >
+            <option value="auto" [selected]="row.choice === 'auto'">
+              {{ text.auto }}
+            </option>
+            <option value="hand" [selected]="row.choice === 'hand'">
+              {{ text.byHand }}
+            </option>
+            <option value="drop" [selected]="row.choice === 'drop'">
+              {{ text.drop }}
+            </option>
+            @if (libraryOptions().length > 0) {
+              <optgroup i18n-label="@@import.mod.rate.library" label="import.mod.rate.library">
+                @for (option of libraryOptions(); track option.value) {
+                  <option [value]="option.value" [selected]="option.value === row.choice">
+                    {{ option.label }}
+                  </option>
+                }
+              </optgroup>
+            }
+          </select>
+          <div class="min-w-0 @max-3xl:col-span-2">
+            @if (row.factor; as factor) {
+              <amk-resample-slider
+                inline
+                [original]="row.original"
+                [factor]="factor"
+                (commit)="choose(row.index, $event)"
+              />
+            } @else if (row.replaced) {
+              <label
+                class="text-ink-muted flex items-center gap-1.5"
+                i18n-title="@@import.mod.sample.semitones.title"
+                title="import.mod.sample.semitones.title"
+              >
+                <input
+                  type="number"
+                  step="1"
+                  class="bg-inset border-edge text-ink h-7 w-14 rounded-md border px-1.5 font-mono text-xs tabular-nums"
+                  [min]="-semitoneReach"
+                  [max]="semitoneReach"
+                  [value]="row.semitones"
+                  (change)="setSemitones(row.index, $event)"
+                />
+                <ng-container i18n="@@import.mod.sample.semitones"
+                  >import.mod.sample.semitones</ng-container
+                >
+                @if (row.unpitched) {
+                  <span
+                    i18n="@@import.mod.sample.unpitched"
+                    class="text-warn ml-1 truncate"
+                    i18n-title="@@import.mod.sample.unpitched.title"
+                    title="import.mod.sample.unpitched.title"
+                    >import.mod.sample.unpitched</span
+                  >
+                }
+              </label>
+            } @else if (row.idle; as why) {
+              <span class="text-ink-muted">{{ why }}</span>
+            }
+          </div>
+          <span class="text-right tabular-nums whitespace-nowrap">{{ row.rate }}</span>
+        </div>
+      }
+    </amk-section>
+  }
+
+  @if (preview(); as player) {
+    <div class="flex flex-col gap-1" modalTop>
+      <amk-import-player [player]="player" [ready]="canImport()" />
       @if (previewError(); as problem) {
         <p class="text-danger text-xs">{{ problem }}</p>
       }
-
-      @if (budget(); as budget) {
-        <amk-sample-budget [used]="budget.used" [available]="budget.available" />
-      }
-
-      @if (saved() > 0) {
-        <p i18n="@@import.mod.loop-repeats.saved" class="text-ink-muted text-xs">
-          import.mod.loop-repeats.saved
-          {{
-            saved() // i18n(ph='bytes')
-          }}
-        </p>
-      }
-
-      @if (replacing() > 0) {
-        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
-          import.mod.replaces
-          {{
-            replacing() // i18n(ph='count')
-          }}
-        </p>
-      }
-
-      @if (warnings().length > 0) {
-        <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
-          @for (warning of warnings(); track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      @if (error(); as error) {
-        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
-      }
     </div>
   }
 
-  @if (refusal(); as why) {
-    <p class="text-danger text-sm leading-relaxed">{{ why }}</p>
-  } @else {
-    <div class="flex flex-col gap-3">
-      <p class="text-ink-muted text-xs">{{ summary() }}</p>
-
-      <div class="flex flex-wrap items-center gap-3">
-        @if (songs().length > 0) {
-          <label class="flex items-center gap-1.5">
-            <span i18n="@@import.mod.song" class="text-ink-muted text-xs">import.mod.song</span>
-            <select
-              class="bg-inset border-edge text-ink h-7 cursor-pointer rounded-md border px-1.5 text-xs"
-              i18n-title="@@import.mod.song.title"
-              title="import.mod.song.title"
-              (change)="chooseSong($event)"
-            >
-              @for (option of songs(); track option.index) {
-                <option [value]="option.index" [selected]="option.selected">
-                  {{ option.label }}
-                </option>
-              }
-            </select>
-          </label>
-        }
-
-        <label class="flex items-center gap-1.5">
-          <span i18n="@@import.mod.separation" class="text-ink-muted text-xs">
-            import.mod.separation
-          </span>
-          <select
-            class="bg-inset border-edge text-ink h-7 cursor-pointer rounded-md border px-1.5 text-xs"
-            i18n-title="@@import.mod.separation.title"
-            title="import.mod.separation.title"
-            (change)="setSeparation($event)"
-          >
-            @for (option of separations; track option.value) {
-              <option [value]="option.value" [selected]="option.value === separation()">
-                {{ option.label }}
-              </option>
-            }
-          </select>
-        </label>
-
-        @if (loops()) {
-          <button
-            i18n="@@import.mod.loop-jump"
-            amk-toggle
-            i18n-title="@@import.mod.loop-jump.title"
-            title="import.mod.loop-jump.title"
-            [pressed]="loopAtJump()"
-            (click)="loopAtJump.set(!loopAtJump())"
-          >
-            import.mod.loop-jump
-          </button>
-        }
-
-        <button
-          amk-toggle
-          i18n-title="@@import.mod.optimized.title"
-          title="import.mod.optimized.title"
-          [pressed]="optimized()"
-          (click)="optimized.set(!optimized())"
-        >
-          <ng-container i18n="@@import.mod.optimized">import.mod.optimized</ng-container>
-        </button>
-
-        <button
-          i18n="@@import.mod.loop-repeats"
-          amk-toggle
-          i18n-title="@@import.mod.loop-repeats.title"
-          title="import.mod.loop-repeats.title"
-          [pressed]="loopRepeats()"
-          (click)="loopRepeats.set(!loopRepeats())"
-        >
-          import.mod.loop-repeats
-        </button>
-
-        <button
-          amk-toggle
-          i18n-title="@@import.mod.share.title"
-          title="import.mod.share.title"
-          [pressed]="share()"
-          (click)="toggleShare()"
-        >
-          <ng-container i18n="@@import.share">import.share</ng-container>
-        </button>
-      </div>
-
-      <div class="border-edge overflow-auto rounded-md border">
-        <table class="w-full text-xs">
-          <thead class="bg-inset text-ink-muted text-left">
-            <tr>
-              <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
-              <th i18n="@@import.column.channel" class="px-2 py-1 font-medium">
-                import.column.channel
-              </th>
-              <th i18n="@@import.mod.column.mod-channel" class="px-2 py-1 font-medium">
-                import.mod.column.mod-channel
-              </th>
-              <th class="px-2 py-1 text-right font-medium">
-                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of channelRows(); track row.index) {
-              <tr class="border-edge border-t" [class.opacity-50]="!row.on">
-                <td class="px-2 py-1">
-                  <button
-                    i18n="@@import.keep"
-                    amk-toggle
-                    [pressed]="row.on"
-                    [disabled]="row.disabled"
-                    (click)="toggleKeep(row.index)"
-                  >
-                    import.keep
-                  </button>
-                </td>
-                <td class="px-2 py-1">
-                  @if (row.channel; as channel) {
-                    <span [class]="row.chipClass">{{ channel }}</span>
-                  }
-                </td>
-                <td i18n="@@import.mod.channel" class="text-ink px-2 py-1">
-                  import.mod.channel
-                  {{
-                    row.number // i18n(ph='number')
-                  }}
-                </td>
-                <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.notes }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-
-      @if (share()) {
-        <p
-          i18n="@@import.mod.kept.shared"
-          class="text-xs"
-          [class.text-warn]="full()"
-          [class.text-ink-muted]="!full()"
-        >
-          import.mod.kept.shared
-          {{
-            keptCount() // i18n(ph='kept')
-          }}
-          {{
-            channelCount() // i18n(ph='channels')
-          }}
-          {{
-            limit // i18n(ph='limit')
-          }}
-        </p>
-      } @else {
-        <p i18n="@@import.kept" class="text-ink-muted text-xs">
-          import.kept
-          {{
-            keptCount() // i18n(ph='kept')
-          }}
-          {{
-            limit // i18n(ph='limit')
-          }}
-        </p>
-      }
-
-      <div class="border-edge overflow-auto rounded-md border">
-        <table class="w-full text-xs">
-          <thead class="bg-inset text-ink-muted text-left">
-            <tr>
-              <th i18n="@@import.mod.column.sample" class="px-2 py-1 font-medium">
-                import.mod.column.sample
-              </th>
-              <th class="px-2 py-1 text-right font-medium">
-                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
-              </th>
-              <!-- Takes what the others leave, for the sliders. -->
-              <th i18n="@@import.mod.column.rate" class="w-full px-2 py-1 font-medium">
-                import.mod.column.rate
-              </th>
-              <th
-                i18n="@@import.mod.column.c2"
-                class="px-2 py-1 text-right font-medium whitespace-nowrap"
+  @if (!refusal()) {
+    <div class="flex min-h-0 flex-1 flex-col" modalAside>
+      <div class="min-h-0 flex-1 lg:overflow-auto">
+        <amk-section i18n-heading="@@import.settings.heading" heading="import.settings.heading">
+          <div class="flex flex-col gap-2 px-3 py-2.5">
+            @if (songs().length > 0) {
+              <amk-setting
+                stacked
+                i18n-label="@@import.mod.song"
+                label="import.mod.song"
+                i18n-note="@@import.mod.song.note"
+                note="import.mod.song.note"
               >
-                import.mod.column.c2
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of sampleRows(); track row.index) {
-              <tr class="border-edge border-t">
-                <td class="text-ink px-2 py-1">
-                  <div class="flex items-center gap-2">
-                    <amk-sample-plays
-                      [sounding]="row.sounding"
-                      [soundingOriginal]="row.soundingOriginal"
-                      [playable]="row.playable"
-                      [sampleTitle]="row.replaced ? text.hearLibrary : text.hear"
-                      [originalTitle]="text.hearOriginal"
-                      (sample)="toggleSample(row.index)"
-                      (original)="toggleOriginal(row.index)"
-                    />
-                    <div class="w-max max-w-48 break-words">
-                      <span class="text-ink-muted mr-1 font-mono tabular-nums">{{
-                        row.index
-                      }}</span>
-                      {{ row.name }}
-                      @if (row.copies; as copies) {
-                        <span class="text-ink-muted ml-1">{{ copies }}</span>
-                      }
-                    </div>
-                  </div>
-                </td>
-                <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.notes }}</td>
-                <td class="px-2 py-1">
-                  <div class="flex flex-wrap items-center gap-1">
-                    <select
-                      class="bg-inset border-edge text-ink h-6 cursor-pointer rounded-md border px-1 text-xs"
-                      i18n-title="@@import.mod.rate.title"
-                      title="import.mod.rate.title"
-                      [class.w-full]="!row.replaced"
-                      [class.flex-1]="row.replaced"
-                      (change)="setChoice(row.index, $event)"
-                    >
-                      <option value="auto" [selected]="row.choice === 'auto'">
-                        {{ text.auto }}
-                      </option>
-                      <option value="hand" [selected]="row.choice === 'hand'">
-                        {{ text.byHand }}
-                      </option>
-                      <option value="drop" [selected]="row.choice === 'drop'">
-                        {{ text.drop }}
-                      </option>
-                      @if (libraryOptions().length > 0) {
-                        <optgroup
-                          i18n-label="@@import.mod.rate.library"
-                          label="import.mod.rate.library"
-                        >
-                          @for (option of libraryOptions(); track option.value) {
-                            <option [value]="option.value" [selected]="option.value === row.choice">
-                              {{ option.label }}
-                            </option>
-                          }
-                        </optgroup>
-                      }
-                    </select>
-                    @if (row.factor; as factor) {
-                      <amk-resample-slider
-                        class="w-full"
-                        [original]="row.original"
-                        [factor]="factor"
-                        (commit)="choose(row.index, $event)"
-                      />
-                    }
-                    @if (row.replaced) {
-                      <input
-                        type="number"
-                        step="1"
-                        class="bg-inset border-edge text-ink h-6 w-12 rounded-md border px-1 font-mono text-xs tabular-nums"
-                        i18n-title="@@import.mod.sample.semitones.title"
-                        title="import.mod.sample.semitones.title"
-                        [min]="-semitoneReach"
-                        [max]="semitoneReach"
-                        [value]="row.semitones"
-                        (change)="setSemitones(row.index, $event)"
-                      />
-                      @if (row.unpitched) {
-                        <span
-                          i18n="@@import.mod.sample.unpitched"
-                          class="text-ink-muted whitespace-nowrap"
-                          i18n-title="@@import.mod.sample.unpitched.title"
-                          title="import.mod.sample.unpitched.title"
-                        >
-                          import.mod.sample.unpitched
-                        </span>
-                      }
-                    }
-                  </div>
-                </td>
-                <td class="px-2 py-1 text-right font-mono whitespace-nowrap tabular-nums">
-                  {{ row.rate }}
-                </td>
-              </tr>
+                <select
+                  class="bg-inset border-edge text-ink h-7 w-full cursor-pointer rounded-md border px-1.5 text-xs"
+                  (change)="chooseSong($event)"
+                >
+                  @for (option of songs(); track option.index) {
+                    <option [value]="option.index" [selected]="option.selected">
+                      {{ option.label }}
+                    </option>
+                  }
+                </select>
+              </amk-setting>
             }
-          </tbody>
-        </table>
+
+            <amk-setting
+              i18n-label="@@import.mod.loop-repeats"
+              label="import.mod.loop-repeats"
+              i18n-title="@@import.mod.loop-repeats.title"
+              title="import.mod.loop-repeats.title"
+              [note]="loopNote()"
+            >
+              <button
+                amk-check
+                [pressed]="loopRepeats()"
+                (click)="loopRepeats.set(!loopRepeats())"
+              ></button>
+            </amk-setting>
+
+            <amk-setting
+              i18n-label="@@import.mod.optimized"
+              label="import.mod.optimized"
+              i18n-title="@@import.mod.optimized.title"
+              title="import.mod.optimized.title"
+              i18n-note="@@import.mod.optimized.note"
+              note="import.mod.optimized.note"
+            >
+              <button
+                amk-check
+                [pressed]="optimized()"
+                (click)="optimized.set(!optimized())"
+              ></button>
+            </amk-setting>
+
+            <amk-setting
+              i18n-label="@@import.share"
+              label="import.share"
+              i18n-note="@@import.mod.share.note"
+              note="import.mod.share.note"
+            >
+              <button amk-check [pressed]="share()" (click)="toggleShare()"></button>
+            </amk-setting>
+
+            @if (loops()) {
+              <amk-setting
+                i18n-label="@@import.mod.loop-jump"
+                label="import.mod.loop-jump"
+                i18n-note="@@import.mod.loop-jump.note"
+                note="import.mod.loop-jump.note"
+              >
+                <button
+                  amk-check
+                  [pressed]="loopAtJump()"
+                  (click)="loopAtJump.set(!loopAtJump())"
+                ></button>
+              </amk-setting>
+            }
+
+            <amk-setting
+              i18n-label="@@import.mod.separation"
+              label="import.mod.separation"
+              i18n-note="@@import.mod.separation.note"
+              note="import.mod.separation.note"
+            >
+              <select
+                class="bg-inset border-edge text-ink h-7 w-20 cursor-pointer rounded-md border px-1.5 text-xs"
+                (change)="setSeparation($event)"
+              >
+                @for (option of separations; track option.value) {
+                  <option [value]="option.value" [selected]="option.value === separation()">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
+            </amk-setting>
+          </div>
+        </amk-section>
       </div>
+
+      <amk-import-notes [notes]="notes()" />
     </div>
   }
 
-  <button amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    <ng-container i18n="@@import.cancel">import.cancel</ng-container>
-  </button>
+  <!-- A block of its own: one with two elements in it is projected into neither slot. -->
+  @if (!refusal()) {
+    <amk-import-outcome
+      modalFooter
+      originals
+      [error]="error()"
+      [blocked]="blocked()"
+      [samples]="brrs().length"
+      [replacing]="replacing()"
+    />
+  }
+
   <button
-    i18n="@@import.mod.confirm"
     amk-button
+    autofocus
     size="sm"
-    variant="primary"
     modalFooter
-    i18n-title="@@import.mod.confirm.title"
-    title="import.mod.confirm.title"
-    [disabled]="!canImport()"
-    (click)="confirm()"
+    [variant]="refusal() ? 'default' : 'ghost'"
+    (click)="close()"
   >
-    import.mod.confirm
+    {{ refusal() ? text.close : text.cancel }}
   </button>
+  @if (!refusal()) {
+    <button
+      i18n="@@import.confirm"
+      amk-button
+      size="sm"
+      variant="primary"
+      modalFooter
+      [disabled]="!canImport()"
+      (click)="confirm()"
+    >
+      import.confirm
+    </button>
+  }
 </amk-modal>
