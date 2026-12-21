@@ -18,7 +18,7 @@
   </optgroup>
 </ng-template>
 
-<amk-modal wide [heading]="heading()" (closed)="onClosed()">
+<amk-modal size="md" [heading]="heading()" (closed)="onClosed()">
   @if (preview(); as player) {
     <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
     <div class="flex flex-col gap-2" modalTop>

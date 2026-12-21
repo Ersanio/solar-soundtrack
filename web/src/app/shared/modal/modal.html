@@ -1,18 +1,30 @@
 <dialog
   #dialog
-  class="border-edge bg-raised text-ink backdrop:bg-inset/70 m-auto max-w-[calc(100vw-2rem)] rounded-md border p-0 shadow-lg"
-  [class]="wide() ? 'w-[48rem]' : 'w-96'"
+  class="border-edge bg-raised text-ink backdrop:bg-inset/70 max-w-[calc(100vw-2rem)] flex-col overflow-clip rounded-md border p-0 shadow-lg open:flex"
+  [class]="frame()"
   (click)="onClick($event)"
   (close)="closed.emit()"
 >
-  <div class="flex max-h-[80vh] flex-col">
-    <div class="border-edge flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2">
-      <h2 class="text-ink-muted text-xs font-semibold tracking-wide uppercase">{{ heading() }}</h2>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div class="border-edge flex shrink-0 items-center gap-2 border-b px-3 py-2">
+      <h2
+        class="text-ink-muted shrink-0 text-xs font-semibold tracking-wide whitespace-nowrap uppercase"
+      >
+        {{ heading() }}
+      </h2>
+      <!-- Beside the heading and not in it, so a file keeps the case its name is written in. -->
+      @if (subject(); as name) {
+        <span class="text-ink min-w-0 truncate text-sm" [title]="name">{{ name }}</span>
+        <span class="text-ink-muted ml-2 min-w-0 truncate text-xs max-md:hidden">{{
+          detail()
+        }}</span>
+      }
       <button
         amk-button
         variant="ghost"
         size="sm"
         icon
+        class="ml-auto shrink-0"
         i18n-title="@@common.close.title"
         title="common.close.title"
         (click)="close()"
@@ -25,12 +37,35 @@
       <ng-content select="[modalTop]" />
     </div>
 
-    <div class="min-h-0 flex-1 overflow-auto px-3 py-3">
-      <ng-content />
-    </div>
+    @if (size() === 'xl') {
+      <div
+        class="bg-surface flex min-h-0 flex-1 flex-col overflow-auto lg:min-h-[26rem] lg:flex-row lg:overflow-clip"
+      >
+        <div class="@container min-w-0 max-lg:order-last lg:flex-1 lg:overflow-auto">
+          <ng-container [ngTemplateOutlet]="body" />
+        </div>
+        <div
+          class="border-edge flex shrink-0 flex-col max-lg:border-b lg:w-80 lg:border-l empty:hidden"
+        >
+          <ng-content select="[modalAside]" />
+        </div>
+      </div>
+    } @else {
+      <div
+        class="min-h-0 flex-1 overflow-auto"
+        [class]="size() === 'lg' ? 'bg-surface @container' : 'px-3 py-3'"
+      >
+        <ng-container [ngTemplateOutlet]="body" />
+      </div>
+    }
 
-    <div class="border-edge flex shrink-0 justify-end gap-2 border-t px-3 py-2 empty:hidden">
+    <div
+      class="border-edge flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-3 py-2 empty:hidden"
+    >
       <ng-content select="[modalFooter]" />
     </div>
   </div>
 </dialog>
+
+<!-- One slot for both bodies, since content projects into one place. -->
+<ng-template #body><ng-content /></ng-template>

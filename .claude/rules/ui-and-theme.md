@@ -189,8 +189,10 @@ is `--color-sheen` — a plate's upper half and hover, its lit top edge, a reces
 - **The small lights.** A sample's keep is a bare lock, the toggle's `indicator` variant. The
   mixer's mute is a light, lit while the channel is heard. FL Studio draws both that way.
 - **Dialogs.** `shared/modal/` is the one window over the app: a native `<dialog>` opened with
-  `showModal()`, in the popover's chrome on a `bg-inset/70` backdrop, and `wide` for a body that is
-  a listing. Every dialog in the app is built on it.
+  `showModal()`, in the popover's chrome on a `bg-inset/70` backdrop, in four sizes: `sm` a form, `md` a listing,
+  `lg` a table with controls in its rows, and `xl` a list with a column of settings on its right (`[modalAside]`), as the app
+  itself is laid out. `subject` is what it is about, a file's name, in its own case beside the heading. It opens once
+  the press that asked is drawn, so an `autofocus` in what it shows is found. Every dialog in the app is built on it.
 
 ## Decisions already made
 

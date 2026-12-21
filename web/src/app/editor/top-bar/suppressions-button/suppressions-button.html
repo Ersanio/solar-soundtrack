@@ -18,7 +18,7 @@
   }
 </button>
 
-<amk-modal #dialog wide [heading]="text.heading">
+<amk-modal #dialog size="md" [heading]="text.heading">
   <div class="flex flex-col gap-3">
     @if (rows().length === 0) {
       <p i18n="@@topbar.suppressed.none" class="text-ink-muted text-xs leading-relaxed">

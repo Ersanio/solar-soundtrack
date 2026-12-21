@@ -1,4 +1,4 @@
-<amk-modal wide [heading]="text.heading" (closed)="onClosed()">
+<amk-modal size="md" [heading]="text.heading" (closed)="onClosed()">
   <div class="flex flex-col gap-2">
     @if (repeated() > 0) {
       <p i18n="@@samples.import.repeats" class="text-ink-muted text-xs">

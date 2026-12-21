@@ -81,7 +81,7 @@
   </button>
 }
 
-<amk-modal #fixDialog wide [heading]="heading()">
+<amk-modal #fixDialog size="md" [heading]="heading()">
   @if (pending(); as shown) {
     <p class="text-ink text-sm leading-relaxed">{{ shown.diagnostic.message }}</p>
     <p class="text-ink-muted mt-2 mb-3 text-xs leading-relaxed">{{ shown.fix.summary }}</p>
