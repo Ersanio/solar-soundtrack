@@ -18,8 +18,8 @@
               import.mod.column.sample
             </th>
             @if (hasNotes()) {
-              <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
-                import.column.notes
+              <th class="px-2 py-1 text-right font-medium">
+                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
               </th>
             }
             <!-- Takes what the others leave, for the sliders. -->
@@ -178,8 +178,8 @@
     }
   </div>
 
-  <button i18n="@@import.cancel" amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    import.cancel
+  <button amk-button size="sm" variant="ghost" modalFooter (click)="close()">
+    <ng-container i18n="@@import.cancel">import.cancel</ng-container>
   </button>
   <button
     i18n="@@samples.import.confirm"

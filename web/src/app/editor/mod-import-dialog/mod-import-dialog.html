@@ -153,14 +153,13 @@
         }
 
         <button
-          i18n="@@import.mod.optimized"
           amk-toggle
           i18n-title="@@import.mod.optimized.title"
           title="import.mod.optimized.title"
           [pressed]="optimized()"
           (click)="optimized.set(!optimized())"
         >
-          import.mod.optimized
+          <ng-container i18n="@@import.mod.optimized">import.mod.optimized</ng-container>
         </button>
 
         <button
@@ -175,14 +174,13 @@
         </button>
 
         <button
-          i18n="@@import.share"
           amk-toggle
           i18n-title="@@import.mod.share.title"
           title="import.mod.share.title"
           [pressed]="share()"
           (click)="toggleShare()"
         >
-          import.share
+          <ng-container i18n="@@import.share">import.share</ng-container>
         </button>
       </div>
 
@@ -197,8 +195,8 @@
               <th i18n="@@import.mod.column.mod-channel" class="px-2 py-1 font-medium">
                 import.mod.column.mod-channel
               </th>
-              <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
-                import.column.notes
+              <th class="px-2 py-1 text-right font-medium">
+                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
               </th>
             </tr>
           </thead>
@@ -271,8 +269,8 @@
               <th i18n="@@import.mod.column.sample" class="px-2 py-1 font-medium">
                 import.mod.column.sample
               </th>
-              <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
-                import.column.notes
+              <th class="px-2 py-1 text-right font-medium">
+                <ng-container i18n="@@import.column.notes">import.column.notes</ng-container>
               </th>
               <!-- Takes what the others leave, for the sliders. -->
               <th i18n="@@import.mod.column.rate" class="w-full px-2 py-1 font-medium">
@@ -388,8 +386,8 @@
     </div>
   }
 
-  <button i18n="@@import.cancel" amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    import.cancel
+  <button amk-button size="sm" variant="ghost" modalFooter (click)="close()">
+    <ng-container i18n="@@import.cancel">import.cancel</ng-container>
   </button>
   <button
     i18n="@@import.mod.confirm"

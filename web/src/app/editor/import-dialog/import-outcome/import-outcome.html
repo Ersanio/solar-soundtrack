@@ -1,0 +1,25 @@
+@if (error(); as error) {
+  <p class="text-danger">{{ error }}</p>
+} @else if (blocked(); as why) {
+  <p class="text-ink">{{ why }}</p>
+} @else {
+  <p class="text-ink-muted flex flex-wrap gap-x-1">
+    <span i18n="@@import.outcome">import.outcome</span>
+    @if (samples() > 0) {
+      <span [title]="originals() ? text.originals : ''"
+        ><ng-container i18n="@@import.outcome.samples">{samples(), plural,
+          =1 {import.outcome.samples}
+          other {import.outcome.samples {{ samples() // i18n(ph='count') }}}
+        }</ng-container></span
+      >
+    }
+    @if (replacing() > 0) {
+      <span class="text-warn">
+        <ng-container i18n="@@import.outcome.replaces">{replacing(), plural,
+          =1 {import.outcome.replaces}
+          other {import.outcome.replaces {{ replacing() // i18n(ph='count') }}}
+        }</ng-container>
+      </span>
+    }
+  </p>
+}

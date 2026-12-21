@@ -1,6 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -41,12 +44,11 @@ import { type BrrSample, emptySample, parseBrr } from '@amk/spc/brr';
 import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
 import { STOCK_NAMES } from '../../output/command-inspector/instrument-inspector/instrument-choices';
 import { Button } from '../../shared/button/button';
-import { ButtonGroup } from '../../shared/button-group/button-group';
-import { IconPause } from '../../shared/icons/icon-pause';
-import { IconPlay } from '../../shared/icons/icon-play';
-import { IconStop } from '../../shared/icons/icon-stop';
+import { Check } from '../../shared/check/check';
+import { IconChevronRight } from '../../shared/icons/icon-chevron-right';
 import { Modal } from '../../shared/modal/modal';
-import { Toggle } from '../../shared/toggle/toggle';
+import { Section } from '../../shared/section/section';
+import { Setting } from '../../shared/setting/setting';
 import { Audition } from '../../state/audition';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
@@ -56,7 +58,6 @@ import { Playback } from '../../state/playback';
 import { SampleStore } from '../../state/sample-store';
 import { SoundBankStore } from '../../state/sound-bank-store';
 import { stopAll } from '../../state/stop-all';
-import { CHANNEL_BG, CHANNEL_SCOPE } from '../../util/channel-palette';
 import { errorMessage } from '../../util/format';
 import { readStored, writeStored } from '../../util/storage';
 import {
@@ -77,15 +78,22 @@ import {
   buildCandidate,
   freeAram,
 } from './import-candidate';
+import { ChannelChip } from './channel-chip/channel-chip';
+import { ChannelSlots } from './channel-slots/channel-slots';
+import { ImportNotes } from './import-notes/import-notes';
+import { ImportOutcome } from './import-outcome/import-outcome';
+import { ImportPlayer } from './import-player/import-player';
 import { ImportPreview } from './import-preview';
-import { DRUM_NAMES, REFUSALS, kindOf, soundLabel, sourceOf, warningText } from './import-text';
+import { DRUM_NAMES, REFUSALS, kindOf, soundLabel, sourceOf } from './import-text';
+import { type PartWarning, midiNote, partNote, partsNote } from './note-text';
 import { bankSampleNames } from './sound-bank/bank-names';
 import { SoundBankPanel } from './sound-bank/sound-bank-panel';
 
 const SNAP_KEY = 'solar-soundtrack.import-snap';
 const LETTERS = ['c', 'c+', 'd', 'd+', 'e', 'f', 'f+', 'g', 'g+', 'a', 'a+', 'b'];
-const CHIP_CLASS =
-  'inline-flex h-5 min-w-5 items-center justify-center rounded-[3px] px-1 font-mono text-[10px] leading-none font-semibold text-(--on-ch)';
+/** The columns of the parts and of the drum map under them: the name takes what the rest leave. */
+const COLUMNS =
+  'grid gap-x-3 px-3 grid-cols-[minmax(0,1fr)_3rem] @xl:gap-x-5 @xl:grid-cols-[minmax(0,1fr)_3rem_7rem_13rem]';
 /** The stock instruments a melodic part may be played on, `@0`-`@18` and the drums. */
 const INSTRUMENTS = [...STOCK_NAMES].map(([value, name]) => ({
   value,
@@ -127,15 +135,19 @@ const PITCHES = Array.from({ length: HIGHEST_PITCH - LOWEST_PITCH + 1 }, (_, i) 
   selector: 'amk-import-dialog',
   imports: [
     Button,
-    ButtonGroup,
-    IconPause,
-    IconPlay,
-    IconStop,
+    ChannelChip,
+    ChannelSlots,
+    Check,
+    IconChevronRight,
+    ImportNotes,
+    ImportOutcome,
+    ImportPlayer,
     Modal,
     NgTemplateOutlet,
     SampleBudget,
+    Section,
+    Setting,
     SoundBankPanel,
-    Toggle,
   ],
   templateUrl: './import-dialog.html',
   host: { class: 'contents' },
@@ -149,12 +161,25 @@ export class ImportDialog {
   private readonly mixer = inject(Mixer);
   private readonly library = inject(SampleStore);
   private readonly banks = inject(SoundBankStore);
+  private readonly injector = inject(Injector);
 
   private readonly modal = viewChild.required(Modal);
+  private readonly drumMapSection = viewChild<string, ElementRef<HTMLElement>>('drums', {
+    read: ElementRef,
+  });
 
   protected readonly text = {
-    play: $localize`:@@import.preview.play.title:import.preview.play.title`,
-    pause: $localize`:@@import.preview.pause.title:import.preview.pause.title`,
+    heading: $localize`:@@import.heading:import.heading`,
+    refused: $localize`:@@import.refused.heading:import.refused.heading`,
+    cancel: $localize`:@@import.cancel:import.cancel`,
+    close: $localize`:@@import.close:import.close`,
+    nothing: $localize`:@@import.blocked.no-parts:import.blocked.no-parts`,
+    keep: $localize`:@@import.keep.title:import.keep.title`,
+    leaveOut: $localize`:@@import.keep.leave-out.title:import.keep.leave-out.title`,
+    full: $localize`:@@import.keep.full.title:import.keep.full.title`,
+    fullShared: $localize`:@@import.keep.full-shared.title:import.keep.full-shared.title`,
+    asFile: $localize`:@@import.part.as-file:import.part.as-file`,
+    several: $localize`:@@import.part.several:import.part.several`,
     kit: $localize`:@@import.part.kit:import.part.kit`,
     kitCustom: $localize`:@@import.part.kit.custom:import.part.kit.custom`,
     kitBank: $localize`:@@import.part.kit.bank:import.part.kit.bank`,
@@ -176,7 +201,7 @@ export class ImportDialog {
   ];
   protected readonly instrumentOptions = INSTRUMENTS;
   protected readonly pitchOptions = PITCHES;
-  protected readonly limit = CHANNEL_LIMIT;
+  protected readonly columns = COLUMNS;
 
   protected readonly fileName = signal('');
   protected readonly refusal = signal<string | null>(null);
@@ -239,11 +264,6 @@ export class ImportDialog {
       : addWhileFits(midi.parts, [], this.clash(), CHANNEL_LIMIT);
   });
   protected readonly previewError = signal<string | null>(null);
-
-  protected readonly heading = computed(() => {
-    const name = this.fileName();
-    return $localize`:@@import.heading:import.heading ${name}:name:`;
-  });
 
   protected readonly hasMarkers = computed(() => this.midi()?.performance.loop != null);
 
@@ -350,7 +370,7 @@ export class ImportDialog {
   }
 
   /** The bank's samples the song plays, encoded. */
-  private readonly brrs = computed(() => {
+  protected readonly brrs = computed(() => {
     const bank = this.banks.active();
     return (this.written()?.samples ?? []).flatMap((sample) => {
       const source = bank?.samples[sample.index];
@@ -481,6 +501,31 @@ export class ImportDialog {
     return values.size === 1 ? [...values][0] : SEVERAL_VALUE;
   }
 
+  /** What an instrument select shows for each of its values, for a part that is left out and shows none. */
+  private readonly instrumentLabels = computed(
+    () =>
+      new Map([
+        [FILE_VALUE, this.text.asFile],
+        [SEVERAL_VALUE, this.text.several],
+        ...[...INSTRUMENTS, ...this.bankOptions()].map(({ value, label }): [string, string] => [
+          String(value),
+          label,
+        ]),
+      ]),
+  );
+
+  /** The writer's warnings about each part. */
+  private readonly partChanges = computed(() => {
+    const changes = new Map<string, PartWarning[]>();
+    for (const warning of this.written()?.warnings ?? []) {
+      if ('part' in warning) {
+        changes.set(warning.part, [...(changes.get(warning.part) ?? []), warning]);
+      }
+    }
+
+    return changes;
+  });
+
   protected readonly rows = computed(() => {
     const midi = this.midi();
     if (!midi) {
@@ -493,25 +538,30 @@ export class ImportDialog {
       (this.written()?.channels ?? []).flatMap((ids, channel) => ids.map((id) => [id, channel])),
     );
     const playedOn = this.playedOn();
+    const labels = this.instrumentLabels();
+    const changes = this.partChanges();
+    const full = this.share() ? this.text.fullShared : this.text.full;
     return midi.parts.map((part) => {
       const on = kept.has(part.id);
-      const channel = channelOf.get(part.id) ?? -1;
+      const disabled = !on && !this.room(midi, keep, part.id);
       const kind = kindOf(part, familyOf(part.program));
+      const name = part.name ?? kind;
+      const selected = part.drums ? null : this.shared(part.sounds);
       return {
         id: part.id,
         on,
-        disabled: !on && !this.room(midi, keep, part.id),
-        channel: channel >= 0 ? `#${channel}` : null,
-        chipClass:
-          channel >= 0 ? `${CHIP_CLASS} ${CHANNEL_BG[channel]} ${CHANNEL_SCOPE[channel]}` : '',
-        name: part.name ?? kind,
-        kind,
-        source: sourceOf(part),
+        disabled,
+        title: on ? this.text.leaveOut : disabled ? full : this.text.keep,
+        channel: channelOf.get(part.id) ?? null,
+        name,
+        source: name === kind ? sourceOf(part) : `${kind} · ${sourceOf(part)}`,
+        notices: (changes.get(part.id) ?? []).map(partNote),
         notes: part.noteCount,
         range: part.drums ? '' : `${keyName(part.low)} – ${keyName(part.high)}`,
         drums: part.drums,
         soundIds: part.sounds.map((sound) => sound.id),
-        selected: part.drums ? null : this.shared(part.sounds),
+        selected,
+        playedOn: selected === null ? this.kitLabel() : (labels.get(String(selected)) ?? ''),
         several: part.sounds.length > 1,
         // A part on one program has its own select and no more.
         sounds:
@@ -567,28 +617,25 @@ export class ImportDialog {
   });
 
   protected readonly keptCount = computed(() => this.keep().length);
-  protected readonly channelCount = computed(() => this.written()?.channels.length ?? 0);
-  /** Whether no part left out could be kept. */
-  protected readonly full = computed(() => {
-    const midi = this.midi();
-    if (!midi) {
-      return false;
-    }
 
-    const keep = this.keep();
-    return midi.parts.every((part) => keep.includes(part.id) || !this.room(midi, keep, part.id));
+  /** The parts on each channel the song uses. */
+  protected readonly slots = computed(() => {
+    const names = new Map(this.rows().map((row) => [row.id, row.name]));
+    return new Map(
+      (this.written()?.channels ?? []).map((ids, channel): [number, string[]] => [
+        channel,
+        ids.map((id) => names.get(id) ?? id),
+      ]),
+    );
   });
 
-  protected readonly warnings = computed(() => {
-    const midi = this.midi();
-    const written = this.written();
-    if (!midi || !written) {
-      return [];
-    }
-
-    const label = (id: string): string => this.rows().find((row) => row.id === id)?.name ?? id;
-    return written.warnings.map((warning) => warningText(warning, label));
-  });
+  /** What became of the file as a whole, and how many parts say something of their own. */
+  protected readonly notes = computed(() => [
+    ...(this.written()?.warnings ?? []).flatMap((warning) =>
+      'part' in warning ? [] : [midiNote(warning)],
+    ),
+    ...partsNote(this.partChanges().size),
+  ]);
 
   constructor() {
     // Sanctioned effect: mirrors the candidate into the preview's player.
@@ -746,8 +793,12 @@ export class ImportDialog {
     this.grid.set(Number((event.target as HTMLSelectElement).value));
   }
 
-  protected onScrub(event: Event): void {
-    this.preview()?.scrubTo(Number((event.target as HTMLInputElement).value));
+  /** Opens the drum map and brings it up to the top of the list. */
+  protected openDrums(): void {
+    this.showDrums.set(true);
+    afterNextRender(() => this.drumMapSection()?.nativeElement.scrollIntoView({ block: 'start' }), {
+      injector: this.injector,
+    });
   }
 
   /**

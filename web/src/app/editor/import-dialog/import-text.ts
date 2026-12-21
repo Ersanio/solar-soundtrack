@@ -1,8 +1,8 @@
-/** What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called. */
+/** What the Import dialogs call things: why a file could not be read, what each part is, and how a note of an SPC and its import differ. */
 
 import type { BankErrorCode } from '@amk/import/bank';
 import { type DrumFamily, type GmFamily, familyOf } from '@amk/import/midi/gm';
-import type { ImportWarning, Part, PartSound, SmfErrorCode } from '@amk/import/midi';
+import type { Part, PartSound, SmfErrorCode } from '@amk/import/midi';
 import type { ModErrorCode } from '@amk/import/mod';
 import type { S3mErrorCode } from '@amk/import/s3m';
 import type { XmErrorCode } from '@amk/import/xm';
@@ -138,53 +138,6 @@ export function sourceOf(part: Part): string {
   return part.voices > 1
     ? $localize`:@@import.part.voice:import.part.voice ${channel}:channel: ${voice}:voice: ${part.voices}:voices:`
     : $localize`:@@import.part.channel:import.part.channel ${channel}:channel:`;
-}
-
-/** A warning in words, naming the part it is about by `label`. */
-export function warningText(warning: ImportWarning, label: (id: string) => string): string {
-  switch (warning.code) {
-    case 'truncated': {
-      const track = warning.track + 1;
-      return $localize`:@@import.warn.truncated:import.warn.truncated ${track}:track:`;
-    }
-
-    case 'tempo-clamped':
-      return $localize`:@@import.warn.tempo-clamped:import.warn.tempo-clamped ${warning.bpm}:bpm: ${warning.tempo}:tempo:`;
-    case 'shifted': {
-      const part = label(warning.part);
-      const octaves = Math.abs(warning.octaves);
-      if (warning.octaves > 0) {
-        return octaves === 1
-          ? $localize`:@@import.warn.shifted-up.one:import.warn.shifted-up.one ${part}:part:`
-          : $localize`:@@import.warn.shifted-up.other:import.warn.shifted-up.other ${part}:part: ${octaves}:octaves:`;
-      }
-
-      return octaves === 1
-        ? $localize`:@@import.warn.shifted-down.one:import.warn.shifted-down.one ${part}:part:`
-        : $localize`:@@import.warn.shifted-down.other:import.warn.shifted-down.other ${part}:part: ${octaves}:octaves:`;
-    }
-
-    case 'folded': {
-      const part = label(warning.part);
-      return warning.count === 1
-        ? $localize`:@@import.warn.folded.one:import.warn.folded.one ${part}:part:`
-        : $localize`:@@import.warn.folded.other:import.warn.folded.other ${warning.count}:count: ${part}:part:`;
-    }
-
-    case 'merged': {
-      const part = label(warning.part);
-      return warning.count === 1
-        ? $localize`:@@import.warn.merged.one:import.warn.merged.one ${part}:part:`
-        : $localize`:@@import.warn.merged.other:import.warn.merged.other ${warning.count}:count: ${part}:part:`;
-    }
-
-    case 'unmapped-drums':
-      return warning.count === 1
-        ? $localize`:@@import.warn.unmapped-drums.one:import.warn.unmapped-drums.one`
-        : $localize`:@@import.warn.unmapped-drums.other:import.warn.unmapped-drums.other ${warning.count}:count:`;
-    case 'smpte':
-      return $localize`:@@import.warn.smpte:import.warn.smpte`;
-  }
 }
 
 export const MOD_REFUSALS: Readonly<Record<ModErrorCode, string>> = {

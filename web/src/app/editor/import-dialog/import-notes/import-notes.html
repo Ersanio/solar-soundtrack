@@ -1,0 +1,20 @@
+@if (notes().length > 0) {
+  <amk-section i18n-heading="@@import.notes.heading" heading="import.notes.heading">
+    <span sectionAside class="bg-warn/20 text-warn rounded-md px-1.5 font-mono text-xs">{{
+      notes().length
+    }}</span>
+    <ul class="divide-edge divide-y text-xs leading-snug lg:max-h-52 lg:overflow-auto">
+      @for (note of notes(); track $index) {
+        <li class="flex gap-2 px-3 py-2">
+          <span class="bg-warn mt-1.25 h-1.5 w-1.5 shrink-0 rounded-full"></span>
+          <div class="min-w-0">
+            <p class="text-ink">{{ note.text }}</p>
+            @if (note.detail; as detail) {
+              <p class="text-ink-muted mt-0.5">{{ detail }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </amk-section>
+}

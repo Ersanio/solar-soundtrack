@@ -1,0 +1,54 @@
+<amk-button-group pill>
+  <button
+    #play
+    amk-button
+    autofocus
+    variant="dark"
+    size="md"
+    icon
+    [title]="player().state() === 'playing' ? text.pause : text.play"
+    [disabled]="!ready()"
+    (click)="player().toggle()"
+  >
+    @if (player().state() === 'playing') {
+      <amk-icon-pause class="text-accent" />
+    } @else {
+      <amk-icon-play />
+    }
+  </button>
+  <button
+    amk-button
+    variant="dark"
+    size="md"
+    icon
+    i18n-title="@@import.preview.stop.title"
+    title="import.preview.stop.title"
+    [disabled]="player().state() === 'idle'"
+    (click)="player().stop()"
+  >
+    <amk-icon-stop />
+  </button>
+</amk-button-group>
+
+<input
+  type="range"
+  min="0"
+  step="1"
+  class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+  i18n-title="@@import.preview.seek.title"
+  title="import.preview.seek.title"
+  [max]="player().durationTicks()"
+  [value]="player().position()"
+  [disabled]="!player().canSeek() || !ready()"
+  (input)="onScrub($event)"
+  (change)="player().commitScrub()"
+  (pointerup)="player().commitScrub()"
+  (pointercancel)="player().commitScrub()"
+/>
+
+<span
+  class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
+  [class.text-ink-muted]="!player().clock()"
+>
+  {{ player().clock() || NO_CLOCK }}
+</span>

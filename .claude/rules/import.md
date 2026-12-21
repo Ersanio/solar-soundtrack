@@ -86,6 +86,26 @@ true.
   `gm.dls` is Roland's), so the porter loads their own, and `miditest` builds its banks in memory
   (`bank-files.ts`). With `SongOptions.bank` absent or `null`, the text is what it is without the feature.
 
+## How the dialogs are laid out
+
+The three song dialogs and the Samples page's Import are one design, and each is held to these:
+
+- **Every line has an owner.** A fact stands beside the name it is about, an explanation under its control
+  (`amk-setting`'s `note`), what became of a part or a sample on its own row (`partNote`, `sampleNote`), and why
+  Import cannot be pressed beside Import (`import-outcome/`). No sentence stands on the dialog's ground by itself.
+- **One layout.** `amk-modal`'s `xl`: the preview over everything, the lists on the left, the settings on the
+  right as the app's sidebar is, and the footer. What they share is in `import-dialog/`: `import-player/`,
+  `channel-slots/`, `channel-chip/`, `keep-grid/`, `import-notes/`, `import-outcome/`, `fact-list/`.
+- **Colour is for news.** A kept row is a tick and its channel's chip. Yellow is something the import changed,
+  and red is what stops it.
+- **The choice first.** What the porter decides on is never cut off; what is only read is muted, and what cannot
+  be chosen says why in the place the control would be.
+- **Nothing moves under the pointer.** Notes come and go in `amk-import-notes`, pinned under the settings as
+  Problems is in the sidebar; a list that opens grows downward, the window hanging from the top.
+
+The lists' rows are grids whose columns are one constant (`COLUMNS`), with container variants (`@3xl:`), since the
+room they have is the window's less the settings'. Under `lg` the settings go over the lists.
+
 ## The dialog
 
 - `top-bar.html`'s Import is a `<label>` round a file input, so the press is the picker's own. Any
@@ -101,9 +121,9 @@ true.
   (`stopAll`). Its position and seek bar are ticks; seconds only label them.
 - **Share channels**, in both dialogs, is off until pressed. Pressing it keeps the porter's choice
   and adds the parts (or module channels) that now fit (`addWhileFits`); releasing it keeps the
-  first eight by priority (`oneEach`; a module's by notes struck). While it is on, a Keep toggle is
+  first eight by priority (`oneEach`; a module's by notes struck). While it is on, a row's check is
   disabled only where it would need a ninth channel (`fits`, `fitsShared`), and each row's `#N`
-  chip is read from the written song's `channels`. The MIDI dialog's `keep` is a `computed` over the
+  chip and the header's eight slots are read from the written song's `channels`. The MIDI dialog's `keep` is a `computed` over the
   porter's choice (`chosen`, `null` while the suggestion stands) and the clashes, so a bank or a drum that
   rings longer leaves out what no longer fits and gives it back when it does.
 - **The drum map** (`import-drums.ts`) is a write option, `SongOptions.drums`: it changes the
@@ -126,8 +146,9 @@ true.
   hears of the bank's beside it, so it can be resampled later.
 - Import replaces the whole document through `EditorRequests.applyAll` with `show`, one undo step
   back to the song that was open, as `held-song-banner.ts` does.
-- All three dialogs hold the preview's transport, the ARAM bar and every message over the scrolling part
-  (`modalTop`), so the song can be heard from any row.
+- All three dialogs hold the preview's transport over the scrolling part (`modalTop`), so the song can be heard from
+  any row, and the samples' ARAM bar in the samples' own header, which stays in view as they scroll. Play has the
+  focus as the dialog opens, or once an SPC has been heard (`ImportPlayer`).
 - **The tracker dialog** (`mod-import-dialog/`), for any tracker module, is the MIDI dialog's shape on the same preview and
   candidate chain (`import-candidate.ts`), with the song's samples passed beside the library
   (`EditorStore.compileText`'s extra names, `SampleStore.resolveWith`) until Import adds them
@@ -349,6 +370,10 @@ entry goes there, with its line here, in the same change.
 - **A note before a silence written at the file's own length** — `soundingLength`, `WAIT_TIME`, `$F4 $02`, `q3F`
 - **One instrument chosen for a whole part** — `soundId`, `Part.sounds`, `setInstrument`
 - **A switch between decoding and rebuilding** — `SpcImportDialog.decoded`
+- **Keep and the import's settings as lit toggles** — `amk-check`, `amk-setting`, `recess-lit`
+- **Every message of the import over the scrolling part** — `modalTop`, `ImportNotes`, `ImportOutcome`
+- **A warning that names its part or sample, in one list with the rest** — `partNote`, `sampleNote`, `partsNote`
+- **The drum map opened by a toggle in each drum part** — `showDrums`, `openDrums`
 - **`KON` read to find key-ons** — `voiceStates`, `TRACE_STEP`
 - **An SPC decoded with `song-walk`'s command lengths** — `commandLength`, `CommandLengthTable`
 - **Every decoded dialect written as `#amk 4`** — `MARKERS`, `$FA $7F`

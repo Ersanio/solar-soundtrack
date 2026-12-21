@@ -243,3 +243,19 @@ and moved away from, with the reason. The rule carries one index line per entry.
   `#optimized` and played SMW's instruments through it. Those copies are AddmusicK's shortened ones, with other loops, so
   not one note was on the sample it was heard on and the import scored 0%. The set takes 14 KB and
   what one song plays of `#default` often 11 or less, so both fit: of 186 old ports 26 do and one does not.
+- **Keep and the import's settings as lit toggles** — each row had a Keep toggle and each option was one, so a file
+  of 28 parts showed eight amber plates and twenty dark ones, louder than Import and than the instruments the
+  porter had come to choose. The reason a toggle replaced the checkbox (`ui-and-theme.md`) is that a checkbox is a
+  value waiting to be submitted, and that is what these are: Import submits them. They are `amk-check`, a tick in
+  the toggle's own recess, and light nothing.
+- **Every message of the import over the scrolling part** — the errors, the warnings, the bytes saved, the samples
+  replaced, an SPC's size and its score were each a sentence under the seek bar. Nothing said which of them mattered,
+  and one coming or going with a setting moved the list under the pointer. A fact is a fact beside its name, a
+  saving is the note of the setting that makes it, what changed is in a pinned list with its count, and what Import will
+  do, or why it cannot, is beside the button.
+- **A warning that names its part or sample, in one list with the rest** — "Synth Bass Layer is moved up an octave" sent
+  the porter down 28 rows to find the part, and three parts of a kit are all called Drum Kit. The row says it, and the list
+  of changes says how many rows do.
+- **The drum map opened by a toggle in each drum part** — it opened under the whole table, out of view of the toggle
+  that had been pressed, and three toggles lit at once for one map. It is a section of its own that folds, always
+  in its place under the parts, and a drum part has a button that opens it and brings it up.

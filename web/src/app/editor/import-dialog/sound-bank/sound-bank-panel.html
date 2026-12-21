@@ -1,9 +1,17 @@
-<div class="flex flex-wrap items-center gap-2">
-  <h3 i18n="@@import.bank.heading" class="text-ink text-xs font-medium">import.bank.heading</h3>
-  @if (store.bank()) {
-    <span class="text-ink-muted max-w-64 truncate text-xs" [title]="name()">{{ name() }}</span>
-  }
-  <span class="flex-1"></span>
+@if (store.bank()) {
+  <div class="min-w-0 text-xs">
+    <p class="text-ink truncate" [title]="name()">{{ name() }}</p>
+    @if (copyright(); as notice) {
+      <p class="text-ink-muted text-[11px] leading-snug">{{ notice }}</p>
+    }
+  </div>
+} @else if (store.ready()) {
+  <p i18n="@@import.bank.intro" class="text-ink-muted text-[11px] leading-snug">
+    import.bank.intro
+  </p>
+}
+
+<div class="flex items-center gap-2">
   <!-- A label rather than a button, so the press is the file picker's own. -->
   <label [class]="pickClass">
     @if (store.bank()) {
@@ -29,73 +37,68 @@
 </div>
 
 @if (refusal(); as why) {
-  <p class="text-danger text-xs leading-relaxed">{{ why }}</p>
+  <p class="text-danger text-xs leading-snug">{{ why }}</p>
 }
 
 @if (store.bank()) {
-  <div class="flex flex-wrap items-center gap-3">
-    <button
-      i18n="@@import.bank.use"
-      amk-toggle
-      i18n-title="@@import.bank.use.title"
-      title="import.bank.use.title"
-      [pressed]="store.on()"
-      (click)="store.on.set(!store.on())"
-    >
-      import.bank.use
-    </button>
-
-    @if (store.on()) {
-      <label class="flex items-center gap-1.5">
-        <span i18n="@@import.bank.each" class="text-ink-muted text-xs">import.bank.each</span>
-        <select
-          class="bg-inset border-edge text-ink h-7 cursor-pointer rounded-md border px-1.5 text-xs"
-          i18n-title="@@import.bank.each.title"
-          title="import.bank.each.title"
-          (change)="setEach($event)"
-        >
-          @for (option of eachOptions; track option.value) {
-            <option [value]="option.value" [selected]="option.value === store.each()">
-              {{ option.label }}
-            </option>
-          }
-        </select>
-      </label>
-
-      <button
-        i18n="@@import.mod.optimized"
-        amk-toggle
-        i18n-title="@@import.mod.optimized.title"
-        title="import.mod.optimized.title"
-        [pressed]="optimized()"
-        (click)="optimized.set(!optimized())"
-      >
-        import.mod.optimized
-      </button>
-    }
-  </div>
-
   @if (store.storageError(); as why) {
-    <p class="text-warn text-xs leading-relaxed">{{ why }}</p>
+    <p class="text-warn text-xs leading-snug">{{ why }}</p>
   }
 
-  @if (copyright(); as notice) {
-    <p class="text-ink-muted text-xs leading-relaxed">{{ notice }}</p>
+  <amk-setting
+    i18n-label="@@import.bank.use"
+    label="import.bank.use"
+    i18n-title="@@import.bank.use.title"
+    title="import.bank.use.title"
+  >
+    <button amk-check [pressed]="store.on()" (click)="store.on.set(!store.on())"></button>
+  </amk-setting>
+
+  @if (store.on()) {
+    <amk-setting
+      i18n-label="@@import.bank.each"
+      label="import.bank.each"
+      i18n-title="@@import.bank.each.title"
+      title="import.bank.each.title"
+    >
+      <select
+        class="bg-inset border-edge text-ink h-7 w-20 cursor-pointer rounded-md border px-1.5 text-xs"
+        (change)="setEach($event)"
+      >
+        @for (option of eachOptions; track option.value) {
+          <option [value]="option.value" [selected]="option.value === store.each()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </amk-setting>
+
+    <amk-setting
+      i18n-label="@@import.mod.optimized"
+      label="import.mod.optimized"
+      i18n-title="@@import.mod.optimized.title"
+      title="import.mod.optimized.title"
+    >
+      <button amk-check [pressed]="optimized()" (click)="optimized.set(!optimized())"></button>
+    </amk-setting>
+
+    <p i18n="@@import.bank.license" class="text-ink-muted text-[11px] leading-snug">
+      import.bank.license
+    </p>
   }
-  <p i18n="@@import.bank.license" class="text-ink-muted text-xs leading-relaxed">
-    import.bank.license
-  </p>
 } @else if (store.ready()) {
-  <p i18n="@@import.bank.intro" class="text-ink-muted text-xs leading-relaxed">import.bank.intro</p>
   @if (location; as place) {
-    <div class="text-ink-muted flex flex-wrap items-center gap-1.5 text-xs">
+    <div class="text-ink-muted flex flex-col items-start gap-1 text-[11px]">
       <span>{{ text[place.system] }}</span>
-      <code class="well text-ink rounded-sm px-1.5 py-0.5 font-mono break-all select-all">{{
-        place.path
-      }}</code>
-      <button amk-button size="sm" variant="ghost" (click)="copyPath(place.path)">
-        {{ copied() ? text.copied : text.copy }}
-      </button>
+      <span class="flex max-w-full items-center gap-1">
+        <code
+          class="well text-ink min-w-0 rounded-sm px-1.5 py-1 font-mono text-[11px] leading-none break-all select-all"
+          >{{ place.path }}</code
+        >
+        <button amk-button size="sm" variant="ghost" (click)="copyPath(place.path)">
+          {{ copied() ? text.copied : text.copy }}
+        </button>
+      </span>
     </div>
   }
 }

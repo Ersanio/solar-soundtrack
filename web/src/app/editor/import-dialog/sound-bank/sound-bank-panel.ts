@@ -2,7 +2,8 @@ import { Component, computed, inject, model, signal } from '@angular/core';
 
 import { BankError } from '@amk/import/bank';
 import { Button, buttonClass } from '../../../shared/button/button';
-import { Toggle } from '../../../shared/toggle/toggle';
+import { Check } from '../../../shared/check/check';
+import { Setting } from '../../../shared/setting/setting';
 import { SoundBankStore } from '../../../state/sound-bank-store';
 import { errorMessage } from '../../../util/format';
 import { BANK_REFUSALS } from '../import-text';
@@ -17,9 +18,9 @@ import { bankLocation } from './bank-location';
  */
 @Component({
   selector: 'amk-sound-bank-panel',
-  imports: [Button, Toggle],
+  imports: [Button, Check, Setting],
   templateUrl: './sound-bank-panel.html',
-  host: { class: 'border-edge flex flex-col gap-2 rounded-md border px-3 py-2' },
+  host: { class: 'flex flex-col gap-2' },
 })
 export class SoundBankPanel {
   protected readonly store = inject(SoundBankStore);

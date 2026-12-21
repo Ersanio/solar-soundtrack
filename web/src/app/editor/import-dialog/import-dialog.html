@@ -18,420 +18,324 @@
   </optgroup>
 </ng-template>
 
-<amk-modal size="md" [heading]="heading()" (closed)="onClosed()">
-  @if (preview(); as player) {
-    <!-- Out of the scrolling part, so the song can be heard from any row of it. -->
-    <div class="flex flex-col gap-2" modalTop>
-      <div class="flex items-center gap-2">
-        <amk-button-group pill>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            [title]="player.state() === 'playing' ? text.pause : text.play"
-            [disabled]="!canImport()"
-            (click)="player.toggle()"
-          >
-            @if (player.state() === 'playing') {
-              <amk-icon-pause class="text-accent" />
-            } @else {
-              <amk-icon-play />
-            }
-          </button>
-          <button
-            amk-button
-            variant="dark"
-            size="md"
-            icon
-            i18n-title="@@import.preview.stop.title"
-            title="import.preview.stop.title"
-            [disabled]="player.state() === 'idle'"
-            (click)="player.stop()"
-          >
-            <amk-icon-stop />
-          </button>
-        </amk-button-group>
+<amk-modal
+  [size]="refusal() ? 'sm' : 'xl'"
+  [heading]="refusal() ? text.refused : text.heading"
+  [subject]="fileName()"
+  [detail]="summary()"
+  (closed)="onClosed()"
+>
+  @if (refusal(); as why) {
+    <p class="text-ink text-sm leading-relaxed">{{ why }}</p>
+  } @else {
+    <amk-section i18n-heading="@@import.parts.heading" heading="import.parts.heading" sticky>
+      <amk-channel-slots sectionAside [names]="slots()" />
 
-        <input
-          type="range"
-          min="0"
-          step="1"
-          class="accent-control min-w-16 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-          i18n-title="@@import.preview.seek.title"
-          title="import.preview.seek.title"
-          [max]="player.durationTicks()"
-          [value]="player.position()"
-          [disabled]="!player.canSeek() || !canImport()"
-          (input)="onScrub($event)"
-          (change)="player.commitScrub()"
-          (pointerup)="player.commitScrub()"
-          (pointercancel)="player.commitScrub()"
-        />
-
-        <span
-          class="well text-ink flex h-7 items-center rounded-sm px-2 font-mono text-sm tabular-nums whitespace-nowrap"
-        >
-          {{ player.clock() }}
-        </span>
+      <div
+        class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs @max-xl:hidden"
+        [class]="columns"
+      >
+        <span i18n="@@import.column.part">import.column.part</span>
+        <span i18n="@@import.column.notes" class="text-right">import.column.notes</span>
+        <span i18n="@@import.column.range">import.column.range</span>
+        <span i18n="@@import.column.instrument">import.column.instrument</span>
       </div>
 
+      @for (row of rows(); track row.id) {
+        <div class="border-edge items-center border-b py-1.5 text-xs" [class]="columns">
+          <label
+            class="flex min-w-0 items-center gap-2"
+            [class.cursor-pointer]="!row.disabled"
+            [title]="row.title"
+          >
+            <button
+              amk-check
+              [pressed]="row.on"
+              [disabled]="row.disabled"
+              (click)="toggleKeep(row.id)"
+            ></button>
+            <amk-channel-chip [channel]="row.channel" />
+            <span class="min-w-0">
+              <span class="block truncate" [class.text-ink-muted]="!row.on">{{ row.name }}</span>
+              <span class="text-ink-muted block text-[11px] leading-snug">{{ row.source }}</span>
+              @for (note of row.notices; track note) {
+                <span class="text-warn block text-[11px] leading-snug">{{ note }}</span>
+              }
+            </span>
+          </label>
+          <span class="text-right tabular-nums" [class.text-ink-muted]="!row.on">{{
+            row.notes
+          }}</span>
+          <span
+            class="font-mono whitespace-nowrap @max-xl:pl-15.5"
+            [class.text-ink-muted]="!row.on"
+            >{{ row.range }}</span
+          >
+          <div class="min-w-0 @max-xl:col-span-2 @max-xl:pl-15.5">
+            @if (!row.on) {
+              <span class="text-ink-muted block truncate px-2">{{ row.playedOn }}</span>
+            } @else if (row.drums) {
+              <button
+                amk-button
+                size="sm"
+                class="w-full"
+                i18n-title="@@import.part.kit.title"
+                title="import.part.kit.title"
+                (click)="openDrums()"
+              >
+                <span class="flex-1 truncate text-left">{{ kitLabel() }}</span>
+                <amk-icon-chevron-right />
+              </button>
+            } @else {
+              <select
+                class="bg-inset border-edge text-ink h-7 w-full cursor-pointer rounded-md border px-1.5 text-xs"
+                (change)="setInstrument(row.soundIds, $event)"
+              >
+                @if (row.several) {
+                  <option [value]="fileValue" [selected]="row.selected === fileValue">
+                    {{ text.asFile }}
+                  </option>
+                  <option
+                    hidden
+                    disabled
+                    [value]="severalValue"
+                    [selected]="row.selected === severalValue"
+                  >
+                    {{ text.several }}
+                  </option>
+                }
+                <ng-container
+                  [ngTemplateOutlet]="instrumentList"
+                  [ngTemplateOutletContext]="{ $implicit: row.selected }"
+                />
+              </select>
+            }
+          </div>
+        </div>
+
+        @for (sound of row.sounds; track sound.ids[0]) {
+          <div class="border-edge items-center border-b py-1 text-xs" [class]="columns">
+            <span class="border-edge text-ink-muted ml-15.5 truncate border-l-2 pl-2">{{
+              sound.label
+            }}</span>
+            <span class="text-ink-muted text-right tabular-nums">{{ sound.notes }}</span>
+            <select
+              class="bg-inset border-edge text-ink col-start-4 h-7 w-full min-w-0 cursor-pointer rounded-md border px-1.5 text-xs @max-xl:col-span-2 @max-xl:col-start-1 @max-xl:ml-15.5 @max-xl:w-auto"
+              (change)="setInstrument(sound.ids, $event)"
+            >
+              <ng-container
+                [ngTemplateOutlet]="instrumentList"
+                [ngTemplateOutletContext]="{ $implicit: sound.selected }"
+              />
+            </select>
+          </div>
+        }
+      }
+    </amk-section>
+
+    @if (drumRows().length > 0) {
+      <amk-section
+        #drums
+        i18n-heading="@@import.drums.heading"
+        heading="import.drums.heading"
+        collapsible
+        sticky
+        [(open)]="showDrums"
+      >
+        <span sectionAside class="text-ink-muted text-xs">{{ kitLabel() }}</span>
+
+        <div class="border-edge flex items-center justify-between gap-3 border-b px-3 py-1.5">
+          <p i18n="@@import.drums.kept" class="text-ink-muted text-[11px] leading-snug">
+            import.drums.kept
+          </p>
+          <button
+            amk-button
+            size="sm"
+            class="shrink-0"
+            [title]="bankOn() ? text.resetBankTitle : text.resetStockTitle"
+            [disabled]="!customDrums()"
+            (click)="resetDrums()"
+          >
+            {{ bankOn() ? text.resetBank : text.resetStock }}
+          </button>
+        </div>
+
+        <!-- The parts' own columns, so a drum lines up with the part it is in. -->
+        <div
+          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs @max-xl:hidden"
+          [class]="columns"
+        >
+          <span i18n="@@import.drums.column.sound">import.drums.column.sound</span>
+          <span i18n="@@import.drums.column.hits" class="text-right">import.drums.column.hits</span>
+          <span i18n="@@import.drums.column.pitch">import.drums.column.pitch</span>
+          <span i18n="@@import.drums.column.instrument">import.drums.column.instrument</span>
+        </div>
+
+        @for (drum of drumRows(); track drum.key) {
+          <div class="border-edge items-center border-b py-1 text-xs" [class]="columns">
+            <span class="truncate" [class.font-semibold]="drum.custom">
+              {{ drum.name }}
+              <span class="text-ink-muted ml-1 font-normal tabular-nums">{{ drum.key }}</span>
+            </span>
+            <span class="text-right tabular-nums">{{ drum.hits }}</span>
+            <div>
+              @if (drum.pitched) {
+                <select
+                  class="bg-inset border-edge text-ink h-7 w-full cursor-pointer rounded-md border px-1.5 font-mono text-xs"
+                  (change)="setDrumPitch(drum.key, $event)"
+                >
+                  @for (option of pitchOptions; track option.value) {
+                    <option [value]="option.value" [selected]="option.value === drum.pitch">
+                      {{ option.label }}
+                    </option>
+                  }
+                </select>
+              }
+            </div>
+            <select
+              class="bg-inset border-edge text-ink h-7 w-full min-w-0 cursor-pointer rounded-md border px-1.5 text-xs"
+              (change)="setDrumInstrument(drum.key, $event)"
+            >
+              @if (drum.inBank) {
+                <option [value]="bankValue" [selected]="drum.onBank">
+                  {{ text.bankGroup }}
+                </option>
+              }
+              @for (option of instrumentOptions; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="!drum.onBank && option.value === drum.instrument"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+      </amk-section>
+    }
+  }
+
+  @if (preview(); as player) {
+    <div class="flex flex-col gap-1" modalTop>
+      <amk-import-player [player]="player" [ready]="canImport()" />
       @if (previewError(); as problem) {
         <p class="text-danger text-xs">{{ problem }}</p>
       }
-
-      @if (budget(); as budget) {
-        <amk-sample-budget [used]="budget.used" [available]="budget.available" />
-      }
-
-      @if (overBudget()) {
-        <p i18n="@@import.bank.over" class="text-warn text-xs leading-relaxed">import.bank.over</p>
-      }
-
-      @if (replacing() > 0) {
-        <p i18n="@@import.mod.replaces" class="text-ink-muted text-xs">
-          import.mod.replaces
-          {{
-            replacing() // i18n(ph='count')
-          }}
-        </p>
-      }
-
-      @if (warnings().length > 0) {
-        <ul class="text-warn flex max-h-20 flex-col overflow-auto gap-0.5 text-xs leading-relaxed">
-          @for (warning of warnings(); track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      @if (error(); as error) {
-        <p class="text-danger text-xs leading-relaxed">{{ error }}</p>
-      }
     </div>
   }
 
-  @if (refusal(); as why) {
-    <p class="text-danger text-sm leading-relaxed">{{ why }}</p>
-  } @else {
-    <div class="flex flex-col gap-3">
-      <p class="text-ink-muted text-xs">{{ summary() }}</p>
-
-      <amk-sound-bank-panel [(optimized)]="optimized" />
-
-      <div class="flex flex-wrap items-center gap-3">
-        <label class="flex items-center gap-1.5">
-          <span i18n="@@import.snap" class="text-ink-muted text-xs">import.snap</span>
-          <select
-            class="bg-inset border-edge text-ink h-7 cursor-pointer rounded-md border px-1.5 text-xs"
-            i18n-title="@@import.snap.title"
-            title="import.snap.title"
-            [value]="grid()"
-            (change)="setSnap($event)"
-          >
-            @for (snap of snaps; track snap.ticks) {
-              <option [value]="snap.ticks" [selected]="snap.ticks === grid()">
-                {{ snap.label }}
-              </option>
-            }
-          </select>
-        </label>
-
-        <button
-          i18n="@@import.echo"
-          amk-toggle
-          i18n-title="@@import.echo.title"
-          title="import.echo.title"
-          [pressed]="echo()"
-          (click)="echo.set(!echo())"
-        >
-          import.echo
-        </button>
-
-        <button
-          i18n="@@import.share"
-          amk-toggle
-          i18n-title="@@import.share.title"
-          title="import.share.title"
-          [pressed]="share()"
-          (click)="toggleShare()"
-        >
-          import.share
-        </button>
-
-        @if (hasMarkers()) {
-          <button
-            i18n="@@import.loop-markers"
-            amk-toggle
-            i18n-title="@@import.loop-markers.title"
-            title="import.loop-markers.title"
-            [pressed]="loopAtMarkers()"
-            (click)="loopAtMarkers.set(!loopAtMarkers())"
-          >
-            import.loop-markers
-          </button>
-        }
-      </div>
-
-      <div class="border-edge overflow-auto rounded-md border">
-        <table class="w-full text-xs">
-          <thead class="bg-inset text-ink-muted text-left">
-            <tr>
-              <th i18n="@@import.column.keep" class="px-2 py-1 font-medium">import.column.keep</th>
-              <th i18n="@@import.column.channel" class="px-2 py-1 font-medium">
-                import.column.channel
-              </th>
-              <th i18n="@@import.column.part" class="px-2 py-1 font-medium">import.column.part</th>
-              <th i18n="@@import.column.from" class="px-2 py-1 font-medium">import.column.from</th>
-              <th i18n="@@import.column.notes" class="px-2 py-1 text-right font-medium">
-                import.column.notes
-              </th>
-              <th i18n="@@import.column.range" class="px-2 py-1 font-medium">
-                import.column.range
-              </th>
-              <th i18n="@@import.column.instrument" class="px-2 py-1 font-medium">
-                import.column.instrument
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of rows(); track row.id) {
-              <tr class="border-edge border-t" [class.opacity-50]="!row.on">
-                <td class="px-2 py-1">
-                  <button
-                    i18n="@@import.keep"
-                    amk-toggle
-                    [pressed]="row.on"
-                    [disabled]="row.disabled"
-                    (click)="toggleKeep(row.id)"
-                  >
-                    import.keep
-                  </button>
-                </td>
-                <td class="px-2 py-1">
-                  @if (row.channel; as channel) {
-                    <span [class]="row.chipClass">{{ channel }}</span>
-                  }
-                </td>
-                <td class="text-ink px-2 py-1">
-                  <div class="max-w-48 truncate" [title]="row.name">{{ row.name }}</div>
-                  @if (row.name !== row.kind) {
-                    <div class="text-ink-muted">{{ row.kind }}</div>
-                  }
-                </td>
-                <td class="text-ink-muted px-2 py-1 whitespace-nowrap">{{ row.source }}</td>
-                <td class="px-2 py-1 text-right font-mono tabular-nums">{{ row.notes }}</td>
-                <td class="px-2 py-1 font-mono whitespace-nowrap">{{ row.range }}</td>
-                <td class="px-2 py-1">
-                  @if (row.drums) {
-                    <button
-                      amk-toggle
-                      i18n-title="@@import.part.kit.title"
-                      title="import.part.kit.title"
-                      [pressed]="showDrums()"
-                      (click)="showDrums.set(!showDrums())"
-                    >
-                      {{ kitLabel() }}
-                    </button>
-                  } @else {
-                    <select
-                      class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
-                      [disabled]="!row.on"
-                      (change)="setInstrument(row.soundIds, $event)"
-                    >
-                      @if (row.several) {
-                        <option
-                          i18n="@@import.part.as-file"
-                          [value]="fileValue"
-                          [selected]="row.selected === fileValue"
-                        >
-                          import.part.as-file
-                        </option>
-                        <option
-                          i18n="@@import.part.several"
-                          hidden
-                          disabled
-                          [value]="severalValue"
-                          [selected]="row.selected === severalValue"
-                        >
-                          import.part.several
-                        </option>
-                      }
-                      <ng-container
-                        [ngTemplateOutlet]="instrumentList"
-                        [ngTemplateOutletContext]="{ $implicit: row.selected }"
-                      />
-                    </select>
-                  }
-                </td>
-              </tr>
-              @for (sound of row.sounds; track sound.ids[0]) {
-                <tr>
-                  <td colspan="2"></td>
-                  <td colspan="2" class="text-ink-muted px-2 py-1">
-                    <div class="border-edge border-l pl-2">{{ sound.label }}</div>
-                  </td>
-                  <td class="text-ink-muted px-2 py-1 text-right font-mono tabular-nums">
-                    {{ sound.notes }}
-                  </td>
-                  <td></td>
-                  <td class="px-2 py-1">
-                    <select
-                      class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
-                      (change)="setInstrument(sound.ids, $event)"
-                    >
-                      <ng-container
-                        [ngTemplateOutlet]="instrumentList"
-                        [ngTemplateOutletContext]="{ $implicit: sound.selected }"
-                      />
-                    </select>
-                  </td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-
-      @if (showDrums() && drumRows().length > 0) {
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center gap-2">
-            <h3 i18n="@@import.drums.heading" class="text-ink text-xs font-medium">
-              import.drums.heading
-            </h3>
-            <button
-              amk-button
-              size="sm"
-              variant="ghost"
-              [title]="bankOn() ? text.resetBankTitle : text.resetStockTitle"
-              [disabled]="!customDrums()"
-              (click)="resetDrums()"
+  @if (!refusal()) {
+    <div class="flex min-h-0 flex-1 flex-col" modalAside>
+      <div class="min-h-0 flex-1 lg:overflow-auto">
+        <amk-section i18n-heading="@@import.settings.heading" heading="import.settings.heading">
+          <div class="flex flex-col gap-2 px-3 py-2.5">
+            <amk-setting
+              i18n-label="@@import.snap"
+              label="import.snap"
+              i18n-note="@@import.snap.note"
+              note="import.snap.note"
             >
-              {{ bankOn() ? text.resetBank : text.resetStock }}
-            </button>
-          </div>
-
-          <div class="border-edge overflow-auto rounded-md border">
-            <table class="w-full text-xs">
-              <thead class="bg-inset text-ink-muted text-left">
-                <tr>
-                  <th i18n="@@import.drums.column.sound" class="px-2 py-1 font-medium">
-                    import.drums.column.sound
-                  </th>
-                  <th i18n="@@import.drums.column.hits" class="px-2 py-1 text-right font-medium">
-                    import.drums.column.hits
-                  </th>
-                  <th i18n="@@import.drums.column.instrument" class="px-2 py-1 font-medium">
-                    import.drums.column.instrument
-                  </th>
-                  <th i18n="@@import.drums.column.pitch" class="px-2 py-1 font-medium">
-                    import.drums.column.pitch
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (drum of drumRows(); track drum.key) {
-                  <tr class="border-edge border-t">
-                    <td class="px-2 py-1 whitespace-nowrap">
-                      <span [class.text-accent]="drum.custom" [class.text-ink]="!drum.custom">
-                        {{ drum.name }}
-                      </span>
-                      <span class="text-ink-muted ml-1 font-mono tabular-nums">{{ drum.key }}</span>
-                    </td>
-                    <td class="px-2 py-1 text-right font-mono tabular-nums">{{ drum.hits }}</td>
-                    <td class="px-2 py-1">
-                      <select
-                        class="bg-inset border-edge text-ink h-6 max-w-44 cursor-pointer rounded-md border px-1 text-xs"
-                        (change)="setDrumInstrument(drum.key, $event)"
-                      >
-                        @if (drum.inBank) {
-                          <option [value]="bankValue" [selected]="drum.onBank">
-                            {{ text.bankGroup }}
-                          </option>
-                        }
-                        @for (option of instrumentOptions; track option.value) {
-                          <option
-                            [value]="option.value"
-                            [selected]="!drum.onBank && option.value === drum.instrument"
-                          >
-                            {{ option.label }}
-                          </option>
-                        }
-                      </select>
-                    </td>
-                    <td class="px-2 py-1">
-                      @if (drum.pitched) {
-                        <select
-                          class="bg-inset border-edge text-ink h-6 cursor-pointer rounded-md border px-1 font-mono text-xs"
-                          (change)="setDrumPitch(drum.key, $event)"
-                        >
-                          @for (option of pitchOptions; track option.value) {
-                            <option [value]="option.value" [selected]="option.value === drum.pitch">
-                              {{ option.label }}
-                            </option>
-                          }
-                        </select>
-                      }
-                    </td>
-                  </tr>
+              <select
+                class="bg-inset border-edge text-ink h-7 w-32 cursor-pointer rounded-md border px-1.5 text-xs"
+                [value]="grid()"
+                (change)="setSnap($event)"
+              >
+                @for (snap of snaps; track snap.ticks) {
+                  <option [value]="snap.ticks" [selected]="snap.ticks === grid()">
+                    {{ snap.label }}
+                  </option>
                 }
-              </tbody>
-            </table>
-          </div>
-        </div>
-      }
+              </select>
+            </amk-setting>
 
-      @if (share()) {
-        <p
-          i18n="@@import.kept.shared"
-          class="text-xs"
-          [class.text-warn]="full()"
-          [class.text-ink-muted]="!full()"
-        >
-          import.kept.shared
-          {{
-            keptCount() // i18n(ph='kept')
-          }}
-          {{
-            channelCount() // i18n(ph='channels')
-          }}
-          {{
-            limit // i18n(ph='limit')
-          }}
-        </p>
-      } @else {
-        <p
-          i18n="@@import.kept"
-          class="text-xs"
-          [class.text-warn]="full()"
-          [class.text-ink-muted]="!full()"
-        >
-          import.kept
-          {{
-            keptCount() // i18n(ph='kept')
-          }}
-          {{
-            limit // i18n(ph='limit')
-          }}
-        </p>
-      }
+            <amk-setting
+              i18n-label="@@import.share"
+              label="import.share"
+              i18n-note="@@import.share.note"
+              note="import.share.note"
+            >
+              <button amk-check [pressed]="share()" (click)="toggleShare()"></button>
+            </amk-setting>
+
+            <amk-setting
+              i18n-label="@@import.echo"
+              label="import.echo"
+              i18n-note="@@import.echo.note"
+              note="import.echo.note"
+            >
+              <button amk-check [pressed]="echo()" (click)="echo.set(!echo())"></button>
+            </amk-setting>
+
+            @if (hasMarkers()) {
+              <amk-setting
+                i18n-label="@@import.loop-markers"
+                label="import.loop-markers"
+                i18n-note="@@import.loop-markers.note"
+                note="import.loop-markers.note"
+              >
+                <button
+                  amk-check
+                  [pressed]="loopAtMarkers()"
+                  (click)="loopAtMarkers.set(!loopAtMarkers())"
+                ></button>
+              </amk-setting>
+            }
+          </div>
+        </amk-section>
+
+        <amk-section i18n-heading="@@import.bank.heading" heading="import.bank.heading">
+          <div class="flex flex-col gap-2 px-3 py-2.5">
+            <amk-sound-bank-panel [(optimized)]="optimized" />
+            @if (budget(); as budget) {
+              <amk-sample-budget [used]="budget.used" [available]="budget.available" />
+            }
+            @if (overBudget()) {
+              <p i18n="@@import.bank.over" class="text-warn text-xs leading-snug">
+                import.bank.over
+              </p>
+            }
+          </div>
+        </amk-section>
+      </div>
+
+      <amk-import-notes [notes]="notes()" />
     </div>
   }
 
-  <button i18n="@@import.cancel" amk-button size="sm" variant="ghost" modalFooter (click)="close()">
-    import.cancel
-  </button>
+  <!-- A block of its own: one with two elements in it is projected into neither slot. -->
+  @if (!refusal()) {
+    <amk-import-outcome
+      modalFooter
+      originals
+      [error]="error()"
+      [blocked]="keptCount() === 0 ? text.nothing : null"
+      [samples]="brrs().length"
+      [replacing]="replacing()"
+    />
+  }
+
   <button
-    i18n="@@import.confirm"
     amk-button
+    autofocus
     size="sm"
-    variant="primary"
     modalFooter
-    i18n-title="@@import.confirm.title"
-    title="import.confirm.title"
-    [disabled]="!canImport()"
-    (click)="confirm()"
+    [variant]="refusal() ? 'default' : 'ghost'"
+    (click)="close()"
   >
-    import.confirm
+    {{ refusal() ? text.close : text.cancel }}
   </button>
+  @if (!refusal()) {
+    <button
+      i18n="@@import.confirm"
+      amk-button
+      size="sm"
+      variant="primary"
+      modalFooter
+      [disabled]="!canImport()"
+      (click)="confirm()"
+    >
+      import.confirm
+    </button>
+  }
 </amk-modal>
