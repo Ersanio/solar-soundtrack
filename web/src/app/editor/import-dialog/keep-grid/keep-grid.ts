@@ -23,8 +23,7 @@ export interface KeepRow {
   selector: 'amk-keep-grid',
   imports: [ChannelChip, Check],
   templateUrl: './keep-grid.html',
-  // One pixel over on the right and under, so the last cells' rules fall outside the grid.
-  host: { class: '-mr-px -mb-px grid grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-4' },
+  host: { class: 'block overflow-clip' },
 })
 export class KeepGrid {
   readonly rows = input.required<readonly KeepRow[]>();

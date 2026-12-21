@@ -1,26 +1,29 @@
-@for (row of rows(); track row.id) {
-  <label
-    class="border-edge flex min-w-0 items-center gap-2 border-r border-b px-3 py-1.5"
-    [class.cursor-pointer]="!row.disabled"
-    [title]="row.on ? text.leaveOut : row.disabled ? full() : text.keep"
-  >
-    <button
-      amk-check
-      [pressed]="row.on"
-      [disabled]="row.disabled"
-      (click)="toggled.emit(row.id)"
-    ></button>
-    <amk-channel-chip [channel]="row.channel" />
-    <span class="min-w-0 text-xs" [class.text-ink-muted]="!row.on">
-      <span class="block truncate">{{ row.name }}</span>
-      @if (row.notes !== null) {
-        <span class="text-ink-muted block text-[11px] tabular-nums">
-          <ng-container i18n="@@import.grid.notes">{row.notes, plural,
-            =1 {import.grid.notes}
-            other {import.grid.notes {{ row.notes // i18n(ph='count') }}}
-          }</ng-container>
-        </span>
-      }
-    </span>
-  </label>
-}
+<!-- One pixel over on the right and under, so the last cells' rules fall outside the host, which clips them. -->
+<div class="-mr-px -mb-px grid grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-4">
+  @for (row of rows(); track row.id) {
+    <label
+      class="border-edge flex min-w-0 items-center gap-2 border-r border-b px-3 py-1.5"
+      [class.cursor-pointer]="!row.disabled"
+      [title]="row.on ? text.leaveOut : row.disabled ? full() : text.keep"
+    >
+      <button
+        amk-check
+        [pressed]="row.on"
+        [disabled]="row.disabled"
+        (click)="toggled.emit(row.id)"
+      ></button>
+      <amk-channel-chip [channel]="row.channel" />
+      <span class="min-w-0 text-xs" [class.text-ink-muted]="!row.on">
+        <span class="block truncate">{{ row.name }}</span>
+        @if (row.notes !== null) {
+          <span class="text-ink-muted block text-[11px] tabular-nums">
+            <ng-container i18n="@@import.grid.notes">{row.notes, plural,
+              =1 {import.grid.notes}
+              other {import.grid.notes {{ row.notes // i18n(ph='count') }}}
+            }</ng-container>
+          </span>
+        }
+      </span>
+    </label>
+  }
+</div>
