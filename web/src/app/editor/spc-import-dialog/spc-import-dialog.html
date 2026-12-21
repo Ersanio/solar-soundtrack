@@ -19,6 +19,45 @@
       }
     </amk-section>
 
+    @if (sampleRows().length > 0) {
+      <amk-section
+        i18n-heading="@@import.samples.heading"
+        heading="import.samples.heading"
+        collapsible
+        sticky
+        [(open)]="showSamples"
+      >
+        <span sectionAside i18n="@@import.spc.samples.count" class="text-ink-muted text-xs">
+          import.spc.samples.count
+          {{
+            ownSamples() // i18n(ph='own')
+          }}
+          {{
+            sampleRows().length - ownSamples() // i18n(ph='stock')
+          }}
+        </span>
+        <div
+          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs"
+          [class]="sampleColumns"
+        >
+          <span i18n="@@import.spc.column.srcn">import.spc.column.srcn</span>
+          <span i18n="@@import.spc.column.sample">import.spc.column.sample</span>
+          <span i18n="@@import.spc.column.kind">import.spc.column.kind</span>
+          <span i18n="@@import.spc.column.bytes" class="text-right">import.spc.column.bytes</span>
+        </div>
+        @for (row of sampleRows(); track row.name) {
+          <div class="border-edge items-center border-b py-1 text-xs" [class]="sampleColumns">
+            <span class="text-ink-muted font-mono">{{ row.srcn }}</span>
+            <span class="min-w-0 truncate" [class.text-ink-muted]="row.stock" [title]="row.name">{{
+              row.name
+            }}</span>
+            <span class="text-ink-muted">{{ row.stock ? text.stock : text.custom }}</span>
+            <span class="text-right tabular-nums">{{ row.bytes }}</span>
+          </div>
+        }
+      </amk-section>
+    }
+
     @if (differenceRows().length > 0) {
       <amk-section
         #differences
@@ -87,45 +126,6 @@
             <span class="text-right tabular-nums">{{ row.tick }}</span>
             <span class="font-mono whitespace-nowrap">{{ row.note }}</span>
             <span class="min-w-0">{{ row.what }}</span>
-          </div>
-        }
-      </amk-section>
-    }
-
-    @if (sampleRows().length > 0) {
-      <amk-section
-        i18n-heading="@@import.samples.heading"
-        heading="import.samples.heading"
-        collapsible
-        sticky
-        [(open)]="showSamples"
-      >
-        <span sectionAside i18n="@@import.spc.samples.count" class="text-ink-muted text-xs">
-          import.spc.samples.count
-          {{
-            ownSamples() // i18n(ph='own')
-          }}
-          {{
-            sampleRows().length - ownSamples() // i18n(ph='stock')
-          }}
-        </span>
-        <div
-          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs"
-          [class]="sampleColumns"
-        >
-          <span i18n="@@import.spc.column.srcn">import.spc.column.srcn</span>
-          <span i18n="@@import.spc.column.sample">import.spc.column.sample</span>
-          <span i18n="@@import.spc.column.kind">import.spc.column.kind</span>
-          <span i18n="@@import.spc.column.bytes" class="text-right">import.spc.column.bytes</span>
-        </div>
-        @for (row of sampleRows(); track row.name) {
-          <div class="border-edge items-center border-b py-1 text-xs" [class]="sampleColumns">
-            <span class="text-ink-muted font-mono">{{ row.srcn }}</span>
-            <span class="min-w-0 truncate" [class.text-ink-muted]="row.stock" [title]="row.name">{{
-              row.name
-            }}</span>
-            <span class="text-ink-muted">{{ row.stock ? text.stock : text.custom }}</span>
-            <span class="text-right tabular-nums">{{ row.bytes }}</span>
           </div>
         }
       </amk-section>
