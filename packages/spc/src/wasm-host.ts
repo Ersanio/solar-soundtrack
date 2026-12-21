@@ -18,11 +18,11 @@ export const SPC_SAMPLE_RATE = 32000;
 export const SPC_CHANNELS = 2;
 
 /** An `.spc` file carries the APU RAM image at this offset, 64 KiB of it. */
-const SPC_RAM_AT = 0x100;
+export const SPC_RAM_AT = 0x100;
 export const ARAM_SIZE = 0x10000;
 
 /** And the DSP's 128 registers at this one. */
-const SPC_DSP_REGS_AT = 0x10100;
+export const SPC_DSP_REGS_AT = 0x10100;
 const DSP_REGISTER_COUNT = 128;
 
 /**
@@ -38,6 +38,17 @@ const VOICE_STATE_SIZE = 140;
 const VOICE_VOLUME_AT = 128;
 /** `voice_t.enabled`: -1 for a voice that is heard, 0 for one that is muted. */
 const VOICE_ENABLED_AT = 136;
+/**
+ * `voice_t.brr_addr`, `kon_delay`, `env_mode` and `env`: the BRR block being decoded, the key-on
+ * countdown (5 the sample a key-on is taken, down to 0), the envelope's phase (0 release,
+ * 1 attack, 2 decay, 3 sustain) and its level out of `$7FF`.
+ */
+const VOICE_BRR_ADDR_AT = 104;
+const VOICE_KON_DELAY_AT = 112;
+const VOICE_ENV_MODE_AT = 116;
+const VOICE_ENV_AT = 120;
+/** The words {@link SpcCore.voiceStates} writes for each voice. */
+export const VOICE_STATE_WORDS = 4;
 const COUNTER_SELECT_SIZE = 32 * 4;
 const VOICES_AFTER_REGS = 308;
 /** `counters[4]`, which every `counter_select` entry points into. */
@@ -152,6 +163,16 @@ export interface SpcCore {
 	 * leaves standing: echo-only takes the dry mix away, not the voices.
 	 */
 	voiceVolumes(out: Int8Array): void;
+	/**
+	 * Each voice's own state inside the DSP, {@link VOICE_STATE_WORDS} words a voice into `out`:
+	 * the key-on countdown, the envelope's phase, its level and the BRR block's address.
+	 *
+	 * The countdown is how a key-on is seen. The DSP takes `KON` every other sample and sets the
+	 * countdown to 5, which falls by one a sample, so a reading at least every four frames sees each
+	 * key-on once, a repeat of the same voice included, where the `KON` register only keeps the last
+	 * value written. A phase of 0 is the release a key-off starts. Reading changes nothing.
+	 */
+	voiceStates(out: Int32Array): void;
 	/**
 	 * The emulator's 64 KiB of APU RAM, live.
 	 *
@@ -660,6 +681,18 @@ export function instantiate(module: WebAssembly.Module): SpcCore {
 				// Int8Array stores the byte as signed.
 				out[DSP_VOICES * 2 + side] = mainHeld && written === 0 ? mainVolume[side] : written;
 			});
+		},
+
+		voiceStates(out: Int32Array): void {
+			const { voices } = located();
+			for (let voice = 0; voice < DSP_VOICES; voice++) {
+				const at = voices + voice * VOICE_STATE_SIZE;
+				const to = voice * VOICE_STATE_WORDS;
+				out[to] = view.getInt32(at + VOICE_KON_DELAY_AT, true);
+				out[to + 1] = view.getInt32(at + VOICE_ENV_MODE_AT, true);
+				out[to + 2] = view.getInt32(at + VOICE_ENV_AT, true);
+				out[to + 3] = view.getInt32(at + VOICE_BRR_ADDR_AT, true);
+			}
 		},
 
 		aram(): Uint8Array {

@@ -24,7 +24,7 @@ I will continue to maintain this tool for the foreseeable future, and will fix a
 - Download samples as .brr, .wav, or its original as .wav
 - Import MIDI files on the instruments of a .dls or .sf2 sound bank, such as the one Windows comes with
 - Choose an instrument for each program a MIDI channel switches between when importing
-- Import samples through .mod, .s3m, .xm, .it, .umx, .bnk and .wav files
+- Import samples through .spc, .mod, .s3m, .xm, .it, .umx, .bnk and .wav files
 - Pin custom samples so they cannot be cleared when resetting the list
 - Custom samples are calculated in the ARAM budget when loaded through #samples, even if they are not played by any instrument
 - The command palette is shown in all three editor types

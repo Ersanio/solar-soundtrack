@@ -26,7 +26,7 @@ import { storedZip } from '../../../util/zip';
 import { HistoryButtons } from '../../history-buttons/history-buttons';
 import { isBankName } from '../../resample/bank-split';
 import { sampleFolders } from '../../resample/sample-files';
-import { type PickedFile, withoutRepeats } from '../../resample/sample-sources';
+import { type PickedFile, isSpcSource, withoutRepeats } from '../../resample/sample-sources';
 import { SampleImportDialog } from '../../sample-import-dialog/sample-import-dialog';
 import { SampleRowView } from './sample-row/sample-row';
 import { type FileRow, fileRow } from './sample-rows';
@@ -120,7 +120,7 @@ export class SampleBrowser {
   protected readonly freeBytes = computed(() => this.editor.budget()?.freeBytes ?? 0);
   protected readonly overflowing = computed(() => this.freeBytes() < 0);
 
-  /** Adds the `.brr` files picked, and opens the Import dialog on the banks and tracker modules. */
+  /** Adds the `.brr` files picked, and opens the Import dialog on what holds samples. */
   protected async onFiles(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const files = [...(input.files ?? [])];
@@ -209,9 +209,9 @@ export class SampleBrowser {
   });
 }
 
-/** Whether a file is a bank, a recording or a tracker module, whose samples are chosen in a dialog. */
+/** Whether a file is a bank, a recording, an SPC or a tracker module, whose samples are chosen in a dialog. */
 function holdsSamples({ name, bytes }: PickedFile): boolean {
-  if (isBankName(name) || isWav(bytes)) {
+  if (isBankName(name) || isWav(bytes) || isSpcSource({ name, bytes })) {
     return true;
   }
 

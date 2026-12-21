@@ -10,6 +10,8 @@ const SPC_BEYOND_THE_MATHS = [
   '@amk/spc/brr',
   '@amk/spc/driver',
   '@amk/spc/driver-state',
+  '@amk/spc/dsp-compare',
+  '@amk/spc/dsp-trace',
   '@amk/spc/export',
   '@amk/spc/instruments',
   '@amk/spc/layout',

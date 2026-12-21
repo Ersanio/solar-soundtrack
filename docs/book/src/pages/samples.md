@@ -4,9 +4,9 @@ This is your samples library. Here you can import samples and see how much ARAM 
 
 ## Add samples...
 
-This allows you to upload your own samples for use in your song. Allowed file types are `.brr`, `.bnk`, `.wav`, `it`, `.mod`, `s3m`, `umx` and `xm`. A collection of samples are imported as individual samples.
+This allows you to upload your own samples for use in your song. Allowed file types are: `.spc`, `.brr`, `.bnk`, `.wav`, `it`, `.mod`, `s3m`, `umx` and `xm`. A collection of samples are imported as individual samples.
 
-If you're importing samples from `it`, `.mod`, `s3m`, `umx` and `xm` files as a means to converting those tracker songs to AddmusicK, it is highly recommended to use the song import function instead, as the song import automatically creates and tunes custom instruments for you.
+If you're importing samples from `.spc`, `it`, `.mod`, `s3m`, `umx` and `xm` files as a means to converting those tracker songs to AddmusicK, it is highly recommended to use the song import function instead, as the song import automatically creates and tunes custom instruments for you.
 
 Samples are always preserved at their original quality as well, so that they can be resampled later on. This is especially useful for when you finalize your song and more ARAM space frees up for samples to use.
 

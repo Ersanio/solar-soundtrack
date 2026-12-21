@@ -10,6 +10,13 @@ import type { TrackerImportWarning } from '@amk/import/tracker';
 import type { UmxErrorCode } from '@amk/import/umx';
 import type { WavErrorCode } from '@amk/import/wav';
 import type { ItErrorCode } from '@amk/import/it';
+import type {
+  AmkSongProblem,
+  SpcErrorCode,
+  SpcImportWarning,
+  TraceImportWarning,
+} from '@amk/import/spc';
+import type { TraceDifference } from '@amk/core/dsp-trace';
 
 export const REFUSALS: Readonly<Record<SmfErrorCode, string>> = {
   'not-midi': $localize`:@@import.refuse.not-midi:import.refuse.not-midi`,
@@ -247,5 +254,157 @@ export function modWarningText(
 
     case 'mod-tempo-clamped':
       return $localize`:@@import.warn.tempo-clamped:import.warn.tempo-clamped ${warning.bpm}:bpm: ${warning.tempo}:tempo:`;
+  }
+}
+
+export const SPC_REFUSALS: Readonly<Record<SpcErrorCode, string>> = {
+  'not-spc': $localize`:@@import.refuse.not-spc:import.refuse.not-spc`,
+  truncated: $localize`:@@import.refuse.spc-truncated:import.refuse.spc-truncated`,
+  'not-running': $localize`:@@import.refuse.spc-not-running:import.refuse.spc-not-running`,
+};
+
+/** Why an SPC on an AddmusicK driver gave no song to decode, which sends it to the catch-all. */
+export const SPC_SONG_PROBLEMS: Readonly<Record<AmkSongProblem, string>> = {
+  'no-song': $localize`:@@import.spc.problem.no-song:import.spc.problem.no-song`,
+  'phrase-list': $localize`:@@import.spc.problem.phrase-list:import.spc.problem.phrase-list`,
+  'instrument-table': $localize`:@@import.spc.problem.instrument-table:import.spc.problem.instrument-table`,
+  'channel-layout': $localize`:@@import.spc.problem.channel-layout:import.spc.problem.channel-layout`,
+  'no-prefix': $localize`:@@import.spc.problem.no-prefix:import.spc.problem.no-prefix`,
+  'track-overrun': $localize`:@@import.spc.problem.track-overrun:import.spc.problem.track-overrun`,
+};
+
+/** Decibels the two sides may be off unlike by and be told as one. */
+const SIDES_ALIKE = 1;
+
+function timeText({ milliseconds, ticks }: TraceDifference): string {
+  const by = Math.abs(milliseconds);
+  const count = Math.abs(ticks);
+  if (milliseconds < 0) {
+    return count === 1
+      ? $localize`:@@import.spc.difference.early.one:import.spc.difference.early.one ${by}:milliseconds:`
+      : $localize`:@@import.spc.difference.early.other:import.spc.difference.early.other ${by}:milliseconds: ${count}:ticks:`;
+  }
+
+  return count === 1
+    ? $localize`:@@import.spc.difference.late.one:import.spc.difference.late.one ${by}:milliseconds:`
+    : $localize`:@@import.spc.difference.late.other:import.spc.difference.late.other ${by}:milliseconds: ${count}:ticks:`;
+}
+
+function volumeText({ left, right, volumeOf }: TraceDifference): string {
+  if (volumeOf === 'moves') {
+    return $localize`:@@import.spc.difference.volume-moves:import.spc.difference.volume-moves`;
+  }
+
+  const off = Math.abs(left) > Math.abs(right) ? left : right;
+  const by = Math.abs(off);
+  if (volumeOf === 'envelope') {
+    return off < 0
+      ? $localize`:@@import.spc.difference.envelope-quiet:import.spc.difference.envelope-quiet ${by}:decibels:`
+      : $localize`:@@import.spc.difference.envelope-loud:import.spc.difference.envelope-loud ${by}:decibels:`;
+  }
+
+  if (Math.abs(left - right) > SIDES_ALIKE) {
+    const signed = (side: number): string => `${side > 0 ? '+' : ''}${side}`;
+    return $localize`:@@import.spc.difference.sides:import.spc.difference.sides ${signed(left)}:left: ${signed(right)}:right:`;
+  }
+
+  return off < 0
+    ? $localize`:@@import.spc.difference.quiet:import.spc.difference.quiet ${by}:decibels:`
+    : $localize`:@@import.spc.difference.loud:import.spc.difference.loud ${by}:decibels:`;
+}
+
+function echoText({ echoOf, echoLevel }: TraceDifference): string {
+  const by = Math.abs(echoLevel);
+  switch (echoOf) {
+    case 'dry':
+      return $localize`:@@import.spc.difference.echo-dry:import.spc.difference.echo-dry`;
+    case 'wet':
+      return $localize`:@@import.spc.difference.echo-wet:import.spc.difference.echo-wet`;
+    case 'level':
+      return echoLevel < 0
+        ? $localize`:@@import.spc.difference.echo-quiet:import.spc.difference.echo-quiet ${by}:decibels:`
+        : $localize`:@@import.spc.difference.echo-loud:import.spc.difference.echo-loud ${by}:decibels:`;
+    case 'setup':
+    case null:
+      return $localize`:@@import.spc.difference.echo-setup:import.spc.difference.echo-setup`;
+  }
+}
+
+/** What a difference between the SPC and its import is, each kind of it with its size. */
+export function spcDifferenceText(difference: TraceDifference): string {
+  const { cents, pitchMoves } = difference;
+  return difference.kinds
+    .map((kind) => {
+      switch (kind) {
+        case 'missing':
+          return $localize`:@@import.spc.difference.missing:import.spc.difference.missing`;
+        case 'extra':
+          return $localize`:@@import.spc.difference.extra:import.spc.difference.extra`;
+        case 'time':
+          return timeText(difference);
+        case 'pitch':
+          if (pitchMoves) {
+            return $localize`:@@import.spc.difference.pitch-moves:import.spc.difference.pitch-moves`;
+          }
+
+          return cents < 0
+            ? $localize`:@@import.spc.difference.flat:import.spc.difference.flat ${-cents}:cents:`
+            : $localize`:@@import.spc.difference.sharp:import.spc.difference.sharp ${cents}:cents:`;
+        case 'volume':
+          return volumeText(difference);
+        case 'sample':
+          return $localize`:@@import.spc.difference.sample:import.spc.difference.sample`;
+        case 'echo':
+          return echoText(difference);
+      }
+    })
+    .join('; ');
+}
+
+/** A decoded SPC's warning in words: what could not be written as read, and where it sits in ARAM. */
+export function spcWarningText(warning: SpcImportWarning): string {
+  const address = `$${warning.address.toString(16).toUpperCase().padStart(4, '0')}`;
+  const bytes = warning.bytes
+    .map((byte) => `$${byte.toString(16).toUpperCase().padStart(2, '0')}`)
+    .join(' ');
+  const where =
+    warning.channel < 0
+      ? $localize`:@@import.spc.where.body:import.spc.where.body ${address}:address:`
+      : $localize`:@@import.spc.where.channel:import.spc.where.channel ${warning.channel}:channel: ${address}:address:`;
+  switch (warning.code) {
+    case 'unknown-command':
+      return $localize`:@@import.spc.warn.unknown-command:import.spc.warn.unknown-command ${where}:where: ${bytes}:bytes:`;
+    case 'unwritable-command':
+      return $localize`:@@import.spc.warn.unwritable-command:import.spc.warn.unwritable-command ${where}:where: ${bytes}:bytes:`;
+    case 'unwritable-note':
+      return $localize`:@@import.spc.warn.unwritable-note:import.spc.warn.unwritable-note ${where}:where:`;
+    case 'unwritable-length':
+      return $localize`:@@import.spc.warn.unwritable-length:import.spc.warn.unwritable-length ${where}:where:`;
+    case 'unwritable-q':
+      return $localize`:@@import.spc.warn.unwritable-q:import.spc.warn.unwritable-q ${where}:where:`;
+    case 'unwritable-loop':
+      return $localize`:@@import.spc.warn.unwritable-loop:import.spc.warn.unwritable-loop ${where}:where:`;
+    case 'unwritable-remote':
+      return $localize`:@@import.spc.warn.unwritable-remote:import.spc.warn.unwritable-remote ${where}:where:`;
+    case 'unwritable-instrument':
+      return $localize`:@@import.spc.warn.unwritable-instrument:import.spc.warn.unwritable-instrument ${bytes}:bytes:`;
+    case 'loop-order':
+      return $localize`:@@import.spc.warn.loop-order:import.spc.warn.loop-order ${where}:where:`;
+    case 'echo-size':
+      return $localize`:@@import.spc.warn.echo-size:import.spc.warn.echo-size`;
+  }
+}
+
+/** A rebuilt SPC's warnings of one kind in words, with how many notes they touch. */
+export function traceWarningText(code: TraceImportWarning['code'], count: number): string {
+  switch (code) {
+    case 'folded-note':
+      return $localize`:@@import.spc.warn.folded:import.spc.warn.folded ${count}:count:`;
+    case 'pitch-modulation':
+      return $localize`:@@import.spc.warn.pitch-modulation:import.spc.warn.pitch-modulation ${count}:count:`;
+    case 'surround':
+      return $localize`:@@import.spc.warn.surround:import.spc.warn.surround ${count}:count:`;
+    case 'missing-sample':
+      return $localize`:@@import.spc.warn.missing-sample:import.spc.warn.missing-sample ${count}:count:`;
   }
 }

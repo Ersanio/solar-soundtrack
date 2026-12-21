@@ -2,16 +2,17 @@
 
 The vocabulary every other package shares. Depends on nothing.
 
-| Module                | What it is                                                   |
-| --------------------- | ------------------------------------------------------------ |
-| `types.ts`            | What goes into the compiler and what comes out of it         |
-| `hardcoded-tables.ts` | Constant tables lifted from AddmusicK's `Music.cpp`          |
-| `hex.ts`              | Upper-case hex, the notation everything here writes bytes in |
-| `bytes.ts`            | A byte's signed reading and back, and a little-endian word   |
-| `math.ts`             | `clamp`                                                      |
-| `mml-text.ts`         | How a note length, an octave or a `q` is spelled back as MML |
-| `messages/amk.ts`     | Every `AMK` diagnostic's message                             |
-| `messages/sst.ts`     | Every `SST` diagnostic's message                             |
+| Module                | What it is                                                    |
+| --------------------- | ------------------------------------------------------------- |
+| `types.ts`            | What goes into the compiler and what comes out of it          |
+| `hardcoded-tables.ts` | Constant tables lifted from AddmusicK's `Music.cpp`           |
+| `hex.ts`              | Upper-case hex, the notation everything here writes bytes in  |
+| `bytes.ts`            | A byte's signed reading and back, and a little-endian word    |
+| `math.ts`             | `clamp`                                                       |
+| `mml-text.ts`         | How a note length, an octave or a `q` is spelled back as MML  |
+| `messages/amk.ts`     | Every `AMK` diagnostic's message                              |
+| `messages/sst.ts`     | Every `SST` diagnostic's message                              |
+| `dsp-trace.ts`        | What the DSP did while an SPC played, and two traces compared |
 
 `types.ts` is the compiler's contract, but the UI reads it too — diagnostics, stats and the sample
 list are all rendered — and `@amk/spc` needs `SongTags` for the ID666 header, so it lives at the
@@ -22,6 +23,9 @@ scanner, the song walk and the app, and this is the one package all four can rea
 takes a diagnostic's values and returns a `$localize` message written by its ID, `@@amk.…` /
 `@@sst.…`, whose English is in `web/src/locale/messages.en.json`. `$localize` is a global the host
 provides, so "depends on nothing" still holds. `.claude/rules/i18n.md` has the scheme.
+
+`dsp-trace.ts` is types only: `@amk/spc` records a trace and compares two, `@amk/import` writes a song
+from one, and neither may import the other, so the model they hand between them is here.
 
 `hardcoded-tables.ts` is here rather than in `@amk/compiler` because `@amk/tokens` needs its constants too, and that is what keeps the scanner off the compiler entirely. Its line references are to
 AddmusicK 1.0.11's `Music.cpp` so they can be re-verified when the reference implementation moves.

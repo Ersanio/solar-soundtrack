@@ -3,6 +3,7 @@
 import { compiler } from "@amk/compiler";
 import { EMPTY_SAMPLE_NAME, bankSlotName } from "@amk/core/hardcoded-tables";
 import { decodeBrr, parseBrr, validateBrr } from "@amk/spc/brr";
+import { buildSpc } from "@amk/spc/export";
 import { brrFile } from "../../web/src/app/editor/resample/bank-split";
 import { originalPcm, plannedSize, resampled } from "../../web/src/app/editor/resample/sample-original";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../../web/src/app/editor/resample/sample-sources";
 import { check, section } from "../harness";
 import { C2, modBytes, pattern, period, pluck, square } from "../modtest/support";
-import { STOCK, bank, brr, driver, wav } from "./support";
+import { STOCK, bank, brr, driver, song, wav } from "./support";
 
 const names = (source: SampleSource): string => source.samples.map((each) => each.name).join();
 
@@ -216,6 +217,46 @@ section("What the library holds");
 	check("not one resampled since, which a slot would play out of tune", at([kept("kick.brr", 0.5)]).held === null);
 	const same = at([kept("kick.brr", 1), kept("zelda 00.brr", 0.5)]);
 	check("but its own file, at the factor it stands at", same.held === "zelda 00.brr" && same.factor === 0.5);
+}
+
+section("An SPC's samples");
+{
+	const spc = buildSpc({
+		songData: song("#amk 4\n#0 @0 o4 c4\n").result.data!,
+		driver,
+		samples: [parseBrr("", LOOPED), ...driver.samples.slice(1, 3), parseBrr("", ONCE)],
+	}).spc;
+	const stock = driver.samples.map((sample): HeldSample => ({
+		name: sample.sampleName,
+		original: { kind: "brr", bytes: brrFile(sample) },
+		factor: 1,
+		source: "stock",
+	}));
+	const [source, again] = readSources(
+		[
+			{ name: "town.spc", bytes: spc },
+			{ name: "cave.SPC", bytes: spc },
+		],
+		stock,
+	);
+	check(
+		"named from the file and its directory entry",
+		names(source) === "town 00.brr,town 01.brr,town 02.brr,town 03.brr" && source.samples[3].number === "03",
+		`${names(source)} ${source.refusal}`,
+	);
+	check("SMW's own are known", source.samples.map((each) => each.held).join() === `,${STOCK[1]},${STOCK[2]},`);
+	check(
+		"the bytes are the file's",
+		source.samples.every(
+			({ original }, i) => i === 1 || i === 2 || sameSample(original, { kind: "brr", bytes: i ? ONCE : LOOPED }),
+		),
+	);
+	check(
+		"another SPC of the same samples repeats them",
+		again.samples.length === 0 && source.samples[0].repeats.join() === "cave.SPC 00",
+	);
+	const [none] = readSources([{ name: "no.spc", bytes: new Uint8Array(0x10200) }], []);
+	check("one that is no SPC says so", none.samples.length === 0 && Boolean(none.refusal));
 }
 
 section("Files that give none");

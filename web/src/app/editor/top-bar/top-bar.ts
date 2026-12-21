@@ -23,6 +23,7 @@ import { FinalizeDialog } from '../finalize-dialog/finalize-dialog';
 import { ImportDialog } from '../import-dialog/import-dialog';
 import { ModImportDialog } from '../mod-import-dialog/mod-import-dialog';
 import { ScopeMini } from '../scope-mini/scope-mini';
+import { SpcImportDialog } from '../spc-import-dialog/spc-import-dialog';
 import { SuppressionsButton } from './suppressions-button/suppressions-button';
 import { TransportControls } from '../transport-controls/transport-controls';
 import { readStored, writeStored } from '../../util/storage';
@@ -60,6 +61,7 @@ const DOCS_OPENED_KEY = 'solar-soundtrack.docs-opened';
     Menu,
     ModImportDialog,
     ScopeMini,
+    SpcImportDialog,
     SuppressionsButton,
     ThemePicker,
     Toggle,
@@ -83,6 +85,7 @@ export class TopBar {
 
   private readonly importer = viewChild.required(ImportDialog);
   private readonly modImporter = viewChild.required(ModImportDialog);
+  private readonly spcImporter = viewChild.required(SpcImportDialog);
 
   protected readonly importClass = `${buttonClass('dark', 'md')} cursor-pointer`;
 
@@ -130,7 +133,9 @@ export class TopBar {
     if (file) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const format = detectFormat(bytes);
-      if (format !== null && format !== 'midi') {
+      if (format === 'spc') {
+        this.spcImporter().openWith(file.name, bytes);
+      } else if (format !== null && format !== 'midi') {
         this.modImporter().openWith(file.name, bytes);
       } else {
         this.importer().openWith(file.name, bytes);

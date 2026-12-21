@@ -1,23 +1,26 @@
 /**
  * The samples in the files a porter picks to add to the library: a tracker module's, a `.bnk`
- * bank's, or a `.wav` recording. Each sample is listed once however many times the files hold it, and one the library holds
+ * bank's, an SPC's, or a `.wav` recording. Each sample is listed once however many times the files hold it, and one the library holds
  * already says so.
  */
 
 import { hex2 } from '@amk/core/hex';
+import { SpcError, isSpc } from '@amk/import/spc/file';
+import { listSamples } from '@amk/import/spc/sample-list';
+import { type StockSampleSet, sampleFileName } from '@amk/import/spc/samples';
 import { LOWEST_FACTOR, type TrackerImport, withSong } from '@amk/import/tracker';
 import { WavError, isWav, readWav } from '@amk/import/wav';
 import { loopFrame, parseBrr, validateBrr, validateName, validateSampleBank } from '@amk/spc/brr';
 import { SPC_SAMPLE_RATE } from '@amk/spc/wasm-host';
 import { errorMessage } from '../../util/format';
-import { WAV_REFUSALS } from '../import-dialog/import-text';
+import { SPC_REFUSALS, WAV_REFUSALS } from '../import-dialog/import-text';
 import {
   moduleOriginals,
   moduleSampleName,
   readModule,
   stemOf,
 } from '../import-dialog/read-module';
-import { isBankName, splitBank } from './bank-split';
+import { brrFile, isBankName, splitBank } from './bank-split';
 import {
   BRR_LIMIT,
   type PcmOriginal,
@@ -54,7 +57,7 @@ export interface SampleVersion {
 export interface SourceSample extends SampleVersion {
   /** The library file it is imported as, which no other sample of the pick has. */
   name: string;
-  /** Its slot as its file counts them: decimal in a module, hex in a bank, empty for a recording. */
+  /** Its slot as its file counts them: decimal in a module, hex in a bank or an SPC, empty for a recording. */
   number: string;
   /** What its module calls it, empty elsewhere. */
   label: string;
@@ -217,6 +220,48 @@ function bankSource({ name: file, bytes }: PickedFile, taken: ReadonlySet<string
   return { file, format, refusal: none, candidates, slots };
 }
 
+/** Whether a file is an SPC, or named as one. */
+export const isSpcSource = ({ name, bytes }: PickedFile): boolean =>
+  isSpc(bytes) || name.toLowerCase().endsWith('.spc');
+
+/** SMW's own samples as the library holds them, which an SPC's are recognised by. */
+function stockSet(library: readonly HeldSample[]): StockSampleSet {
+  return {
+    group: 'default',
+    samples: library.flatMap(({ name, original, source }) => {
+      if (source !== 'stock' || original?.kind !== 'brr') {
+        return [];
+      }
+
+      const { data, loopOffset } = parseBrr(name, original.bytes);
+      return [{ name, data, loopOffset }];
+    }),
+  };
+}
+
+function spcSource(
+  { name: file, bytes }: PickedFile,
+  taken: ReadonlySet<string>,
+  stock: StockSampleSet,
+): Read {
+  const read = { file, format: 'SPC', slots: null };
+  try {
+    const candidates = listSamples(bytes, stock).map(({ srcn, data, loopOffset }): Candidate => ({
+      name: freeName(sampleFileName(stemOf(file, 'SPC'), srcn), taken),
+      number: hex2(srcn),
+      label: '',
+      original: { kind: 'brr', bytes: brrFile({ sampleName: '', data, loopOffset }) },
+      other: null,
+      places: [hex2(srcn)],
+      notes: null,
+    }));
+    return { ...read, refusal: candidates.length > 0 ? null : noSamples(), candidates };
+  } catch (error) {
+    const refusal = error instanceof SpcError ? SPC_REFUSALS[error.code] : errorMessage(error);
+    return { ...read, refusal, candidates: [] };
+  }
+}
+
 /** A recording as it plays once, and looped: where its file saves a loop, or else from end to end. */
 function wavCandidate({ name: file, bytes }: PickedFile, taken: ReadonlySet<string>): Candidate {
   const { pcm, rate: baseHz, looped } = readWav(bytes);
@@ -296,6 +341,7 @@ export function readSources(
   const bundled = library.filter(({ source }) => source !== 'user').map(({ name }) => name);
   const listed = new Found<{ read: Read; sample: SourceSample }>();
   const taken = new Set<string>();
+  const stock = stockSet(library);
   const recordings = files.filter(({ bytes }) => isWav(bytes));
 
   const version = (original: SampleOriginal, name: string, read: Read): SampleVersion => {
@@ -361,7 +407,13 @@ export function readSources(
 
   return files.flatMap((file) => {
     if (!recordings.includes(file)) {
-      return [listing(isBankName(file.name) ? bankSource(file, taken) : moduleSource(file, taken))];
+      if (isBankName(file.name)) {
+        return [listing(bankSource(file, taken))];
+      }
+
+      return [
+        listing(isSpcSource(file) ? spcSource(file, taken, stock) : moduleSource(file, taken)),
+      ];
     }
 
     return file === recordings[0]

@@ -16,7 +16,7 @@ const INSTANTS = 40;
 /** The shortest stretch compared, in seconds: less says too little about where the fall is going. */
 const SHORTEST = 1;
 /** Levels are compared as loudness, near this power of them, so a quiet tail counts for what is heard of it. */
-const LOUDNESS = 0.6;
+export const LOUDNESS = 0.6;
 const SUSTAIN_FOREVER = 0;
 
 /**
@@ -94,7 +94,8 @@ function wantedLoudness(envelope: Held, key: number, times: readonly number[]): 
 	});
 }
 
-function nearestAttack(seconds: number): number {
+/** The attack rate nearest a rise of `seconds`. */
+export function nearestAttack(seconds: number): number {
 	let best = 15;
 	let distance = Infinity;
 	for (let attack = 15; attack >= 0; attack--) {
@@ -115,7 +116,15 @@ function nearestAttack(seconds: number): number {
 export function adsrFor(envelope: Held, key: number, seconds: number): { adsr1: number; adsr2: number } {
 	// Closer together at the start, where an envelope moves the most.
 	const times = Array.from({ length: INSTANTS }, (_, i) => Math.max(seconds, SHORTEST) * ((i + 1) / INSTANTS) ** 2);
-	const wanted = wantedLoudness(envelope, key, times);
+	const fall = fitFall(times, wantedLoudness(envelope, key, times));
+	return encodeAdsr({ adsrEnabled: true, attack: nearestAttack(envelope.attack), ...fall });
+}
+
+/** The decay, sustain and release whose fall is nearest the loudness `wanted` at each of `times`, in seconds. */
+export function fitFall(
+	times: readonly number[],
+	wanted: readonly number[],
+): Pick<Envelope, "decay" | "sustain" | "release"> {
 	let best = { decay: 7, sustain: 7, release: SUSTAIN_FOREVER };
 	let least = Infinity;
 	for (let sustain = 7; sustain >= 0; sustain--) {
@@ -141,5 +150,5 @@ export function adsrFor(envelope: Held, key: number, seconds: number): { adsr1: 
 		}
 	}
 
-	return encodeAdsr({ adsrEnabled: true, attack: nearestAttack(envelope.attack), ...best });
+	return best;
 }

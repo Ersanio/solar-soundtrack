@@ -1,27 +1,27 @@
 # Harnesses
 
-Twenty-three byte-level checks, each a standalone esbuild-bundled Node script with its own npm script.
+Twenty-four byte-level checks, each a standalone esbuild-bundled Node script with its own npm script.
 There are no `.spec.ts` files anywhere in the repository and no `npm run test`. These are the suite.
 
 Run one by name (`npm run selftest`), or let `npm run affected` pick the ones that import what you
-changed. `npm run check` runs all twenty-three, one step each, in the order of these groups, which are
+changed. `npm run check` runs all twenty-four, one step each, in the order of these groups, which are
 also runnable on their own:
 
-| Group               | Harnesses                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `check:compiler`    | `selftest`                                                                                                                              |
-| `check:tokens`      | `tokentest`, `edittest`, `palettetest`                                                                                                  |
-| `check:spc`         | `adsrtest`, `instrtest`, `brrtest`, `firtest`                                                                                           |
-| `check:integration` | `spctest`, `audiotest`, `worklettest`, `walktest`, `miditest`, `modtest`, `s3mtest`, `xmtest`, `ittest`, `optimizetest`, `resampletest` |
-| `check:app`         | `charttest`, `pianorolltest`, `trackertest`, `fixtest`                                                                                  |
+| Group               | Harnesses                                                                                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check:compiler`    | `selftest`                                                                                                                                               |
+| `check:tokens`      | `tokentest`, `edittest`, `palettetest`                                                                                                                   |
+| `check:spc`         | `adsrtest`, `instrtest`, `brrtest`, `firtest`                                                                                                            |
+| `check:integration` | `spctest`, `audiotest`, `worklettest`, `walktest`, `miditest`, `modtest`, `s3mtest`, `xmtest`, `ittest`, `optimizetest`, `resampletest`, `spcimporttest` |
+| `check:app`         | `charttest`, `pianorolltest`, `trackertest`, `fixtest`                                                                                                   |
 
-Nineteen of the twenty-three import a value from two or more `@amk/*` packages — every one but `adsrtest`,
+Twenty of the twenty-four import a value from two or more `@amk/*` packages — every one but `adsrtest`,
 `edittest`, `selftest` and `tokentest` — which is why they all live here rather than one per package,
 and why they share `harness.ts` rather than each carrying a copy: copies drift. Recount that rule
 rather than bumping the number when one is added.
 
-Sixteen are split into section files — `selftest`, `tokentest`, `palettetest`, `audiotest`,
-`walktest`, `charttest`, `pianorolltest`, `trackertest`, `fixtest`, `miditest`, `modtest`, `s3mtest`, `xmtest`, `ittest`, `optimizetest` and `resampletest` — each a `scripts/<name>/` holding `main.ts`, which lists the
+Seventeen are split into section files — `selftest`, `tokentest`, `palettetest`, `audiotest`,
+`walktest`, `charttest`, `pianorolltest`, `trackertest`, `fixtest`, `miditest`, `modtest`, `s3mtest`, `xmtest`, `ittest`, `optimizetest`, `resampletest` and `spcimporttest` — each a `scripts/<name>/` holding `main.ts`, which lists the
 sections in order, `support.ts`, which holds what they share, and one file per section. The other
 seven are one file each, `scripts/<name>.ts`.
 
@@ -54,6 +54,7 @@ harness. In one line each:
 - `optimizetest` — The MML optimizer: each move, what it must leave alone, seeded tracker songs written flat and optimized, and Redo, every result held to play the same notes and to open in the piano roll.
 
 - `resampletest` — Samples resampled after they are in: what a file is resampled from, the song retuned with it and walked note by note, banks taken apart, recordings read, the samples of picked files, and the ARAM left over filled.
+- `spcimporttest` — SPC import: SPCs built in memory from songs Solar compiles, read and recognised, an AddmusicK song decoded to text that compiles back to its exact bytes, and any song rebuilt from a DSP trace and played again against the original note by note.
 
 ## Running one, and reading what it prints
 
@@ -95,7 +96,7 @@ a table of step, result, duration and tally, and for each failure its first FAIL
 is written `-`). The exit code is non-zero when any step failed.
 
 - **`npm run check`** (`check.mjs`) is the gate: `format:check`, `codemap:check`,
-  `citations:check`, `typecheck`, `typecheck:packages`, `typecheck:scripts`, the twenty-two harnesses,
+  `citations:check`, `typecheck`, `typecheck:packages`, `typecheck:scripts`, the twenty-four harnesses,
   `i18n:check`. It carries on past a failure, so one run reports everything that is broken;
   `-- --bail` stops at the first. `npm run check -- pianorolltest i18n:check` runs only the steps named,
   and `-- --list` prints the names.

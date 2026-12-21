@@ -88,7 +88,7 @@ the text names is left.
 ## Importing samples
 
 Add samples takes `.brr` files straight into the library and opens `SampleImportDialog` on the banks,
-tracker modules and `.wav` recordings among the files picked, all of them in one table, the recordings
+tracker modules, SPCs and `.wav` recordings among the files picked, all of them in one table, the recordings
 under one heading.
 
 - **The library only.** Nothing is listed in the song, so there is no budget and no Auto: a sample starts
@@ -110,6 +110,12 @@ under one heading.
   replaced. A `.brr` does not say its rate, so between one and a recording the two are taken to hold the same
   frames.
 - A module is read by `import-dialog/read-module.ts`, as the tracker Import dialog reads it.
+- **An SPC gives its directory, not what its song plays** (`listSamples` in `@amk/import/spc/sample-list`): no trace, so
+  it is read at once, and samples the song leaves alone are there too. The directory has no length anywhere, so
+  entries with a fault are passed over and two on end are its end, but not an unused one (`$0000`, `$FFFF`). A
+  file with no program counter still gives its samples, which the SPC Import dialog refuses.
+- **SMW's samples in an SPC start with Keep off**, known by the library's own copies, also where the SPC's has the
+  silence on its end that AddmusicK's leaves out (`stockSet`).
 
 ## Banks
 
@@ -139,3 +145,4 @@ entry goes there, with its line here, in the same change.
 - **The song retuned by `$EE` or `h` in front of its notes** — `rewriteSong`
 - **The unrounded tuning worked out from the original each time** — `ExactTuning`
 - **An Auto share of ARAM in the sample Import dialog** — `SampleImportDialog`, `fitFactor`, `amk-sample-budget`
+- **An SPC's samples from a trace of its song** — `listSamples`, `readSamples`

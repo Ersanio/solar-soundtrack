@@ -25,3 +25,6 @@ and moved away from, with the reason. The rule carries one index line per entry.
   left, and its budget shows it. Samples imported into the library alone take no ARAM until a song lists
   them, and a porter lists a few of a module's thirty, so a share worked out over all thirty would
   resample the few for nothing. Each starts at its largest size, with its original kept to resample from.
+- **An SPC's samples from a trace of its song** — a trace names what is played for certain, but takes a second or two for
+  each file, runs on the worker, and leaves out what the song does not play. Over 438 SPCs of ten sources, each of
+  the 2,242 samples heard was in the directory the file was saved with, so that is read instead.

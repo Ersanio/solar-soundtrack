@@ -1,8 +1,7 @@
 # @amk/import
 
 Importers: another music format read and written out as AddmusicK MML. MIDI and tracker modules
-(MOD, S3M, XM and IT) are what there are, and a UMX is unwrapped to the module it holds; older AddMusic SPCs and
-other `.spc` rips are meant to join them as readers beside `midi/`, `mod/`, `s3m/`, `xm/` and `it/`, picked by `format.ts`'s `detectFormat`, which sniffs a file's signature rather than
+(MOD, S3M, XM and IT) are what there are, and a UMX is unwrapped to the module it holds; an `.spc` is decoded where its driver is AddmusicK and rebuilt from a DSP trace where it is not; each is read beside `midi/`, `mod/`, `s3m/`, `xm/`, `it/` and `spc/`, picked by `format.ts`'s `detectFormat`, which sniffs a file's signature rather than
 trusting its name.
 
 Depends on `@amk/core` (the MML spellers' tables, `DEFAULT_TRANSPOSE`, the velocity table) and on
@@ -10,7 +9,7 @@ Depends on `@amk/core` (the MML spellers' tables, `DEFAULT_TRANSPOSE`, the veloc
 fitted to, the driver's stock instruments, where each stops playing true, and the volume it plays a note at), and nothing else — `eslint.config.js` holds it. It writes text, and for a module the
 PCM of each sample planned for BRR; encoding, compiling, walking and playing the result is the
 caller's. It returns **codes and values, never words**: a refusal is an `SmfError`, `ModError`,
-`S3mError`, `XmError`, `ItError`, `UmxError`, `WavError` or `BankError` code and a warning an `ImportWarning` or `TrackerImportWarning`, which the Import dialogs word.
+`S3mError`, `XmError`, `ItError`, `UmxError`, `WavError`, `BankError` or `SpcError` code and a warning an `ImportWarning`, `TrackerImportWarning`, `SpcImportWarning` or `TraceImportWarning`, which the Import dialogs word.
 
 | Module                   | What it is                                                                                                         |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -54,6 +53,23 @@ caller's. It returns **codes and values, never words**: a refusal is an `SmfErro
 | `tracker/pingpong.ts`    | A ping-pong loop laid out forward, as a BRR loop runs                                                              |
 | `umx.ts`                 | An Unreal package unwrapped to the module its Music object holds                                                   |
 | `wav.ts`                 | `readWav`: a recording's frames, rate and saved loop                                                               |
+| `spc.ts`                 | `readSpc` once per file, and the decoded or rebuilt song written per change                                        |
+| `spc/file.ts`            | The SPC reader: header, ARAM, DSP, text and binary ID666, xid6                                                     |
+| `spc/signatures.ts`      | Masked byte patterns that anchor the AddMusic family's drivers                                                     |
+| `spc/recognise.ts`       | Which driver, which build, how sure, and its command length table                                                  |
+| `spc/nspc-song.ts`       | An AddmusicK song in ARAM read into events: phrases, channels, loop bodies                                         |
+| `spc/nspc-write.ts`      | Those events written as MML that compiles back to the same bytes                                                   |
+| `spc/samples.ts`         | The sample directory: each entry's BRR, stock ones named as the stock set                                          |
+| `spc/sample-list.ts`     | The samples of an SPC a porter picks from: its directory without repeats, empties and what is no sample            |
+| `spc/trace-tempo.ts`     | The beat followed through a trace's key-ons: each one's tick, and the tempos they go by at                         |
+| `spc/trace-beat.ts`      | The beat a listener would tap to a song, and its key-ons put on it, where it is to be evened out                   |
+| `spc/trace-grid.ts`      | The even spacing a song's key-ons were written on, where they keep to no one beat                                  |
+| `spc/trace-gates.ts`     | The length and `q` gate each note of a channel is written at                                                       |
+| `spc/trace-release.ts`   | Notes an engine lets go by a fall of `GAIN`, ended where that starts                                               |
+| `spc/trace-notes.ts`     | A DSP trace read as a song: ticks, loop, instruments, notes                                                        |
+| `spc/trace-envelopes.ts` | Notes ended where they fall silent, and envelopes that move fitted as one ADSR, at most 98 over a song             |
+| `spc/trace-moves.ts`     | Values that move, a tick at a time, as the fewest sets and straight fades                                          |
+| `spc/trace-write.ts`     | That song as flat `#amk 4` text on the SPC's own samples                                                           |
 
 ## Reading
 
@@ -451,3 +467,28 @@ a `data` size of 0 read to the end, as a recorder that was stopped leaves it. PC
 and the channels are averaged to one. The loop is the `smpl` chunk's first that lies in the frames,
 its end inclusive, a ping-pong one laid out forward; a one-frame loop is taken for none.
 `resampletest`'s `wav` section builds each kind.
+
+## SPC
+
+`readSpc` reads the file (`spc/file.ts`), recognises the driver by masked byte patterns
+(`spc/signatures.ts`, `spc/recognise.ts`) and names every sample in the directory (`spc/samples.ts`).
+Where the driver is AddmusicK and the song the SPC plays reads as one (`spc/nspc-song.ts`), it is
+**decoded**: phrases and the intro, eight contiguous channels and the loop block's bodies, with the
+command lengths read from the SPC's own table, so a patched or older build is read as it plays.
+`spc/nspc-write.ts` writes it back carrying the compiler's state as `parser.ts` does, so the text
+emits exactly the bytes read: loops as `(n)[ ]m` and `(n)m` in the order the loop block holds them,
+`[[ ]]n`, remote code as `(!n)[ ]`, every BRR copied and a stock one named as itself. A long note is
+the `$60`-frame run `emitNote` writes. What cannot be written as read is a code with its address.
+
+Anything else is **rebuilt** from a DSP trace the caller records (`@amk/spc`'s `traceSpc`), as
+`@amk/import` may not play anything. `spc/trace-tempo.ts` follows the beat through the key-ons, late notes, dropped ticks and tempo
+changes included, and gives each a tick, telling swung eighths from straight ones by the beat the notes come round on. `spc/trace-release.ts` takes a closing fall of `GAIN` for the note's release. `spc/trace-notes.ts` reads the semitones each note is held on (`pitchLevels`), ends a note where it falls silent for good, finds the loop as the period after which the voices repeat, in frames with a slack for an engine that is late (or starts a song over that was cut short), and makes an instrument of each
+sample heard and envelope, tuned with `tuningFor` around the pitches it plays, its notes named by the pitch heard in
+the sample (`soundedKeys`), or plays the stock instrument that sounds the same (`stockFor`). `spc/trace-gates.ts` picks each note's
+length and gate. `spc/trace-write.ts` writes one channel per voice, `v` and `y` fitted to `VxVOL` as it plays through the master volume, `$DD` for each slur or slide inside a
+note and `$DE` for what swings round it, a volume, pan or envelope that moves inside one on a tie there
+(`spc/trace-moves.ts` finds the fewest sets and fades), the echo as most notes hear it, with `$F4 $03` where a channel's
+notes go in and out of it and `$F2` where its volume moves, and `/` with each channel's settings stated again
+after it. One instrument's vibratos are evened out (`evenOut`), and one stays on through notes that end before it begins. A `GAIN` release is remote code at the key-off, with
+`$F4 $09` at the key-on after it, and a voice tuned a few cents over another on its sample takes `$EE`. The caller loops the flat text with
+`@amk/optimize`. `.claude/rules/import.md` (SPC) is what must stay true, and `spcimporttest` pins it.

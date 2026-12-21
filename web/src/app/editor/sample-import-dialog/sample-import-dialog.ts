@@ -39,8 +39,8 @@ interface Chosen {
 }
 
 /**
- * The Samples page's Import dialog: the samples of the tracker modules, banks and recordings picked
- * there, each to keep or leave, hear, loop and resample, before they join the library.
+ * The Samples page's Import dialog: the samples of the tracker modules, banks, SPCs and recordings
+ * picked there, each to keep or leave, hear, loop and resample, before they join the library.
  *
  * The song is left as it is, so nothing here is measured against ARAM. The one exception is a sample
  * the open song plays already: at another rate, it takes the song's tuning with it ({@link Resampler}).

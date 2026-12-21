@@ -14,6 +14,8 @@ main thread, and inside an `AudioWorkletGlobalScope`.
 | `brr-encode.ts`      | PCM encoded as a `.brr`, block by block against the decoder           |
 | `driver.ts`          | Loads `assets/driver/` — program, base images, both sample sets       |
 | `driver-state.ts`    | Reads the running driver out of APU RAM                               |
+| `dsp-trace.ts`       | An SPC played silently and its every key-on watched at the DSP        |
+| `dsp-compare.ts`     | Two DSP traces held to each other note by note                        |
 | `export.ts`          | Assembles the 0x10200-byte `.spc`                                     |
 | `fir.ts`             | The echo filter: response, stability, headroom, design                |
 | `instruments.ts`     | Finds the driver's own instrument and percussion tables               |
@@ -494,6 +496,18 @@ nothing it produces — `audiotest` (`voices.ts`) holds the audio and APU RAM by
 block render — and costs about a sixth more. `voiceVolumes` reads the `volume[2]` pair the mute
 holds at 0, so a muted voice reads silent as it is heard. The Song Inspector is the reader
 (`.claude/rules/song-inspector.md`).
+
+`voiceStates` reads four more fields of the same `voice_t`, at the offsets the 140-byte struct puts
+them: `kon_delay` (112), which the DSP sets to 5 on every key-on and counts down a sample at a time,
+`env_mode` (116), `env` (120) and `brr_addr` (104). `dsp-trace.ts` reads them every four frames, so
+it sees every key-on of any engine, including one that keys a voice on twice with the same `KON`
+byte, and a release turning `env_mode` to 0 is the key-off. It also keeps every change of a note's
+volume and envelope registers and its level as it moves, and the bytes of each sample as a key-on found it,
+since an engine may load the directory as it plays. A voice whose envelope is written back up from where it
+had fallen is a note of its own, some engines striking drums so. Nothing is written. The SPC import is the
+reader (`.claude/rules/import.md`), and `spcimporttest`'s `observe` section holds the key-ons it sees
+to the walk's notes. `findAram` assumes the AddmusicK driver at `$0400` on the first SPC a core
+loads, so a core that will play another engine's SPC loads one Solar built first.
 
 ## The page/worklet seam
 

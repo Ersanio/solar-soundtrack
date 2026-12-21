@@ -11,7 +11,10 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## packages/core/src
 
+**Rules:** `import.md`
+
 - `bytes.ts` — Reading bytes as numbers: a byte's signed value and back, and a little-endian word.
+- `dsp-trace.ts` — What the DSP did while an SPC played: every key-on with the registers it sounded under, the pitch and volume steps inside each note, and the song-wide registers as they changed.
 - `hardcoded-tables.ts` — Constant tables lifted from AddmusicK's `Music.cpp` and `main.asm`.
 - `hex.ts` — Uppercase hex: bare, padded to a byte (`hex2`) or to a word (`hex4`), and the `$XX` spelling MML writes a byte in.
 - `math.ts` — Arithmetic every package shares.
@@ -118,6 +121,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `midi.ts` — Importing a MIDI file: read once into parts, then written as a song as often as the porter changes what to keep.
 - `mod.ts` — Importing a MOD: read, played as ProTracker plays it, and handed to the tracker importer, which writes it as a song with its samples planned for BRR.
 - `s3m.ts` — Importing an S3M: read, played as Scream Tracker 3 plays it, and handed to the tracker importer, which writes it as a song with its samples planned for BRR.
+- `spc.ts` — `readSpc` (once per file) and the two ways an SPC becomes a song (once per change): an AddmusicK song decoded back to the text that made it, and any other song rebuilt from what the DSP did.
 - `tracker.ts` — Importing a tracker module, whatever its format: its songs found, the chosen one's play summed up for the dialog, then written as an `#amk 4` song as often as the porter changes what to keep.
 - `umx.ts` — An Unreal package (`.umx`) unwrapped to the tracker module its `Music` object holds.
 - `wav.ts` — A `.wav` recording read as a sample: its frames as 16-bit mono, the rate they play at, and the loop a sample editor saved in it.
@@ -184,6 +188,39 @@ something in the directory, which load by themselves when such a file is opened.
 - `file.ts` — A Scream Tracker 3 module (`.s3m`), read into its samples, its order list and its patterns of cells.
 - `play.ts` (500+ lines) — An S3M played tick by tick, the way Scream Tracker 3.21 plays it: what each channel sounds on every tick, and where the song loops.
 
+## packages/song-import/src/spc
+
+**Rules:** `import.md`
+
+- `file.ts` — An `.spc` file, read into its CPU registers, its 64 KiB of APU RAM, its DSP registers and its tags: ID666 in either of its two forms, and the extended xid6 chunk after the image.
+- `nspc-song.ts` (300+ lines) — An AddmusicK song found in an SPC's memory and read into events: its phrase list, intro and loop, custom instruments, the eight channels and the loop block's bodies.
+- `nspc-write.ts` (750+ lines) — A decoded AddmusicK song written back as MML that compiles to the same bytes.
+- `recognise.ts` — Which sound program an SPC carries, how sure that is, and where its song table and command tables are.
+- `sample-list.ts` — The samples an SPC holds, for a porter to pick from: its directory with the empty entries, the repeats and what is no sample left out.
+- `samples.ts` (300+ lines) — The samples an SPC plays, read through its sample directory: each entry's BRR blocks to its end block and its loop, byte for byte, matched against AddmusicK's stock sets where they are one.
+- `signatures.ts` — Masked byte patterns that find the AddMusic family's sound program in an SPC's memory, and the addresses inside it the decoder needs.
+- `trace-beat.ts` (300+ lines) — The beat of a traced song: the one tempo a listener would tap to it, whatever the engine's timing.
+- `trace-envelopes.ts` — The envelopes of a traced song brought within what a song has room for: each note whose engine wrote its envelope as it sounded given the one ADSR nearest the level it was heard at, and envelopes that are nearly alike made one.
+- `trace-gates.ts` — How long each note of a rebuilt channel is written and under which gate: the lengths a song is written in, `q3F d8`, in place of the ticks a voice was heard for and the rest after them.
+- `trace-grid.ts` — The even spacing a traced song's key-ons were written on: the sixteenths or the triplets its engine meant and played a few milliseconds early and late.
+- `trace-moves.ts` — Values that move over a song, read a tick at a time, as the fewest sets and straight fades that stay near them: a note's volume and pan and the song's echo volume, each of which AddmusicK's driver sets at once or fades by an even step a tick.
+- `trace-notes.ts` (1000+ lines) — What a DSP trace says about a song, in the terms an AddmusicK song is written in: a tempo and a tick for every key-on, where the music starts repeating, and for each voice the notes with the instrument, key, volume and pan each is written at.
+  - `byDetune`:47 `pitchTrack`:195 `pitchLevels`:215 `keyOf`:250 `reachOf`:258 `panOf`:263 `sidesAt`:273
+  - `volumeAndPan`:286 `Loudness`:326 `sides`:354 `written`:360 `inForce`:374 `envelopeOf`:388 `struckOn`:393
+  - `heardTo`:398 `movesOf`:403 `endsAlike`:462 `audible`:467 `findLoop`:507 `fromTheTop`:605 `periodsOf`:615
+  - `wholeLoop`:644 `evenedOf`:650 `cutShort`:667 `MOST_INSTRUMENTS`:690 `offSemitone`:710 `detunes`:720
+  - `plainPitch`:759 `playedOn`:763 `soundedKeys`:778 `stockFor`:798 `instrumentsOf`:837 `planTrace`:884
+  - `settledFrame`:1080 `echoOf`:1096
+- `trace-release.ts` — How an engine lets its notes go.
+- `trace-tempo.ts` (750+ lines) — The rhythm of a traced song: the tick every key-on was written on, and the tempo those ticks go by at.
+- `trace-write.ts` (1000+ lines) — A song the catch-all reconstructed from a DSP trace, written as an `#amk 4` song: one channel for each voice the trace heard, every note on its tick, each sample and envelope a stock instrument or a custom one on the SPC's own BRR, a `t` wherever the tempo changes.
+  - `tag`:71 `fold`:76 `rampsOf`:111 `previous`:144 `levelAt`:149 `slidesOf`:158 `vibratoOf`:189
+  - `reachOfVibrato`:242 `evenOut`:255 `median`:273 `levelIn`:288 `silentAt`:294 `piecesOf`:299 `LEAD_IN`:325
+  - `envelopeText`:352 `valuesAt`:357 `commandsOf`:375 `ChannelWriter`:408 `startEcho`:447 `carry`:452
+  - `sendEcho`:462 `toggleEcho`:468 `put`:473 `wait`:478 `flushRest`:493 `shape`:500 `moves`:526 `prepare`:549
+  - `forget`:582 `settings`:595 `outrunsVibrato`:658 `note`:670 `held`:716 `text`:781 `instrumentLines`:788
+  - `echoFade`:812 `aimAt`:822 `echoMoves`:842 `tempoAt`:884 `tempoMoves`:889 `writeTraceSong`:906
+
 ## packages/song-import/src/tracker
 
 **Rules:** `import.md`
@@ -209,7 +246,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## packages/spc/src
 
-**Rules:** `audition.md`, `commands-in-the-roll.md`, `i18n.md`, `transport-and-clock.md`
+**Rules:** `audition.md`, `commands-in-the-roll.md`, `i18n.md`, `import.md`, `transport-and-clock.md`
 
 - `adsr.ts` — The DSP's volume envelope: what an instrument's ADSR, GAIN and tuning bytes do.
 - `arpeggio.ts` (300+ lines) — `HandleArpeggio` over the whole song: the pitch offsets each `$FB` steps a note through, tick by tick.
@@ -217,6 +254,8 @@ something in the directory, which load by themselves when such a file is opened.
 - `brr.ts` (300+ lines) — BRR — the SNES's ADPCM sample format.
 - `driver-state.ts` (300+ lines) — Our SPC driver's I/O through the emulator's ARAM.
 - `driver.ts` — Loads the prebuilt AddmusicK driver bundle: the SPC700 program, the SPC/DSP base images, and the `#default` BRR sample group in both its regular and optimized copies.
+- `dsp-compare.ts` (500+ lines) — Two traces of the same music held to each other note by note: an SPC as it came and the song imported from it, played on the AddmusicK driver.
+- `dsp-trace.ts` (500+ lines) — An SPC played silently and watched at the DSP: every key-on, with the registers it sounded under, and the pitch, volume and envelope steps inside each note, whatever engine is driving the chip.
 - `export.ts` — Assembles a playable .spc file from compiled song data plus the prebuilt driver bundle.
 - `fir.ts` (500+ lines) — The DSP's echo FIR filter: what eight signed bytes actually do to a sound.
 - `instruments.ts` — The driver's own instrument and percussion tables: what `@n` actually selects.
@@ -484,6 +523,25 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples-and-path.ts` — `selftest`: `#samples` and `#path`.
 - `support.ts` — What the `selftest` sections share: `compile`, the stand-in sample library, and `hex` and `expectBytes` for comparing emitted bytes.
 
+## scripts/spcimporttest
+
+**Rules:** `harnesses/*.md`
+
+- `beat.ts` — `spcimporttest`: the beat a listener would tap, found through an engine's uneven timing, and the notes put on it — the tempo four fifths too fast that also makes the loop whole, a pickup, triplets among sixteenths, and a song on no one beat.
+- `catch-all.ts` — `spcimporttest`: the catch-all — a Solar-built SPC traced, rebuilt from what the DSP did, looped by the optimizer, compiled clean, played again and held to the original note by note.
+- `compare.ts` — `spcimporttest`: two traces held to each other note by note — an SPC against itself, and against a copy with one note changed in pitch, volume, sample or time, or taken away or added, each reported at its tick.
+- `decode.ts` — `spcimporttest`: an AddmusicK song in an SPC decoded and written back as MML that compiles to the same bytes, construct by construct and in seeded busy songs.
+- `engine.ts` — `spcimporttest`: what other engines do that AddmusicK's does not — a directory loaded as the song plays, a held voice struck again by its envelope, a song too long for ARAM as it was heard.
+- `fixtures.ts` — `spcimporttest`: real `.spc` files from the folder `SOLAR_SPC_FIXTURES` names, which stays outside the repository since the files are copyrighted; skipped when it is unset.
+- `main.ts` — SPC import: `@amk/import/spc` reading an `.spc`, recognising its sound program, decoding an AddmusicK song back to the text that made it, and rebuilding any other from a trace of the DSP.
+- `observe.ts` (300+ lines) — `spcimporttest`: the DSP trace of a Solar-built SPC held to the walk — every key-on on its channel and tick, key-offs, samples by their bytes — which pins `SpcCore.voiceStates`' offsets into the vendored `spc.wasm`.
+- `reader.ts` — `spcimporttest`: an `.spc` file read into its registers, ARAM, DSP and tags — text and binary ID666, an xid6 chunk — and the files it refuses.
+- `recognise.ts` — `spcimporttest`: which sound program an SPC carries — AddmusicK 1.0.11 exactly, patched, an older build, SMW's own driver or nothing — and AddmusicK's command lengths held to the bundled `main.bin`.
+- `rhythm.ts` (300+ lines) — `spcimporttest`: a rebuilt song read back as a porter would write it — its beat through late and dropped ticks, plain lengths under a gate, the stock instruments by number, notes by the pitch heard — and a file saved with its sides changed over.
+- `samples.ts` — `spcimporttest`: an SPC's sample directory read and named — `#default` and `#optimized` recognised slot by slot, empty slots, a custom BRR byte for byte under the file's name, and entries that share a sample.
+- `support.ts` — What every `spcimporttest` section shares: a song compiled and assembled as the editor does, the SPC read as the SPC Import dialog reads it, and one emulator core primed on a Solar-built SPC.
+- `voices.ts` — `spcimporttest`: how a rebuilt voice is let go, tuned and swung — a `GAIN` release as remote code, two voices a few cents apart, a vibrato left on through the notes it never reaches.
+
 ## scripts/tokentest
 
 **Rules:** `harnesses/*.md`
@@ -645,7 +703,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `import-dialog.ts` (750+ lines) — The Import dialog: a file read into parts, the parts to keep and what to play them on, and a preview of the song they make before it replaces the document.
 - `import-drums.ts` — The Import dialog's drum map: the porter's sound for each GM drum key, kept in storage across imports.
 - `import-preview.ts` — The Import dialog's preview: the candidate song on a player of its own, with a playhead in driver ticks and a seek bar over them.
-- `import-text.ts` — What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called.
+- `import-text.ts` (300+ lines) — What the Import dialogs say: why a file could not be read, what the writer changed to fit it, and what each part is called.
 - `read-module.ts` — A tracker module read for a dialog, whatever its format: what it holds or why it cannot be read, and what its samples are called.
 
 ## web/src/app/editor/import-dialog/sound-bank
@@ -672,7 +730,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `retune.ts` — Tunings that follow a resampled sample: each scaled with the rate, and the value its rounding lost kept.
 - `sample-files.ts` — A sample as the files a porter can take away: its `.brr`, and itself and its original as `.wav`.
 - `sample-original.ts` — What a library sample is resampled from, and the `.brr` it makes at a factor: an import's PCM, or the bytes of a `.brr` that arrived on its own.
-- `sample-sources.ts` (300+ lines) — The samples in the files a porter picks to add to the library: a tracker module's, a `.bnk` bank's, or a `.wav` recording.
+- `sample-sources.ts` (300+ lines) — The samples in the files a porter picks to add to the library: a tracker module's, a `.bnk` bank's, an SPC's, or a `.wav` recording.
 - `song-rewrite.ts` (500+ lines) — A song rewritten for samples that have been resampled: every tuning that plays one scaled with it, and a stock instrument that plays one given an `#instruments` entry of its own to be tuned in.
 
 ## web/src/app/editor/resample/resample-slider
@@ -697,13 +755,20 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `samples.md`
 
-- `sample-import-dialog.ts` (300+ lines) — The Samples page's Import dialog: the samples of the tracker modules, banks and recordings picked there, each to keep or leave, hear, loop and resample, before they join the library.
+- `sample-import-dialog.ts` (300+ lines) — The Samples page's Import dialog: the samples of the tracker modules, banks, SPCs and recordings picked there, each to keep or leave, hear, loop and resample, before they join the library.
 
 ## web/src/app/editor/scope-mini
 
 **Rules:** `song-inspector.md`
 
 - `scope-mini.ts` — The top bar's oscilloscope: the channels that are heard added together into one trace, beside the ARAM meter as FL keeps its small meters together.
+
+## web/src/app/editor/spc-import-dialog
+
+**Rules:** `import.md`
+
+- `spc-import-dialog.ts` (500+ lines) — The Import dialog for an `.spc`.
+- `spc-tracer.ts` — The SPC Import dialog's side of `spc-import.worker.ts`: a trace or a comparison asked for, and its answer as a promise.
 
 ## web/src/app/editor/spectrum
 
@@ -1342,7 +1407,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/state
 
-**Rules:** `audition.md`, `commands-in-the-roll.md`, `problems.md`, `samples.md`, `song-inspector.md`, `state-and-editor.md`, `transport-and-clock.md`, `ui-and-theme.md`
+**Rules:** `audition.md`, `commands-in-the-roll.md`, `import.md`, `problems.md`, `samples.md`, `song-inspector.md`, `state-and-editor.md`, `transport-and-clock.md`, `ui-and-theme.md`
 
 - `analysis.worker.ts` — Runs {@link analyseSong} off the page.
 - `audition.ts` (750+ lines) — Playing one sample, one note of the song, or one stretch of it, on its own AudioContext.
@@ -1378,6 +1443,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `song-clock.ts` — Ticks to seconds, for a song the compiler could not put a clock on.
 - `sound-bank-store.ts` — The sound bank a MIDI file is imported on: a `.dls` or `.sf2` the porter loaded from their own disk, kept in this browser until they forget it, and whether imports play on it.
 - `spc-core.ts` — One emulator per worker, brought up on demand.
+- `spc-import.worker.ts` — Plays SPCs silently for the SPC Import dialog: a trace of the file, which the catch-all writes its song from, and a trace of the import held to it note by note.
 - `stop-all.ts` — Stops whatever is sounding: the song, and a note or selection being previewed.
 - `suppressible.ts` — Every code that is never an error, and so may be suppressed, with what each one says.
 - `suppressions.ts` — The diagnostic codes the porter has suppressed, in every song, kept in the browser as the theme is.
