@@ -11,14 +11,8 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '21 December 2026',
     items: [
-      'SPC import: AddmusicK songs decoded to their MML, or any SPC rebuilt from what it plays',
-      'Samples can be imported from .spc files',
-    ],
-  },
-  {
-    date: '20 December 2026',
-    items: [
       'Add docs link for Solar Soundtrack (finally)',
+      'Add SPC file importing',
       'MML Editor is improved with a search function and multiple cursors',
       'Ctrl+click a custom instrument in the MML editor to jump to its #instruments entry',
       'Ctrl+click a sample name in the MML editor to show it in the Samples tab',

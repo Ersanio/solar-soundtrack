@@ -4,9 +4,10 @@ I will continue to maintain this tool for the foreseeable future, and will fix a
 
 # Changelog
 
-## 20 December 2026
+## 21 December 2026
 
 - Add docs link for Solar Soundtrack (finally)
+- Add SPC file importing
 - MML Editor is improved with a search function and multiple cursors
 - Ctrl+click a custom instrument in the MML editor to jump to its #instruments entry
 - Ctrl+click a sample name in the MML editor to show it in the Samples tab
