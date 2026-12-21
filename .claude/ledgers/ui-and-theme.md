@@ -144,7 +144,9 @@ there and moved away from, with the reason. The rule carries one index line per 
   being ones. Optimize samples is a mode, so it is an `amk-toggle`. A channel bit is a numbered lit
   plate in fours, as FL Studio's steps are. A sample's keep is a bare padlock, the toggle's
   `indicator` variant, lit `--color-led` while kept, as FL's channel-rack lock is. The component
-  had no users left and is gone.
+  had no users left and is gone. A form does have values waiting to be submitted, though, and the Import
+  dialogs are forms: what they keep and how they write it is an `amk-check` (`shared/check/`), a tick in
+  a toggle's recess rather than the native box. A mode is still a toggle.
 - **The mixer's M lit in `--color-danger` while muted.** A red tint on the cell said which channels
   were off, and FL Studio, which porters know, says which are on: a lime LED lit while a channel is
   heard. Each strip's mute is that light (`led`, `led-on`, `--color-led`), lit from

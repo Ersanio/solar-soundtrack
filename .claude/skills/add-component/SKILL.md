@@ -52,7 +52,8 @@ list disagrees with `web/.claude/CLAUDE.md` or an installed Angular skill, this 
 - **Use the shared controls** in `web/src/app/shared/`: `amk-button`, `amk-toggle`,
   `amk-button-group`, `amk-slider`, `amk-number-field`, `amk-enum-select`, `amk-bit-toggles`,
   `amk-section`, `amk-toolbar`, the popover and tabs. A mode, or the one of several that is
-  selected, is an `amk-toggle`, not a checkbox or a swapped button variant. Something that must
+  selected, is an `amk-toggle`, not a checkbox or a swapped button variant; a choice in a form that a
+  button at the end acts on is an `amk-check`, in an `amk-setting`. Something that must
   look like a button and cannot be one takes `buttonClass()`, and a recessed ground the `well`
   utility, rather than a hand copy of their classes. A dragged control previews continuously and
   commits once (`web/CLAUDE.md`, Preview and commit).

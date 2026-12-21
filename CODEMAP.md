@@ -1332,6 +1332,12 @@ something in the directory, which load by themselves when such a file is opened.
 - `stack.ts` — Lays out one stacked proportion bar.
 - `voice-trace.ts` — One voice of a capture as an oscilloscope trace across a box, as heard and on the scopes' one scale (`SCOPE_FULL_SCALE`), started on a rising zero crossing so a steady tone holds still.
 
+## web/src/app/shared/check
+
+**Rules:** `ui-and-theme.md`
+
+- `check.ts` — A tick in a small recess, for a choice in a form or a row of a list that a button at the end acts on: what an import keeps, and how it is written.
+
 ## web/src/app/shared/color-field
 
 **Rules:** `ui-and-theme.md`
@@ -1379,6 +1385,12 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `ui-and-theme.md`
 
 - `section.ts` — A titled region of a pane, optionally folding to its header.
+
+## web/src/app/shared/setting
+
+**Rules:** `ui-and-theme.md`
+
+- `setting.ts` — One setting of a form: its name on the left, the one control projected into it on the right, and under them what it does, where its name does not say.
 
 ## web/src/app/shared/slider
 

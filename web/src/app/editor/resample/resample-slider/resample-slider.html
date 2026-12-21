@@ -5,6 +5,7 @@
   [stops]="stops()"
   [disabled]="disabled() || stops().length < 2"
   [valueLabel]="readout()"
+  [inline]="inline()"
   (preview)="dragged.set($event)"
   (commit)="onCommit($event)"
 />

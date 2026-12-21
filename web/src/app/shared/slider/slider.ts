@@ -1,4 +1,12 @@
-import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  Component,
+  booleanAttribute,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   mirror,
@@ -96,6 +104,9 @@ export class Slider {
 
   /** A sentence under the track, for the consequence the number does not state. */
   readonly note = input<string | null>(null);
+
+  /** The track and its readout on one line and no label, for a table whose column names it. */
+  readonly inline = input(false, { transform: booleanAttribute });
 
   readonly preview = output<number>();
   readonly commit = output<number>();

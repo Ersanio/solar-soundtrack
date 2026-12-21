@@ -30,6 +30,14 @@ export class Section {
   readonly heading = input.required<string>();
   readonly collapsible = input(false, { transform: booleanAttribute });
   readonly open = model(true);
+  /** Keeps the header in view while the section scrolls under it, in a column that scrolls as one. */
+  readonly sticky = input(false, { transform: booleanAttribute });
+
+  /** The rule under the header is the section's own while there is no body between the two. */
+  protected readonly headerClass = computed(
+    () =>
+      `${this.collapsible() && !this.open() ? '' : 'border-b'} ${this.sticky() ? 'sticky top-0 z-10' : ''}`,
+  );
 
   /**
    * The body’s classes, as one string rather than a `[class.hidden]` over a

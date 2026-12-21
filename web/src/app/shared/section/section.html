@@ -18,14 +18,16 @@
 @if (collapsible()) {
   <button
     type="button"
-    class="border-edge bg-raised flex h-9 w-full shrink-0 cursor-pointer items-center justify-between gap-3 border-b px-3 text-left"
+    class="border-edge bg-raised flex h-9 w-full shrink-0 cursor-pointer items-center justify-between gap-3 px-3 text-left"
+    [class]="headerClass()"
     (click)="open.set(!open())"
   >
     <ng-container *ngTemplateOutlet="inner" />
   </button>
 } @else {
   <div
-    class="border-edge bg-raised flex h-9 w-full shrink-0 items-center justify-between gap-3 border-b px-3"
+    class="border-edge bg-raised flex h-9 w-full shrink-0 items-center justify-between gap-3 px-3"
+    [class]="headerClass()"
   >
     <ng-container *ngTemplateOutlet="inner" />
   </div>

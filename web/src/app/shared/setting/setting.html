@@ -1,0 +1,11 @@
+<label
+  class="flex min-h-7 cursor-pointer"
+  [class]="stacked() ? 'flex-col gap-1' : 'items-center justify-between gap-3'"
+  [title]="title()"
+>
+  <span class="text-ink text-xs">{{ label() }}</span>
+  <ng-content />
+</label>
+@if (note(); as text) {
+  <p class="text-ink-muted text-[11px] leading-snug">{{ text }}</p>
+}

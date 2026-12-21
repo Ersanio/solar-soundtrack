@@ -186,6 +186,9 @@ is `--color-sheen` — a plate's upper half and hover, its lit top edge, a reces
   ADSR or GAIN, a preset, an echo filter, the channel bits of a mask. The exception is the
   palettes' category segments, which are raised in a well and never lit, because a filter that
   picks which buttons are shown must not look like the buttons it shows.
+- **Checks.** `shared/check/` is a tick in a toggle's recess, lit in `--color-led`, for a choice that a button at the
+  end acts on: what an Import dialog keeps, and how it writes it. It is quiet, so a list of thirty leaves its rows to be
+  read. `shared/setting/` is the row it goes in: the name, the control, and under them what it does.
 - **The small lights.** A sample's keep is a bare lock, the toggle's `indicator` variant. The
   mixer's mute is a light, lit while the channel is heard. FL Studio draws both that way.
 - **Dialogs.** `shared/modal/` is the one window over the app: a native `<dialog>` opened with

@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { Component, booleanAttribute, computed, input, linkedSignal, output } from '@angular/core';
 
 import { Slider } from '../../../shared/slider/slider';
 import { type SampleOriginal, plannedSize, sizeStops, stopAt } from '../sample-original';
@@ -17,6 +17,8 @@ export class ResampleSlider {
   readonly original = input.required<SampleOriginal>();
   readonly factor = input.required<number>();
   readonly disabled = input(false);
+  /** On one line, for a row of a table whose column names it. */
+  readonly inline = input(false, { transform: booleanAttribute });
 
   /** The factor chosen, once the slider is let go of. */
   readonly commit = output<number>();
