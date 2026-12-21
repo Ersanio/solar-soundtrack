@@ -60,7 +60,6 @@
 
     @if (differenceRows().length > 0) {
       <amk-section
-        #differences
         i18n-heading="@@import.spc.differences.heading"
         heading="import.spc.differences.heading"
         sticky
@@ -111,23 +110,29 @@
         >
           import.spc.differences.limits
         </p>
-        <div
-          class="bg-inset text-ink-muted border-edge sticky top-9 z-10 h-7 items-center border-b text-xs"
-          [class]="differenceColumns"
-        >
-          <span i18n="@@import.column.channel">import.column.channel</span>
-          <span i18n="@@import.spc.column.tick" class="text-right">import.spc.column.tick</span>
-          <span i18n="@@import.spc.column.note">import.spc.column.note</span>
-          <span i18n="@@import.spc.column.difference">import.spc.column.difference</span>
-        </div>
-        @for (row of differenceRows(); track row.index) {
-          <div class="border-edge items-center border-b py-1 text-xs" [class]="differenceColumns">
-            <amk-channel-chip [channel]="row.channel" />
-            <span class="text-right tabular-nums">{{ row.tick }}</span>
-            <span class="font-mono whitespace-nowrap">{{ row.note }}</span>
-            <span class="min-w-0">{{ row.what }}</span>
+        <!-- Scrolls by itself, so how many there are never sets the window's height. -->
+        <div #differences class="max-h-64 overflow-auto">
+          <div
+            class="bg-inset text-ink-muted border-edge sticky top-0 h-7 items-center border-b text-xs"
+            [class]="differenceColumns"
+          >
+            <span i18n="@@import.column.channel">import.column.channel</span>
+            <span i18n="@@import.spc.column.tick" class="text-right">import.spc.column.tick</span>
+            <span i18n="@@import.spc.column.note">import.spc.column.note</span>
+            <span i18n="@@import.spc.column.difference">import.spc.column.difference</span>
           </div>
-        }
+          @for (row of differenceRows(); track row.index) {
+            <div
+              class="border-edge items-center border-b py-1 text-xs last:border-b-0"
+              [class]="differenceColumns"
+            >
+              <amk-channel-chip [channel]="row.channel" />
+              <span class="text-right tabular-nums">{{ row.tick }}</span>
+              <span class="font-mono whitespace-nowrap">{{ row.note }}</span>
+              <span class="min-w-0">{{ row.what }}</span>
+            </div>
+          }
+        </div>
       </amk-section>
     }
   }

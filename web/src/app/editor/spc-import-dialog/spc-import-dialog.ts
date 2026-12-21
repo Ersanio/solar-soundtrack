@@ -1,6 +1,6 @@
 import {
   Component,
-  ElementRef,
+  type ElementRef,
   computed,
   effect,
   inject,
@@ -121,9 +121,7 @@ export class SpcImportDialog {
   private readonly mixer = inject(Mixer);
 
   private readonly modal = viewChild.required(Modal);
-  private readonly differenceSection = viewChild<string, ElementRef<HTMLElement>>('differences', {
-    read: ElementRef,
-  });
+  private readonly differenceList = viewChild<ElementRef<HTMLElement>>('differences');
 
   protected readonly text = {
     heading: $localize`:@@import.spc.heading:import.spc.heading`,
@@ -753,7 +751,7 @@ export class SpcImportDialog {
 
   protected turnPage(by: number): void {
     this.page.update((page) => page + by);
-    this.differenceSection()?.nativeElement.scrollIntoView({ block: 'start' });
+    this.differenceList()?.nativeElement.scrollTo({ top: 0 });
   }
 
   protected toggleKeep(voice: number): void {

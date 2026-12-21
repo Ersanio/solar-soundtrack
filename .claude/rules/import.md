@@ -334,7 +334,7 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   milliseconds, cents, decibels a side and what the volume comes of (`volumeOf`: as set, how far the envelope rose, or
   moving later), what is unlike in the echo, and the note as the text spells it (`keyOfDifference`). A note is held to the
   one of its own pitch before a nearer one of another (`OTHER_PITCH`), or a quick run is paired one off. The dialog
-  pages through all of them.
+  pages through all of them, in a box that scrolls by itself, so how many there are never sets the window's height.
 - **A voice's notes are counted in the import, one pass of it** (`Candidate.channelNotes`, `voiceNotes`). The song data holds a
   loop's notes once and its rests and ties beside them, and a trace holds every pass that was heard.
 - **A brief note takes the ticks that sound nearest its length** (`CUT_SHORT`, `BRIEF`). The driver plays each
