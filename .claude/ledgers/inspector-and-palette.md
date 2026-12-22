@@ -246,3 +246,8 @@ considered there and moved away from, with the reason. The rule carries one inde
   as far apart as any other three, half their faces the same word, and All was five rows broken wherever the window's edge
   fell. A family is one housing now, its first plate named and the rest saying only what differs (`joined`), which also puts
   Pitch on one row, so changing category no longer moves the song. All has a row to a category, with its name.
+- **A line under the strip asking for a hover, and the dialect as an amber chip** — the line said "Hover over a command to see
+  what it does" for as long as nothing was hovered, and the thing a porter needs before pressing, where the command will land,
+  was said nowhere; in the roll with no note picked every button was grey and the reason was behind a hover. The chip was the
+  brightest thing in the strip and never news. The line says where a click goes and which dialect is meant, and stands beside
+  the categories, which gives the strip's third row back to the song.

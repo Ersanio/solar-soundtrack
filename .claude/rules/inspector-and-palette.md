@@ -48,8 +48,13 @@ logarithmic and this is not.
 
 ## How the palette is laid out
 
+- **It says where a click goes.** The line beside the categories names the note a command goes in front of, or the cursor, or
+  the held note, until the pointer is on a button; then it is that command as written, its name, and what it does or why it
+  cannot (`readout`, `landingNote`, `landingText`). With nothing to write to, the reason is there without a hover.
 - **A family is one housing.** A catalogue entry with `joined` stands beside the one before it under that shorter name: Volume,
   then Fade. The readout has the name in full, and `palettetest` holds a joined entry to following its family.
+- **Nothing moves.** The line is two lines tall whatever it says, so every message has to fit two lines of 30rem, and a
+  category is one row at a laptop's width. All is a row to a category, and takes half the view at most before it scrolls.
 
 ## How a panel is laid out
 
@@ -129,3 +134,4 @@ A new entry goes there, with its line here, in the same change.
   `CommandChip.written`, `amk-fact-list`
 - **The instrument's bytes in a bordered table above its envelope** — `instrument-inspector`, `kindLabel`
 - **Every command a button of its own, in one unbroken strip** — `joined`, `JOINED`, `amk-button-group`, `WIDE`
+- **A line under the strip asking for a hover, and the dialect as an amber chip** — `readout`, `landingText`, `dialectText`

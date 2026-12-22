@@ -1,4 +1,6 @@
-<div class="flex flex-wrap items-center gap-2">
+<!-- The categories, and beside them the one line that talks: where a click goes, or what the command
+     under the pointer does. Two lines tall whatever it says, so nothing under it moves. -->
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
   <!-- A segmented track: one category is showing, and picking another is not
        an action on the song, where every button under it is. -->
   <div class="well inline-flex flex-wrap items-center gap-0.5 rounded-sm p-0.5">
@@ -9,10 +11,37 @@
     }
   </div>
 
-  <span
-    class="bg-accent/20 text-accent ml-auto shrink-0 rounded px-1.5 py-px font-mono text-[11px] font-semibold"
-    >{{ dialect() }}{{ assumed() ? ' ?' : '' }}</span
-  >
+  <div class="flex h-8 min-w-0 flex-1 basis-120 items-center text-xs leading-4">
+    @if (readout(); as said) {
+      <p class="line-clamp-2">
+        <code class="text-accent mr-1.5 font-mono">{{ said.code }}</code>
+        <span class="text-ink mr-1.5 font-semibold">{{ said.label }}</span>
+        <span [class]="said.refused ? 'text-warn' : 'text-ink-muted'">{{ said.text }}</span>
+      </p>
+    } @else {
+      <!-- Parted by dots and not by full stops, since a dotted note ends in one of its own. -->
+      <p class="text-ink-muted line-clamp-2">
+        @if (landingNote(); as note) {
+          <span i18n="@@palette.goes.before"
+            >palette.goes.before
+            <code class="text-ink font-mono">{{
+              note // i18n(ph='note')
+            }}</code></span
+          >
+        } @else {
+          <span [class.text-ink]="unavailable()">{{ landingText() }}</span>
+        }
+        @if (wraps()) {
+          <span i18n="@@palette.goes.round" class="before:mx-1.5 before:content-['·']"
+            >palette.goes.round</span
+          >
+        }
+        @if (!unavailable()) {
+          <span class="before:mx-1.5 before:content-['·']">{{ dialectText() }}</span>
+        }
+      </p>
+    }
+  </div>
 </div>
 
 <!-- `mouseleave` on the block rather than each button, so crossing the gap
@@ -38,8 +67,8 @@
                   [class]="entryClass"
                   [disabled]="entry.disabled"
                   (click)="insert(entry)"
-                  (mouseenter)="hovered.set(entry)"
-                  (focus)="hovered.set(entry)"
+                  (mouseenter)="hovered.set(entry.key)"
+                  (focus)="hovered.set(entry.key)"
                 >
                   <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
                   {{ entry.face }}
@@ -52,14 +81,3 @@
     }
   </div>
 </div>
-
-<p class="min-h-4 text-xs leading-4">
-  @if (readout(); as readout) {
-    <span class="text-ink font-semibold">{{ readout.label }}</span>
-    <span [class]="readout.muted ? 'text-ink-muted' : 'text-warn'"> - {{ readout.text }}</span>
-  } @else {
-    <span i18n="@@palette.hover-over-a-command" class="text-ink-muted"
-      >palette.hover-over-a-command</span
-    >
-  }
-</p>

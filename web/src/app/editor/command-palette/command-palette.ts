@@ -74,7 +74,7 @@ const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
 /**
  * A raised plate with a glyph beside the name: an `sm` button, its label
  * muted until the pointer is over it, so a strip of thirty is quieter than one
- * toolbar button. A plate on purpose, where the category segments above it are
+ * toolbar button, and a dead one still legible, since its name is how its reason is found. A plate on purpose, where the category segments above it are
  * raised only when selected: each of these acts on the song, and the segments
  * only choose which of them are shown.
  *
@@ -88,7 +88,7 @@ const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
  * that refused what the real tool accepts would be the compiler being permissive
  * in the other direction.
  */
-export const ENTRY_CLASS = `${BUTTON_BASE} ${BUTTON_SIZES.sm} plate text-ink-muted hover:not-disabled:text-ink`;
+const ENTRY_CLASS = `${BUTTON_BASE} ${BUTTON_SIZES.sm} plate disabled:opacity-55! text-ink-muted hover:not-disabled:text-ink`;
 
 /**
  * Whether the button is dead, from either of the two conditions that kill it.
@@ -111,47 +111,40 @@ export function entryBlocked(entry: ResolvedEntry): boolean {
   return entry.calls !== undefined && (entry.call === undefined || !isCall(entry.call));
 }
 
-/**
- * The line under the strip: what a command is called, and what it does — or, for
- * a button that is dead, why. `reason` is the palette's own refusal, for a command
- * the selected note already has or a view with no note to write in front of.
- */
-export function entryReadout(
-  entry: ResolvedEntry | null,
-  reason: string | null = null,
-): { label: string; text: string; muted: boolean } | null {
-  if (!entry) {
-    return null;
-  }
-
-  const refused =
-    entry.wrap !== undefined && !isWrap(entry.wrap)
-      ? entry.wrap.refused
-      : entry.call !== undefined && !isCall(entry.call)
-        ? entry.call.refused
-        : null;
-  // The reason a button is greyed out matters more than what it would have
-  // done, so it replaces the blurb rather than following it. A caveat is the
-  // other way round: the command still does what the blurb says.
-  const said = entry.availability.reason ?? refused ?? reason ?? entry.blurb;
-  return {
-    label: entry.label,
-    text: entry.caveat ? `${said} ${entry.caveat}` : said,
-    // The one thing left that wears a colour here, and it says only that the
-    // button will not act — which the greyed face already shows and the porter
-    // can therefore check. Off what the readout holds rather than `entryBlocked`,
-    // which is also true when no selection was offered at all.
-    muted: entry.availability.state !== 'blocked' && refused === null && reason === null,
-  };
-}
-
+/** One plate: the entry, what it says, and what a click does. */
 type Button = ResolvedEntry & {
   category: Category;
   /** Its name, or the shorter one it has beside its family's first. */
   face: string;
   disabled: boolean;
+  /**
+   * The palette's own refusal, for a command the note already has, a view with no note to write in front of or a
+   * place in a held note that cannot take the command.
+   */
   reason: string | null;
 };
+
+/** What a click writes, as the song will have it. */
+function writtenText(entry: ResolvedEntry): string {
+  if (entry.wrap !== undefined && isWrap(entry.wrap)) {
+    return `${entry.wrap.open.trim()} ${entry.wrap.close.trim()}`;
+  }
+
+  return entry.call !== undefined && isCall(entry.call) ? entry.call.text.trim() : entry.text;
+}
+
+/** Why a dead button is dead, the compiler's reason first; `null` for one that acts. */
+function refusal(entry: Button): string | null {
+  if (entry.availability.state === 'blocked') {
+    return entry.availability.reason;
+  }
+
+  return entry.wrap !== undefined && !isWrap(entry.wrap)
+    ? entry.wrap.refused
+    : entry.call !== undefined && !isCall(entry.call)
+      ? entry.call.refused
+      : entry.reason;
+}
 
 /**
  * Why a button is dead inside a held note or rest: the place cannot take a
@@ -192,8 +185,11 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
  * that note's unit, before its own leading `o` and drum `@`, through `applyAll`,
  * so the roll keeps its tab and the insert is one undo step; `$DD` alone goes
  * *after* the note, whose read-ahead is what arms it. A command the note already
- * puts in force is greyed out rather than hidden, so the strip stays the same
- * shape and the line under it says why.
+ * puts in force is greyed out rather than hidden, so the strip is the same shape
+ * for every note.
+ *
+ * The line beside the categories says where a click goes until the pointer is on
+ * a button, and then what that one writes and does, or why it cannot.
  *
  * Where the tracker's cursor sits inside a held note, a command lands on its row
  * instead: the note split there into a head and a `^`, the command between
@@ -376,17 +372,79 @@ export class CommandPalette {
   );
 
   /**
-   * The button the pointer or keyboard focus is on, which the line under the
-   * strip reads out. A native `title` takes about a second to appear, and a
-   * palette read by waiting is a palette nobody reads.
+   * The button the pointer or keyboard focus is on, by key, which the line beside
+   * the categories reads out as it stands after each edit. A native `title` takes
+   * about a second to appear, and a palette read by waiting is a palette nobody
+   * reads.
    */
-  protected readonly hovered = signal<Button | null>(null);
+  protected readonly hovered = signal<string | null>(null);
 
-  /** What the line under the strip says right now. */
+  /**
+   * What a command writes, is called and does, or why its button is dead. The
+   * reason replaces the blurb rather than following it, mattering more than what
+   * the command would have done; a caveat is the other way round, since the
+   * command still does what the blurb says. The one colour is a dead button's.
+   */
   protected readonly readout = computed(() => {
-    const hovered = this.hovered();
-    return entryReadout(hovered, hovered?.reason ?? null);
+    const key = this.hovered();
+    const entry = this.buttons().find((each) => each.key === key);
+    if (entry === undefined) {
+      return null;
+    }
+
+    const refused = refusal(entry);
+    const said = refused ?? entry.availability.reason ?? entry.blurb;
+    return {
+      code: writtenText(entry),
+      label: entry.label,
+      text: entry.caveat ? `${said} ${entry.caveat}` : said,
+      refused: refused !== null,
+    };
   });
+
+  /** Whether nothing here can be written at all, for want of a note or a place in one. */
+  protected readonly unavailable = computed(() => {
+    const midNote = this.midNote();
+    return midNote ? midNote.refused !== null : this.aim() === null && !this.atCaret();
+  });
+
+  /** The note a command goes in front of, as written; `null` where it goes anywhere else. */
+  protected readonly landingNote = computed(() => {
+    const aim = this.midNote() ? null : this.aim();
+    return aim === null
+      ? null
+      : this.store.source().slice(aim.note.span.start, aim.note.span.end).replace(/\s+/g, ' ');
+  });
+
+  /** Where a command goes when that is not in front of a note, or why it goes nowhere. */
+  protected readonly landingText = computed(() => {
+    const midNote = this.midNote();
+    if (midNote) {
+      return (
+        midNote.refused ??
+        (midNote.rest
+          ? $localize`:@@palette.goes.in-rest:palette.goes.in-rest`
+          : $localize`:@@palette.goes.in-note:palette.goes.in-note`)
+      );
+    }
+
+    return this.atCaret()
+      ? $localize`:@@palette.goes.caret:palette.goes.caret`
+      : $localize`:@@palette.pick-a-note:palette.pick-a-note`;
+  });
+
+  /**
+   * Whether notes are picked out that a loop would go round, wherever the other
+   * commands go. Inside a held note there is no such place: a bracket breaks it.
+   */
+  protected readonly wraps = computed(() => this.midNote() === null && isWrap(this.wrap().loop));
+
+  /** The dialect the buttons answer for, and that it is a guess where the song names none. */
+  protected readonly dialectText = computed(() =>
+    this.assumed()
+      ? $localize`:@@palette.dialect.assumed:palette.dialect.assumed ${this.dialect()}:dialect:`
+      : $localize`:@@palette.dialect.declared:palette.dialect.declared ${this.dialect()}:dialect:`,
+  );
 
   protected readonly entryClass = ENTRY_CLASS;
 
