@@ -61,19 +61,19 @@ export function definingAt(
   return definedAt(inForce(pass), before === null ? [] : inForce(before));
 }
 
-/** The palette entries of what this pass puts in force, which the palette will not add twice. */
-export function definedEntryKeys(
+/** What this pass puts in force, by palette entry: the palette opens these rather than adding them twice. */
+export function definedEntries(
   pass: WalkNote,
   notes: readonly WalkNote[],
   inForce: (note: WalkNote) => readonly Command[],
-): ReadonlySet<string> {
-  const keys = new Set<string>();
+): ReadonlyMap<string, Command> {
+  const defined = new Map<string, Command>();
   for (const command of definingAt(pass, notes, inForce)) {
     const entry = glyphOf(command);
     if (entry !== null) {
-      keys.add(entry.key);
+      defined.set(entry.key, command);
     }
   }
 
-  return keys;
+  return defined;
 }

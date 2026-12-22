@@ -42,7 +42,7 @@ import {
   wrapVerdict,
 } from './loop-wrap';
 import { midNoteEffect } from './mid-note';
-import { definedEntryKeys, passesOf, passOf } from './note-aim';
+import { definedEntries, passesOf, passOf } from './note-aim';
 import { readStored, writeStored } from '../../util/storage';
 
 type Filter = Category | 'all';
@@ -88,7 +88,11 @@ const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
  * that refused what the real tool accepts would be the compiler being permissive
  * in the other direction.
  */
-const ENTRY_CLASS = `${BUTTON_BASE} ${BUTTON_SIZES.sm} plate disabled:opacity-55! text-ink-muted hover:not-disabled:text-ink`;
+const PLATE = `${BUTTON_BASE} ${BUTTON_SIZES.sm} plate disabled:opacity-55!`;
+const ENTRY_CLASS = `${PLATE} text-ink-muted hover:not-disabled:text-ink`;
+
+/** A command the note already sets, which its plate opens: in full ink, with a light in its corner. */
+const DEFINED_CLASS = `${PLATE} text-ink`;
 
 /**
  * Whether the button is dead, from either of the two conditions that kill it.
@@ -118,10 +122,12 @@ type Button = ResolvedEntry & {
   face: string;
   disabled: boolean;
   /**
-   * The palette's own refusal, for a command the note already has, a view with no note to write in front of or a
+   * The palette's own refusal, for a view with no note to write in front of or a
    * place in a held note that cannot take the command.
    */
   reason: string | null;
+  /** The command itself, where the aimed note already sets it: a click opens it instead. */
+  command: Command | null;
 };
 
 /** What a click writes, as the song will have it. */
@@ -185,8 +191,8 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
  * that note's unit, before its own leading `o` and drum `@`, through `applyAll`,
  * so the roll keeps its tab and the insert is one undo step; `$DD` alone goes
  * *after* the note, whose read-ahead is what arms it. A command the note already
- * puts in force is greyed out rather than hidden, so the strip is the same shape
- * for every note.
+ * puts in force keeps its place, lit, and opens in the inspector as its chip
+ * there does, so the strip is the same shape for every note.
  *
  * The line beside the categories says where a click goes until the pointer is on
  * a button, and then what that one writes and does, or why it cannot.
@@ -256,7 +262,7 @@ export class CommandPalette {
    */
   private readonly aim = computed<{
     note: Command;
-    keys: ReadonlySet<string>;
+    defined: ReadonlyMap<string, Command>;
     bends: boolean;
   } | null>(() => {
     const caret = this.store.caret();
@@ -289,7 +295,7 @@ export class CommandPalette {
 
     return {
       note,
-      keys: definedEntryKeys(pass, song?.notes ?? [], this.store.commandsInForce()),
+      defined: definedEntries(pass, song?.notes ?? [], this.store.commandsInForce()),
       bends: pass.bendFrom !== null,
     };
   });
@@ -392,6 +398,16 @@ export class CommandPalette {
       return null;
     }
 
+    if (entry.command !== null) {
+      const { start, end } = entry.command.span;
+      return {
+        code: this.store.source().slice(start, end).replace(/\s+/g, ' '),
+        label: entry.label,
+        text: $localize`:@@palette.already-on-this-note:palette.already-on-this-note`,
+        refused: false,
+      };
+    }
+
     const refused = refusal(entry);
     const said = refused ?? entry.availability.reason ?? entry.blurb;
     return {
@@ -447,6 +463,7 @@ export class CommandPalette {
   );
 
   protected readonly entryClass = ENTRY_CLASS;
+  protected readonly definedClass = DEFINED_CLASS;
 
   /**
    * The buttons, with whether each is dead and the palette's own reason resolved.
@@ -465,28 +482,24 @@ export class CommandPalette {
 
     return OFFERED.filter((entry) => filter === 'all' || entry.category === filter).map((entry) => {
       const resolved = resolveEntry(entry, target, place);
+      const many = resolved.vcmd !== undefined && MANY_EFFECTS.has(resolved.vcmd);
+      const command = midNote || many ? null : (aim?.defined.get(resolved.key) ?? null);
       const reason = midNote
         ? midNoteReason(resolved, midNote)
-        : resolved.wraps !== undefined
+        : resolved.wraps !== undefined || command !== null
           ? null
           : unaimed
             ? $localize`:@@palette.pick-a-note:palette.pick-a-note`
-            : aim === null
-              ? null
-              : resolved.vcmd === VCMD.PitchBend
-                ? aim.bends
-                  ? $localize`:@@palette.already-slides:palette.already-slides`
-                  : null
-                : !(resolved.vcmd !== undefined && MANY_EFFECTS.has(resolved.vcmd)) &&
-                    aim.keys.has(resolved.key)
-                  ? $localize`:@@palette.already-on-this-note:palette.already-on-this-note`
-                  : null;
+            : resolved.vcmd === VCMD.PitchBend && aim?.bends
+              ? $localize`:@@palette.already-slides:palette.already-slides`
+              : null;
 
       return {
         ...resolved,
         category: entry.category,
         face: resolved.joined ?? resolved.label,
-        disabled: reason !== null || entryBlocked(resolved),
+        command,
+        disabled: command === null && (reason !== null || entryBlocked(resolved)),
         reason,
       };
     });
@@ -531,6 +544,19 @@ export class CommandPalette {
   }
 
   /**
+   * Writes the command, or opens the one the note already sets: the quiet reveal
+   * its chip in the inspector makes, so the roll and the tracker keep their tab.
+   */
+  protected press(button: Button): void {
+    if (button.command === null) {
+      this.insert(button);
+      return;
+    }
+
+    this.requests.reveal.set({ span: { ...button.command.span }, show: this.atCaret() });
+  }
+
+  /**
    * A bracket form goes round the selection as one splice at each end, so
    * everything between them survives as written and the pair is one undo step.
    * A call is written at its landing, the label it names read off the song.
@@ -539,7 +565,7 @@ export class CommandPalette {
    * caret is. Each leaves its first argument selected, which is what retargets
    * the inspector onto the new command.
    */
-  protected insert(button: Button): void {
+  private insert(button: Button): void {
     const midNote = this.midNote();
     if (midNote !== null) {
       this.insertMidNote(button, midNote);

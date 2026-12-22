@@ -21,7 +21,8 @@ piano roll and the tracker, shown or hidden in all three at once by the Commands
 and redo (`palette-toggle/`, `paletteOpen`, stored). It aims at the note the inspector is showing —
 the same gating, and the same pass, through `note-aim.ts`, which `NoteCommand` reads too — and writes in
 front of that note's unit (`unitStartBefore`), a `$DD` after it. A command that note already puts
-in force is **disabled, never hidden**, with the reason on the readout line. With no note, the
+in force **opens in the inspector** instead of being written twice (`definedEntries`, `press`), its plate lit in the corner; one that
+cannot be written is **disabled, never hidden**, and says why. With no note, the
 source's palette (`atCaret`) types at the caret and the roll's and the tracker's are greyed out but
 for the two bracket forms.
 
@@ -55,6 +56,8 @@ logarithmic and this is not.
   then Fade. The readout has the name in full, and `palettetest` holds a joined entry to following its family.
 - **Nothing moves.** The line is two lines tall whatever it says, so every message has to fit two lines of 30rem, and a
   category is one row at a laptop's width. All is a row to a category, and takes half the view at most before it scrolls.
+- **A plate's one mark is news.** The light is a command the note has already. Yellow is a dead button's reason, read off the
+  line and never worn by the button.
 
 ## How a panel is laid out
 
@@ -135,3 +138,4 @@ A new entry goes there, with its line here, in the same change.
 - **The instrument's bytes in a bordered table above its envelope** — `instrument-inspector`, `kindLabel`
 - **Every command a button of its own, in one unbroken strip** — `joined`, `JOINED`, `amk-button-group`, `WIDE`
 - **A line under the strip asking for a hover, and the dialect as an amber chip** — `readout`, `landingText`, `dialectText`
+- **A command the note already sets greyed out** — `definedEntries`, `DEFINED_CLASS`, `press`

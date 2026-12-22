@@ -251,3 +251,7 @@ considered there and moved away from, with the reason. The rule carries one inde
   was said nowhere; in the roll with no note picked every button was grey and the reason was behind a hover. The chip was the
   brightest thing in the strip and never news. The line says where a click goes and which dialect is meant, and stands beside
   the categories, which gives the strip's third row back to the song.
+- **A command the note already sets greyed out** — its reason read "Click its chip in the inspector to change it", which is an
+  errand: the button knew the command and sent the porter elsewhere for it. It opens the command, as the chip does, and
+  writes nothing, so a note still cannot be given the same command twice. It keeps its place and its size, with a light in its
+  corner, which is what the greying was for: the strip is the same shape for every note.

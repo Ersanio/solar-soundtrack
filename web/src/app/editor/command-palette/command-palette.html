@@ -64,14 +64,17 @@
               @for (entry of family; track entry.key) {
                 <button
                   type="button"
-                  [class]="entryClass"
+                  [class]="entry.command ? definedClass : entryClass"
                   [disabled]="entry.disabled"
-                  (click)="insert(entry)"
+                  (click)="press(entry)"
                   (mouseenter)="hovered.set(entry.key)"
                   (focus)="hovered.set(entry.key)"
                 >
                   <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
                   {{ entry.face }}
+                  @if (entry.command) {
+                    <span class="led led-on absolute top-0.5 right-0.5 size-1.5"></span>
+                  }
                 </button>
               }
             </amk-button-group>

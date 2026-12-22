@@ -1350,7 +1350,7 @@
     "palette.addmusicms-command-for-writing-a": "AddmusicM's command for writing a byte anywhere in the driver's memory.",
     "palette.adds-a-reverb-effect-for": "Adds a reverb effect for the specified channels, and how loud it is.",
     "palette.all": "All",
-    "palette.already-on-this-note": "This note already sets this. Click its chip in the inspector to change it.",
+    "palette.already-on-this-note": "Already on this note. Click to change it in the inspector.",
     "palette.already-slides": "This note already slides.",
     "palette.arms-a-remote-snippet-from": "Arms a remote snippet from here on, and says what should set it off.",
     "palette.availability.addmusicms-fa-is-not-implemented": "AddmusicM's $FA is not implemented in AddmusicK (AMK0156).",
