@@ -5,17 +5,17 @@
   heading="inspector.heading"
   class="max-lg:[&>*:first-child]:hidden"
 >
-  <!-- What the panel is about, said here and nowhere under it. -->
-  <span sectionSubject class="ml-1 flex min-w-0 items-baseline gap-1.5">
-    <ng-container [ngTemplateOutlet]="subject" />
-  </span>
-
   @if (hasBody()) {
     <div class="flex flex-col gap-3 px-3 py-3">
-      <!-- The drawer's header has no room for the subject, so it opens the body there. -->
-      <div class="flex min-w-0 items-baseline gap-1.5 empty:hidden lg:hidden">
-        <ng-container [ngTemplateOutlet]="subject" />
-      </div>
+      <!-- What the panel is about, the largest thing in it and said nowhere else. -->
+      @if (name(); as called) {
+        <h3 class="flex flex-wrap items-baseline gap-x-2 text-lg leading-tight font-semibold">
+          @if (label(); as written) {
+            <span class="text-accent font-mono">{{ written }}</span>
+          }
+          <span class="text-ink inline-block first-letter:uppercase">{{ called }}</span>
+        </h3>
+      }
 
       <!-- An entry wins over any command inside it: most of one is not a command
            at all, and the two forms that are mean something else in a channel. -->
@@ -93,12 +93,3 @@
        loop — so it costs a song without one nothing. -->
   <amk-loop-inspector />
 </amk-section>
-
-<ng-template #subject>
-  @if (label(); as written) {
-    <span class="text-accent shrink-0 font-mono text-sm">{{ written }}</span>
-  }
-  <span class="text-ink inline-block min-w-0 truncate text-sm first-letter:uppercase">{{
-    name()
-  }}</span>
-</ng-template>

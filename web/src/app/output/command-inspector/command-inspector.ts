@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
 import { VCMD } from '@amk/core/hardcoded-tables';
@@ -83,7 +82,6 @@ const LETTER_VIEWS: Readonly<Record<string, string>> = {
     InstrumentEntryEditor,
     InstrumentInspector,
     LoopInspector,
-    NgTemplateOutlet,
     NoteCommand,
     PanCommand,
     ParamTable,

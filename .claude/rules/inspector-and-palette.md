@@ -54,9 +54,10 @@ The command inspector's panels and the loop inspector are one design, and each i
   writes it on the right; the track under both. `amk-slider`, `amk-number-field`, `amk-enum-select`, `amk-bit-toggles`
   and `amk-note-picker` all draw it, so a panel passes `note` and `valueLabel` and lays out nothing itself. A value's own
   words are short ("held", "instant"); the reason goes in the note.
-- **Each thing is said once.** The section's header names the subject (`[sectionSubject]`), and the body repeats it only
-  in the drawer below `lg`, whose header is the fold. A replacement is named once under the panel (`argLockedBecause`
-  leaves it out), and a rest shows its length and nothing more.
+- **The subject is the title.** What is selected, as written and by name, heads the panel in the largest type there, the
+  same in the sidebar and in the drawer below `lg`. The section's bar says Inspector and no more.
+- **Each thing is said once.** A replacement is named once under the panel (`argLockedBecause` leaves it out), and a rest
+  shows its length and nothing more.
 - **What is changed comes first,** then what acts on it, then what is only read. An explanation of the command as a whole
   is the panel's last line.
 - **A fact has a name.** What a note plays and what an instrument holds are `dl[amk-fact-list]` rows, never sentences one
@@ -118,7 +119,7 @@ A new entry goes there, with its line here, in the same change.
 - **`$DD` refused mid-note as breaking the note** — `midNoteEffect`, `MidNote.bend`, `bendAnchor`
 - **A value's reading on a line of its own under the track** — `amk-slider`, `note`, `valueLabel`, `endLabels`
 - **`y`'s surround as two dropdowns** — `pan-command`, `setSurround`, `amk-bit-toggles`
-- **The subject as a title in the panel's body** — `sectionSubject`, `command-inspector.html`, `argLockedBecause`
+- **The subject in the section's bar** — `sectionSubject`, `command-inspector.html`
 - **What a note plays as sentences, over chips that name a command and not its value** — `NoteCommand.facts`,
   `CommandChip.written`, `amk-fact-list`
 - **The instrument's bytes in a bordered table above its envelope** — `instrument-inspector`, `kindLabel`

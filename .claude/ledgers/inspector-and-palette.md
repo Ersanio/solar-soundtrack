@@ -230,9 +230,11 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **`y`'s surround as two dropdowns** — each side was a select of on and off, two controls and four clicks for two bits,
   and neither said that `y` takes both arguments or neither. They are a byte's bits, so they are `amk-bit-toggles`, and
   `setSurround` writes what the two selects wrote.
-- **The subject as a title in the panel's body** — under a header reading Inspector came a second line with the command and
-  its name, and for a loop a third saying the caret was on one. The header has the room. The drawer keeps the line in its
-  body, since its header is the fold and has to read the same whatever is selected.
+- **The subject in the section's bar** — the command and its name stood in the bar and again as a small line under it, and
+  then in the bar alone, after the word Inspector. At the bar's size it read as part of the chrome, one of three grey-blue
+  rows, when it is the first thing a porter looks for after a click. The drawer's bar is its fold and could not carry it, so
+  it was drawn twice for two widths. It is a heading in the body, once, at every width. A loop keeps its text in its bar,
+  since loops nest and each needs its own.
 - **What a note plays as sentences, over chips that name a command and not its value** — "Vibrato peaks at…", "Plays at…"
   and the rest stood one under another, each to be read through to learn which it was, and a chip said Volume without
   saying `v220`, so finding which volume was in force took a click that moved the caret off the note. The rows are named
