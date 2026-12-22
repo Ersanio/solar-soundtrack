@@ -237,3 +237,6 @@ considered there and moved away from, with the reason. The rule carries one inde
   and the rest stood one under another, each to be read through to learn which it was, and a chip said Volume without
   saying `v220`, so finding which volume was in force took a click that moved the caret off the note. The rows are named
   and the chips quote the song. The note's length leads, being what there is to change.
+- **The instrument's bytes in a bordered table above its envelope** — the raw bytes and the spelling came first and the
+  picker's own envelope last, in a table with lines round every cell. A porter picks by sound: the picker, the envelope,
+  then the facts, with how it is written at the end.

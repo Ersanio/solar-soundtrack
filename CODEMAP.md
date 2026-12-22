@@ -1230,7 +1230,7 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `inspector-and-palette.md`
 
 - `instrument-choices.ts` — The instrument picker: what it lists, what it shows, and what it writes.
-- `instrument-inspector.ts` — What `@n` selects — which is a table entry, not a sample.
+- `instrument-inspector.ts` (300+ lines) — What `@n` selects — which is a table entry, not a sample.
 - `instrument-rows.ts` — A table entry's six or seven bytes, said in the units they mean.
 
 ## web/src/app/output/command-inspector/note-command

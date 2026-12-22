@@ -3,160 +3,51 @@
 @if (definingEntry(); as entry) {
   <amk-instrument-entry [entry]="entry" />
 } @else {
-  <div class="space-y-3">
-    <div class="flex flex-col gap-0.5">
-      <amk-enum-select
-        i18n-label="@@inspector.instrument.instrument.label"
-        label="inspector.instrument.instrument.label"
-        [value]="picker().selected"
-        [options]="picker().options"
-        [disabled]="!picker().editable"
-        [note]="picker().note"
-        [unknownLabel]="picker().unknownLabel"
-        (commit)="setInstrument($event)"
-      />
-      @if (picker().lockedBecause; as reason) {
-        <span class="text-ink-muted text-[11px] leading-snug italic">{{ reason }}</span>
-      }
-    </div>
+  <amk-enum-select
+    i18n-label="@@inspector.instrument.instrument.label"
+    label="inspector.instrument.instrument.label"
+    [value]="picker().selected"
+    [options]="picker().options"
+    [disabled]="!picker().editable"
+    [note]="picker().lockedBecause ?? picker().note"
+    [unknownLabel]="picker().unknownLabel"
+    (commit)="setInstrument($event)"
+  />
 
-    @if (written() < 0) {
-      <p
-        i18n="@@inspector.instrument.no-number-given-so"
-        class="text-ink-muted text-xs leading-relaxed"
-      >
-        inspector.instrument.no-number-given-so
-      </p>
-    } @else if (described()) {
-      <!-- `@19`, `@20` and an instrument past either table are AMK0092's, SST0614's or SST0704's. -->
-      <table class="w-full border-collapse text-xs">
-        <tbody>
-          <tr class="border-edge/60 border-t first:border-t-0">
-            <!-- The spelling, not the instrument — the picker above says
-                     which instrument, and one word for the two names neither. -->
-            <td
-              i18n="@@inspector.instrument.written-as"
-              class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-            >
-              inspector.instrument.written-as
-            </td>
-            <td class="py-1 font-mono tabular-nums">
-              {{ writtenLabel() }}
-              <span class="text-ink-muted block font-sans text-[11px]">
-                @switch (band()) {
-                  @case ('percussion') {
-                    <ng-container i18n="@@inspector.instrument.drum-of-9-no"
-                      >inspector.instrument.drum-of-9-no
-                      {{
-                        drumIndex() // i18n(ph='drum')
-                      }}
-                      <code></code
-                    ></ng-container>
-                  }
-                  @case ('custom') {
-                    <ng-container i18n="@@inspector.instrument.custom-instrument-entry-of"
-                      >inspector.instrument.custom-instrument-entry-of
-                      {{
-                        customEntry() // i18n(ph='entry')
-                      }}
-                      {{
-                        customCount() // i18n(ph='total')
-                      }}</ng-container
-                    >
-                  }
-                  @default {
-                    @if (raw()) {
-                      <ng-container i18n="@@inspector.instrument.driver-instrument-table-entry"
-                        >inspector.instrument.driver-instrument-table-entry
-                        {{
-                          emitted() // i18n(ph='entry')
-                        }}</ng-container
-                      >
-                    } @else {
-                      <ng-container i18n="@@inspector.instrument.stock-instrument"
-                        >inspector.instrument.stock-instrument</ng-container
-                      >
-                    }
-                  }
-                }
-              </span>
-            </td>
-          </tr>
-
-          @if (byteLabel(); as bytes) {
-            <tr class="border-edge/60 border-t">
-              <td
-                i18n="@@inspector.instrument.bytes"
-                class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-              >
-                inspector.instrument.bytes
-              </td>
-              <td class="py-1 font-mono tabular-nums">{{ bytes }}</td>
-            </tr>
-          }
-
-          @if (customSample(); as sample) {
-            <tr class="border-edge/60 border-t">
-              <td
-                i18n="@@inspector.instrument.defined-as"
-                class="text-ink-muted py-1 pr-3 whitespace-nowrap"
-              >
-                inspector.instrument.defined-as
-              </td>
-              <td class="py-1 font-mono tabular-nums">{{ sample }}</td>
-            </tr>
-          }
-
-          @for (row of rows(); track row.label) {
-            <tr class="border-edge/60 border-t">
-              <td class="text-ink-muted py-1 pr-3 whitespace-nowrap">{{ row.label }}</td>
-              <td class="py-1 font-mono tabular-nums">
-                {{ row.value }}
-                @if (row.note) {
-                  <span class="text-ink-muted block font-sans text-[11px]">{{ row.note }}</span>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-
-      @if (hasEnvelope()) {
-        <div>
-          <div
-            i18n="@@inspector.instrument.envelope-heading"
-            class="text-ink-muted mb-1 text-[11px] tracking-wide uppercase"
-          >
-            inspector.instrument.envelope-heading
-          </div>
-          <amk-adsr-graph [adsr1]="adsr1()" [adsr2]="adsr2()" [gain]="gain()" />
-        </div>
-      }
-
-      @if (band() === 'percussion') {
-        <p
-          i18n="@@inspector.instrument.the-pitch-you-write"
-          class="text-ink-muted text-xs leading-relaxed"
-        >
-          inspector.instrument.the-pitch-you-write
-          <code class="text-ink">{{
-            written() // i18n(ph='written')
-          }}</code>
-          <code class="text-ink">{{
-            written() // i18n(ph='written')
-          }}</code>
-        </p>
-      }
-
-      @if (direct() && written() <= 18) {
-        <p
-          i18n="@@inspector.instrument.the-direct-form-for"
-          class="text-ink-muted text-xs leading-relaxed"
-        >
-          inspector.instrument.the-direct-form-for <code class="text-ink"></code>
-          <code class="text-ink"></code>
-        </p>
-      }
+  @if (written() < 0) {
+    <p i18n="@@inspector.instrument.no-number-given-so" class="text-ink-muted text-xs leading-snug">
+      inspector.instrument.no-number-given-so
+    </p>
+  } @else if (described()) {
+    <!-- `@19`, `@20` and an instrument past either table are AMK0092's, SST0614's or SST0704's. -->
+    @if (hasEnvelope()) {
+      <amk-adsr-graph [adsr1]="adsr1()" [adsr2]="adsr2()" [gain]="gain()" />
     }
-  </div>
+    <dl amk-fact-list [facts]="facts()"></dl>
+
+    @if (band() === 'percussion') {
+      <p
+        i18n="@@inspector.instrument.the-pitch-you-write"
+        class="text-ink-muted text-[11px] leading-snug"
+      >
+        inspector.instrument.the-pitch-you-write
+        <code class="text-ink">{{
+          written() // i18n(ph='written')
+        }}</code>
+        <code class="text-ink">{{
+          written() // i18n(ph='written')
+        }}</code>
+      </p>
+    }
+
+    @if (direct() && written() <= 18) {
+      <p
+        i18n="@@inspector.instrument.the-direct-form-for"
+        class="text-ink-muted text-[11px] leading-snug"
+      >
+        inspector.instrument.the-direct-form-for <code class="text-ink"></code>
+        <code class="text-ink"></code>
+      </p>
+    }
+  }
 }

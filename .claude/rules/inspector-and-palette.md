@@ -103,3 +103,4 @@ A new entry goes there, with its line here, in the same change.
 - **The subject as a title in the panel's body** — `sectionSubject`, `command-inspector.html`, `argLockedBecause`
 - **What a note plays as sentences, over chips that name a command and not its value** — `NoteCommand.facts`,
   `CommandChip.written`, `amk-fact-list`
+- **The instrument's bytes in a bordered table above its envelope** — `instrument-inspector`, `kindLabel`

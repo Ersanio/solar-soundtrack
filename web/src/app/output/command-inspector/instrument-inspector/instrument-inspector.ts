@@ -13,6 +13,7 @@ import { CommitAudition } from '../../../state/commit-audition';
 import { DriverStore } from '../../../state/driver-store';
 import { EditorStore } from '../../../state/editor-store';
 import { EnumSelect } from '../../../shared/enum-select/enum-select';
+import { type Fact, FactList } from '../../../shared/fact-list/fact-list';
 import { dollarHex, hex2 } from '../../../util/format';
 import { AdsrGraph } from '../adsr-graph/adsr-graph';
 import { InstrumentEntryEditor } from '../instrument-entry/instrument-entry';
@@ -32,9 +33,9 @@ type Band = 'melodic' | 'unsupported' | 'percussion' | 'custom' | 'undefined' | 
  */
 @Component({
   selector: 'amk-instrument-inspector',
-  imports: [AdsrGraph, EnumSelect, InstrumentEntryEditor],
+  imports: [AdsrGraph, EnumSelect, FactList, InstrumentEntryEditor],
   templateUrl: './instrument-inspector.html',
-  host: { class: 'block' },
+  host: { class: 'flex flex-col gap-3' },
 })
 export class InstrumentInspector {
   private readonly store = inject(EditorStore);
@@ -53,7 +54,7 @@ export class InstrumentInspector {
   protected readonly direct = computed(() => this.command().direct === true);
 
   /** Written as `$DA $xx` rather than `@n`, which skips every rule below. */
-  protected readonly raw = computed(() => this.command().vcmd === VCMD.Instrument);
+  private readonly raw = computed(() => this.command().vcmd === VCMD.Instrument);
 
   /**
    * The number that reaches `$DA`, or `null` when nothing is emitted.
@@ -63,7 +64,7 @@ export class InstrumentInspector {
    * number means would put an author on one they did not choose, and `edittest`
    * round-trips the pair to hold them together.
    */
-  protected readonly emitted = computed<number | null>(() => emittedInstrument(this.command()));
+  private readonly emitted = computed<number | null>(() => emittedInstrument(this.command()));
 
   /**
    * The `#instruments` entry the caret is sitting *inside*, if any.
@@ -110,7 +111,7 @@ export class InstrumentInspector {
   );
 
   /** How many entries the song's `#instruments` blocks define. */
-  protected readonly customCount = computed(() => this.store.tokens().instruments.length);
+  private readonly customCount = computed(() => this.store.tokens().instruments.length);
 
   /**
    * The dropdown: every instrument this command's spelling can reach.
@@ -134,7 +135,7 @@ export class InstrumentInspector {
    * Which `#instruments` entry `@n` is, counting from 1 — `@30` is the first.
    * Null outside the custom band, which is the only place the template uses it.
    */
-  protected readonly customEntry = computed(() => {
+  private readonly customEntry = computed(() => {
     const n = this.emitted();
     return n === null ? null : n - FIRST_CUSTOM_INSTRUMENT + 1;
   });
@@ -159,7 +160,7 @@ export class InstrumentInspector {
   });
 
   /** The six or seven bytes, whether they came from the driver or the song. */
-  protected readonly bytes = computed<number[] | null>(() => {
+  private readonly bytes = computed<number[] | null>(() => {
     const custom = this.custom();
     if (custom) {
       if (!custom.complete) {
@@ -180,9 +181,9 @@ export class InstrumentInspector {
    * resolved `#samples` list, which the scanner does not build — so the byte is
    * genuinely unknown here rather than zero, and is shown as such.
    */
-  protected readonly sampleKnown = computed(() => this.custom()?.sample.form !== 'file');
+  private readonly sampleKnown = computed(() => this.custom()?.sample.form !== 'file');
 
-  protected readonly byteLabel = computed(() => {
+  private readonly byteLabel = computed(() => {
     const bytes = this.bytes();
     if (!bytes) {
       return null;
@@ -201,18 +202,59 @@ export class InstrumentInspector {
   /** Whether to draw an envelope at all — there is nothing to draw without bytes. */
   protected readonly hasEnvelope = computed(() => this.bytes() !== null);
 
-  protected readonly rows = computed<DetailRow[]>(() => {
+  /** What it plays and how it is tuned, then how the command and the song spell it. */
+  protected readonly facts = computed<readonly Fact[]>(() => {
     const bytes = this.bytes();
-    if (!bytes) {
-      return [];
+    const played: readonly DetailRow[] = bytes
+      ? detailRows({
+          bytes,
+          srcn: this.srcn(),
+          sampleName: this.sampleName(),
+          emitted: this.emitted(),
+        })
+      : [];
+    const sample = this.customSample();
+    const written = this.byteLabel();
+    return [
+      ...played.map(({ label, value, note }) => ({ label, value, detail: note ?? null })),
+      ...(sample === null
+        ? []
+        : [
+            {
+              label: $localize`:@@inspector.instrument.defined-as:inspector.instrument.defined-as`,
+              value: sample,
+            },
+          ]),
+      {
+        label: $localize`:@@inspector.instrument.written-as:inspector.instrument.written-as`,
+        value: this.writtenLabel(),
+        detail: this.kindLabel(),
+      },
+      ...(written === null
+        ? []
+        : [
+            {
+              label: $localize`:@@inspector.instrument.bytes:inspector.instrument.bytes`,
+              value: written,
+            },
+          ]),
+    ];
+  });
+
+  /** Which table the number reads, and where in it. */
+  private readonly kindLabel = computed(() => {
+    const band = this.band();
+    if (band === 'percussion') {
+      return $localize`:@@inspector.instrument.drum-of-9-no:inspector.instrument.drum-of-9-no ${this.drumIndex()}:drum:`;
     }
 
-    return detailRows({
-      bytes,
-      srcn: this.srcn(),
-      sampleName: this.sampleName(),
-      emitted: this.emitted(),
-    });
+    if (band === 'custom') {
+      return $localize`:@@inspector.instrument.custom-instrument-entry-of:inspector.instrument.custom-instrument-entry-of ${this.customEntry()}:entry: ${this.customCount()}:total:`;
+    }
+
+    return this.raw()
+      ? $localize`:@@inspector.instrument.driver-instrument-table-entry:inspector.instrument.driver-instrument-table-entry ${this.emitted()}:entry:`
+      : $localize`:@@inspector.instrument.stock-instrument:inspector.instrument.stock-instrument`;
   });
 
   /**
@@ -243,7 +285,7 @@ export class InstrumentInspector {
   });
 
   /** For `@30+`: the sample form as written in the block. */
-  protected readonly customSample = computed(() => {
+  private readonly customSample = computed(() => {
     const custom = this.custom();
     if (!custom) {
       return null;
@@ -262,11 +304,12 @@ export class InstrumentInspector {
   });
 
   /** How the command was written, for the heading row. */
-  protected readonly writtenLabel = computed(() =>
+  private readonly writtenLabel = computed(() =>
     this.raw()
       ? `$DA ${dollarHex(this.written())}`
       : `${this.direct() ? '@@' : '@'}${this.written()}`,
   );
 
-  protected readonly drumIndex = computed(() => this.written() - FIRST_PERCUSSION_INSTRUMENT);
+  /** Which of the nine drums `@21`-`@29` is, counting from 1 as {@link customEntry} does. */
+  private readonly drumIndex = computed(() => this.written() - FIRST_PERCUSSION_INSTRUMENT + 1);
 }
