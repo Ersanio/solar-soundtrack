@@ -1,5 +1,5 @@
 @if (!hasTarget()) {
-  <p i18n="@@inspector.bend.needs-three-arguments-a" class="text-ink-muted text-xs leading-relaxed">
+  <p i18n="@@inspector.bend.needs-three-arguments-a" class="text-ink-muted text-xs leading-snug">
     inspector.bend.needs-three-arguments-a
   </p>
 } @else {
@@ -14,7 +14,6 @@
       [duration]="shownDuration()"
       [from]="from()"
       [to]="end"
-      [tempo]="tempo()"
     />
   }
 
@@ -23,8 +22,7 @@
     label="inspector.bend.delay.label"
     [value]="delay()"
     [max]="255"
-    [valueLabel]="delayLabel()"
-    [note]="lockedBecause(0)"
+    [note]="lockedBecause(0) ?? delayLabel()"
     [disabled]="!editable(0)"
     (preview)="preview(0, $event)"
     (commit)="setArg(0, $event)"
@@ -35,25 +33,24 @@
     label="inspector.bend.over.label"
     [value]="duration()"
     [max]="255"
-    [valueLabel]="durationLabel()"
-    [note]="lockedBecause(1)"
+    [note]="lockedBecause(1) ?? durationLabel()"
     [disabled]="!editable(1)"
     (preview)="preview(1, $event)"
     (commit)="setArg(1, $event)"
   />
 
   @if (noteTarget(); as written) {
-    <!-- Laid out as a slider is, minus the control: the picker takes a byte and
+    <!-- Laid out as a slider's line is, minus the track: the picker takes a byte and
          there is none, so it is not rendered disabled at a made-up one. -->
-    <span class="flex flex-col gap-0.5">
-      <span class="flex items-baseline justify-between gap-2">
-        <span i18n="@@inspector.bend.target-note" class="text-ink-muted text-[11px]"
+    <div class="flex items-baseline gap-2">
+      <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+        <span i18n="@@inspector.bend.target-note" class="text-ink text-xs"
           >inspector.bend.target-note</span
         >
-        <span class="text-ink font-mono text-[11px]">{{ written.text }}</span>
+        <span class="text-ink-muted text-[11px] leading-snug">{{ lockedBecause(2) }}</span>
       </span>
-      <span class="text-ink-muted text-[11px] leading-snug">{{ lockedBecause(2) }}</span>
-    </span>
+      <span class="text-ink font-mono text-xs">{{ written.text }}</span>
+    </div>
   } @else if (isPitchBend()) {
     <!-- A dropdown, so there is no drag to preview: it commits on choosing. -->
     <amk-note-picker
@@ -63,7 +60,6 @@
       [disabled]="!editable(2)"
       (commit)="setArg(2, $event)"
     />
-    <span class="text-ink-muted font-mono text-[11px]">{{ noteLabel() }}</span>
   } @else {
     <amk-slider
       i18n-label="@@inspector.bend.semitones.label"
@@ -80,6 +76,6 @@
   }
 
   @if (note(); as said) {
-    <p class="text-ink-muted text-xs leading-relaxed">{{ said }}</p>
+    <p class="text-ink-muted text-[11px] leading-snug">{{ said }}</p>
   }
 }

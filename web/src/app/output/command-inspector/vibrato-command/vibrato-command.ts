@@ -42,7 +42,11 @@ export class VibratoCommand {
 
   /** `$E5` is the same shape over volume rather than pitch. */
   protected readonly isTremolo = computed(() => this.command().vcmd === VCMD.Tremolo);
-  protected readonly axis = computed(() => (this.isTremolo() ? 'volume' : 'pitch'));
+
+  protected readonly text = {
+    pitch: $localize`:@@inspector.vibrato.pitch:inspector.vibrato.pitch`,
+    volume: $localize`:@@inspector.vibrato.volume:inspector.vibrato.volume`,
+  };
 
   /**
    * Which argument is which.

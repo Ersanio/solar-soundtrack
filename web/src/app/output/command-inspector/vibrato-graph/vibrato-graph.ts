@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
 
-import { ticksLabel } from '@amk/tokens/commands/units';
 import { PLOT } from '../../../shared/chart/plot';
 
 /** Drawn in a fixed coordinate space and stretched to fit, as the other graphs are. */
@@ -47,8 +46,6 @@ export class VibratoGraph {
   readonly rate = input.required<number>();
   /** Peak offset, as the driver's `$A1+x` / `$B1+x`. */
   readonly depth = input.required<number>();
-  /** The tempo in force, for the axis label. `null` says ticks only. */
-  readonly tempo = input<number | null>(null);
   /** What the vertical axis means — "pitch" for vibrato, "volume" for tremolo. */
   readonly axis = input('pitch');
 
@@ -96,17 +93,6 @@ export class VibratoGraph {
     }
 
     return d;
-  });
-
-  /** `256 / rate` ticks to a cycle, said in the units the rest of the panel uses. */
-  protected readonly cycleLabel = computed(() => {
-    const rate = this.rate();
-    if (rate <= 0) {
-      return '—';
-    }
-
-    const ticks = Math.round(256 / rate);
-    return $localize`:@@inspector.vibrato-graph.a-cycle-every:inspector.vibrato-graph.a-cycle-every ${ticksLabel(ticks, this.tempo())}:ticksLabel:`;
   });
 
   protected readonly spanLabel = $localize`:@@inspector.vibrato-graph.ticks:inspector.vibrato-graph.ticks ${SPAN_TICKS}:ticks:`;

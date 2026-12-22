@@ -1,8 +1,5 @@
 @if (!written()) {
-  <p
-    i18n="@@inspector.quantization.needs-a-two-digit"
-    class="text-ink-muted text-xs leading-relaxed"
-  >
+  <p i18n="@@inspector.quantization.needs-a-two-digit" class="text-ink-muted text-xs leading-snug">
     inspector.quantization.needs-a-two-digit <code class="text-ink"></code>
   </p>
 } @else {
@@ -12,7 +9,7 @@
     [value]="gateIndex()"
     [max]="7"
     [valueLabel]="gateLabel()"
-    [note]="lockedBecause() ?? gateNote()"
+    [note]="lockedBecause() ?? text.gate"
     [disabled]="!editable()"
     (preview)="preview('gate', $event)"
     (commit)="setGate($event)"
@@ -29,4 +26,6 @@
     (preview)="preview('velocity', $event)"
     (commit)="setVelocity($event)"
   />
+
+  <p class="text-ink-muted text-[11px] leading-snug">{{ gateNote() }}</p>
 }

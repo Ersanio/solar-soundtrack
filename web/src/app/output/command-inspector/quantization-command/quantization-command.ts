@@ -100,6 +100,10 @@ export class QuantizationCommand {
     return $localize`:@@inspector.quantization.of-a-note-sounds-of:inspector.quantization.of-a-note-sounds-of ${piece}:piece: ${long}:long: ${WAIT_TIME}:wait:`;
   });
 
+  protected readonly text = {
+    gate: $localize`:@@inspector.quantization.note-length.note:inspector.quantization.note-length.note`,
+  };
+
   protected readonly velocityLabel = computed(() => dollarHex(this.velocityByte()));
 
   protected readonly velocityNote = computed(

@@ -1,10 +1,8 @@
 @if (!written()) {
-  <p i18n="@@inspector.pan.needs-a-pan-value" class="text-ink-muted text-xs leading-relaxed">
+  <p i18n="@@inspector.pan.needs-a-pan-value" class="text-ink-muted text-xs leading-snug">
     inspector.pan.needs-a-pan-value <code class="text-ink"></code> <code class="text-ink"></code>
   </p>
 } @else {
-  <p class="text-ink-muted text-xs leading-relaxed">{{ note() }}</p>
-
   <amk-slider
     i18n-label="@@inspector.pan.pan.label"
     label="inspector.pan.pan.label"
@@ -13,33 +11,25 @@
     [max]="20"
     [invert]="true"
     [ends]="['L', 'R']"
-    [valueLabel]="panLabel()"
     [note]="panLocked() ?? panNote()"
     [disabled]="!panEditable()"
     (preview)="preview($event)"
     (commit)="setPan($event)"
   />
 
-  <amk-enum-select
-    i18n-label="@@inspector.pan.surround-left.label"
-    label="inspector.pan.surround-left.label"
-    [value]="left()"
-    [options]="SURROUND"
+  <amk-bit-toggles
+    i18n-legend="@@inspector.pan.surround.legend"
+    legend="inspector.pan.surround.legend"
+    [value]="surround()"
+    [labels]="SIDES"
+    [valueLabel]="oddFlags()"
+    [note]="flagsLocked() ?? text.surround"
     [disabled]="!flagsEditable()"
-    (commit)="setLeft($event)"
-  />
-
-  <amk-enum-select
-    i18n-label="@@inspector.pan.surround-right.label"
-    label="inspector.pan.surround-right.label"
-    [value]="right()"
-    [options]="SURROUND"
-    [note]="flagsLocked()"
-    [disabled]="!flagsEditable()"
-    (commit)="setRight($event)"
+    (changed)="setSurround($event)"
   />
 
   @if (unusedBit(); as unused) {
-    <p class="text-ink-muted text-xs leading-relaxed">{{ unused }}</p>
+    <p class="text-ink-muted text-[11px] leading-snug">{{ unused }}</p>
   }
+  <p class="text-ink-muted text-[11px] leading-snug">{{ note() }}</p>
 }

@@ -223,3 +223,10 @@ considered there and moved away from, with the reason. The rule carries one inde
   place of its own, after a tie piece starting on the row (`MidNote.bend`), which the driver arms
   in that piece's frame (`main.asm:3256-3287`); it is checked with `bendAnchor`, the test behind
   `SST0602`, rather than by restating the driver's rules.
+- **A value's reading on a line of its own under the track** — a slider's number stood by its name, what it meant stood
+  under the track or in the panel's own paragraph, and the ends had captions (`endLabels`), each panel choosing for itself.
+  A line under a track reads as the next control's heading, and three of them in a column cannot be scanned. The meaning is
+  on the name's line, where the eye already is, the value is flush right, and the controls draw it so no panel can differ.
+- **`y`'s surround as two dropdowns** — each side was a select of on and off, two controls and four clicks for two bits,
+  and neither said that `y` takes both arguments or neither. They are a byte's bits, so they are `amk-bit-toggles`, and
+  `setSurround` writes what the two selects wrote.

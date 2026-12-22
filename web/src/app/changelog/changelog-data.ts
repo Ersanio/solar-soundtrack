@@ -10,7 +10,10 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
     date: '22 December 2026',
-    items: ['Redesigned import windows for MIDI, tracker, SPC and sample files'],
+    items: [
+      'Redesigned import windows for MIDI, tracker, SPC and sample files',
+      'Redesigned inspector for notes, loops and commands',
+    ],
   },
   {
     date: '21 December 2026',

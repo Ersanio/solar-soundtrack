@@ -19,13 +19,18 @@
       <rect x="0" y="0" class="fill-ink-muted/15" [attr.width]="delayX()" [attr.height]="plot.h" />
     }
 
-    <path fill="none" class="stroke-accent" stroke-width="0.5" [attr.d]="path()" />
+    <path
+      fill="none"
+      class="stroke-accent"
+      stroke-width="1.5"
+      vector-effect="non-scaling-stroke"
+      [attr.d]="path()"
+    />
   </svg>
 
-  <figcaption class="text-ink-muted mt-1 flex justify-between gap-2 font-mono text-[10px]">
+  <figcaption class="text-ink-muted mt-1 flex justify-between gap-2 text-[11px] tabular-nums">
     <span>{{ reachLabel() }}</span>
     <!-- The scale is fixed, so saying it is what makes the height readable. -->
-    <span>±{{ axisLabel() }}</span>
-    <span>{{ durationLabel() }}</span>
+    <span>{{ axisLabel() }}</span>
   </figcaption>
 </figure>

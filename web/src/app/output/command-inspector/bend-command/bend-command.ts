@@ -81,8 +81,6 @@ export class BendCommand {
   protected readonly delayLabel = computed(() => ticksLabel(this.shownDelay(), this.tempo()));
   protected readonly durationLabel = computed(() => ticksLabel(this.shownDuration(), this.tempo()));
 
-  protected readonly noteLabel = computed(() => noteName(this.shownTarget()));
-
   /** What the slider binds to: the document's value, signed. */
   protected readonly semitones = computed(() => toSigned(this.target()));
 

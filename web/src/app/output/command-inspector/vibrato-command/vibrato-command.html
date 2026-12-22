@@ -1,5 +1,5 @@
 @if (args().length < 2) {
-  <p i18n="@@inspector.vibrato.needs-a-rate-and" class="text-ink-muted text-xs leading-relaxed">
+  <p i18n="@@inspector.vibrato.needs-a-rate-and" class="text-ink-muted text-xs leading-snug">
     inspector.vibrato.needs-a-rate-and
   </p>
 } @else {
@@ -8,13 +8,8 @@
     [delay]="shownDelay()"
     [rate]="shownRate()"
     [depth]="shownDepth()"
-    [tempo]="tempo()"
-    [axis]="axis()"
+    [axis]="isTremolo() ? text.volume : text.pitch"
   />
-
-  @if (formNote(); as note) {
-    <p class="text-ink-muted text-xs leading-relaxed">{{ note }}</p>
-  }
 
   @if (delayIndex() >= 0) {
     <amk-slider
@@ -22,8 +17,7 @@
       label="inspector.vibrato.delay.label"
       [value]="delay()"
       [max]="255"
-      [valueLabel]="delayLabel()"
-      [note]="lockedBecause(delayIndex())"
+      [note]="lockedBecause(delayIndex()) ?? delayLabel()"
       [disabled]="!editable(delayIndex())"
       (preview)="preview(delayIndex(), $event)"
       (commit)="setArg(delayIndex(), $event)"
@@ -51,4 +45,8 @@
     (preview)="preview(depthIndex(), $event)"
     (commit)="setArg(depthIndex(), $event)"
   />
+
+  @if (formNote(); as note) {
+    <p class="text-ink-muted text-[11px] leading-snug">{{ note }}</p>
+  }
 }

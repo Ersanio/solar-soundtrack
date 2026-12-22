@@ -1,7 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 
 import { NOTE_NAMES } from '@amk/tokens/commands/units';
-import { type EnumOption, EnumSelect } from '../../../shared/enum-select/enum-select';
+import type { EnumOption } from '../../../shared/enum-select/enum-select';
 import { clamp } from '../../../util/math';
 
 /** The lowest note byte, `$80` = `o1 c` (`hex_command_reference.html`'s note table). */
@@ -30,7 +30,6 @@ const OCTAVES: readonly EnumOption[] = [1, 2, 3, 4, 5, 6].map((n) => ({
  */
 @Component({
   selector: 'amk-note-picker',
-  imports: [EnumSelect],
   templateUrl: './note-picker.html',
   host: { class: 'block' },
 })
@@ -53,12 +52,12 @@ export class NotePicker {
     this.octave() === 6 ? PITCHES.slice(0, 10) : PITCHES,
   );
 
-  protected setOctave(octave: number): void {
-    this.emit(octave, this.pitch());
+  protected onOctave(event: Event): void {
+    this.emit(Number((event.target as HTMLSelectElement).value), this.pitch());
   }
 
-  protected setPitch(pitch: number): void {
-    this.emit(this.octave(), pitch);
+  protected onPitch(event: Event): void {
+    this.emit(this.octave(), Number((event.target as HTMLSelectElement).value));
   }
 
   private emit(octave: number, pitch: number): void {

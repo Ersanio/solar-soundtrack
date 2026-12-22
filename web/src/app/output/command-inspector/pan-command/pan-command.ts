@@ -12,18 +12,11 @@ import {
 import type { Command } from '@amk/tokens';
 import { panLabel } from '@amk/tokens/commands/units';
 import { argLockedBecause, commandLockedBecause } from '../commands/context';
-import { EnumSelect } from '../../../shared/enum-select/enum-select';
+import { BitToggles } from '../../../shared/bit-toggles/bit-toggles';
 import { Slider } from '../../../shared/slider/slider';
 import { CommitAudition } from '../../../state/commit-audition';
 import { EditorStore } from '../../../state/editor-store';
-import { dollarHex } from '../../../util/format';
 import { dragPreview } from '../commands/preview';
-
-/** `y`'s second and third arguments, and the two bits they set. */
-const SURROUND = [
-  { value: 0, label: $localize`:@@inspector.pan.off:inspector.pan.off` },
-  { value: 1, label: $localize`:@@inspector.pan.on:inspector.pan.on` },
-] as const;
 
 /**
  * `y` and `$DB` — one command written two ways, so one view.
@@ -42,7 +35,7 @@ const SURROUND = [
  */
 @Component({
   selector: 'amk-pan-command',
-  imports: [EnumSelect, Slider],
+  imports: [BitToggles, Slider],
   templateUrl: './pan-command.html',
   host: { class: 'flex flex-col gap-3' },
 })
@@ -53,7 +46,11 @@ export class PanCommand {
 
   readonly command = input.required<Command>();
 
-  protected readonly SURROUND = SURROUND;
+  protected readonly SIDES = ['L', 'R'];
+
+  protected readonly text = {
+    surround: $localize`:@@inspector.pan.surround.note:inspector.pan.surround.note`,
+  };
 
   /** `$DB` carries all three fields in one byte; `y` spells them as arguments. */
   private readonly packed = computed(() => this.command().vcmd === VCMD.Pan);
@@ -72,6 +69,16 @@ export class PanCommand {
     this.packed() ? (this.byte() >> 6) & 1 : (this.command().args[2]?.value ?? 0),
   );
 
+  /** The two sides played upside down, as bits. */
+  protected readonly surround = computed(
+    () => (this.left() === 1 ? 1 : 0) | (this.right() === 1 ? 2 : 0),
+  );
+
+  /** The two arguments as written, where one is neither on nor off. */
+  protected readonly oddFlags = computed(() =>
+    this.left() > 1 || this.right() > 1 ? `${this.left()},${this.right()}` : '',
+  );
+
   /** The pan slider alone is dragged; the two flags commit on the spot. */
   private readonly drag = dragPreview(this.command);
 
@@ -81,10 +88,8 @@ export class PanCommand {
     this.drag.set('pan', value);
   }
 
-  protected readonly panLabel = computed(() => panLabel(this.shownPan()));
-
-  /** `PanValues` ends at $14 (`main.asm:3486`); past it is SST0613's to say. */
-  protected readonly panNote = computed(() => `${dollarHex(this.shownPan())} of $14`);
+  /** Past the end of `PanValues` at 20 (`main.asm:3486`) is SST0613's to say. */
+  protected readonly panNote = computed(() => panLabel(this.shownPan()));
 
   /** Bit 5 is in neither of the driver's masks, so nothing reads it. */
   protected readonly unusedBit = computed(() =>
@@ -137,12 +142,14 @@ export class PanCommand {
     this.write(value, this.left(), this.right());
   }
 
-  protected setLeft(value: number): void {
-    this.write(this.pan(), value, this.right());
-  }
-
-  protected setRight(value: number): void {
-    this.write(this.pan(), this.left(), value);
+  /** Moves the side whose bit changed, and leaves the other as it is written. */
+  protected setSurround(mask: number): void {
+    const changed = mask ^ this.surround();
+    this.write(
+      this.pan(),
+      changed & 1 ? mask & 1 : this.left(),
+      changed & 2 ? (mask >> 1) & 1 : this.right(),
+    );
   }
 
   private write(pan: number, left: number, right: number): void {

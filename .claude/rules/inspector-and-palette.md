@@ -98,3 +98,5 @@ A new entry goes there, with its line here, in the same change.
   `definedKeys`, `hasBend`, `atCaret`
 - **A lit rim on the buttons that can go mid-note** — `--plate-rim`, `--color-lit`, `midNoteEffect`
 - **`$DD` refused mid-note as breaking the note** — `midNoteEffect`, `MidNote.bend`, `bendAnchor`
+- **A value's reading on a line of its own under the track** — `amk-slider`, `note`, `valueLabel`, `endLabels`
+- **`y`'s surround as two dropdowns** — `pan-command`, `setSurround`, `amk-bit-toggles`

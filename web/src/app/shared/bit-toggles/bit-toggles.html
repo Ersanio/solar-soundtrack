@@ -1,7 +1,12 @@
 <fieldset [disabled]="disabled()">
-  <legend class="flex w-full items-baseline justify-between gap-2 pb-1">
-    <span class="text-ink-muted text-[11px]">{{ legend() }}</span>
-    <span class="text-ink font-mono text-[11px] tabular-nums">{{ valueLabel() }}</span>
+  <legend class="flex w-full items-baseline gap-2 pb-1">
+    <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+      <span class="text-ink text-xs">{{ legend() }}</span>
+      @if (note(); as text) {
+        <span class="text-ink-muted text-[11px] leading-snug">{{ text }}</span>
+      }
+    </span>
+    <span class="text-ink shrink-0 font-mono text-xs tabular-nums">{{ valueLabel() }}</span>
   </legend>
   <div class="flex flex-wrap gap-1.5">
     @for (group of groups(); track $index) {
@@ -19,7 +24,4 @@
       </div>
     }
   </div>
-  @if (note(); as text) {
-    <p class="text-ink-muted pt-1 text-[11px] leading-snug">{{ text }}</p>
-  }
 </fieldset>

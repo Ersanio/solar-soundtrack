@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
 
-import { ticksLabel } from '@amk/tokens/commands/units';
 import { PLOT } from '../../../shared/chart/plot';
 
 /** Ticks of flat line drawn after the bend, so it does not end at the edge. */
@@ -32,7 +31,6 @@ export class BendGraph {
   readonly from = input.required<number>();
   /** Semitones relative to the written note where it ends. */
   readonly to = input.required<number>();
-  readonly tempo = input<number | null>(null);
 
   protected readonly plot = PLOT;
 
@@ -85,12 +83,6 @@ export class BendGraph {
       `L${PLOT.w} ${endY.toFixed(1)}`
     );
   });
-
-  protected readonly durationLabel = computed(() =>
-    this.duration() === 0
-      ? $localize`:@@inspector.bend-graph.instant:inspector.bend-graph.instant`
-      : $localize`:@@inspector.bend-graph.over:inspector.bend-graph.over ${ticksLabel(this.duration(), this.tempo())}:ticksLabel:`,
-  );
 
   protected readonly axisLabel = computed(() => {
     const reach = this.reach();

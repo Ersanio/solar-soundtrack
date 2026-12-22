@@ -1,17 +1,30 @@
-<div class="grid grid-cols-2 gap-2">
-  <amk-enum-select
-    i18n-label="@@inspector.note-picker.octave.label"
-    label="inspector.note-picker.octave.label"
-    [value]="octave()"
-    [options]="OCTAVES"
-    [disabled]="disabled()"
-    (commit)="setOctave($event)"
-  />
-  <amk-enum-select
-    [label]="label()"
-    [value]="pitch()"
-    [options]="pitches()"
-    [disabled]="disabled()"
-    (commit)="setPitch($event)"
-  />
+<div class="flex items-center gap-3">
+  <span class="text-ink shrink-0 text-xs">{{ label() }}</span>
+  <div class="ml-auto flex w-full max-w-64 gap-1.5">
+    <select
+      class="bg-inset border-edge text-ink h-7 min-w-0 flex-1 cursor-pointer rounded-md border px-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+      i18n-title="@@inspector.note-picker.octave.label"
+      title="inspector.note-picker.octave.label"
+      [disabled]="disabled()"
+      (change)="onOctave($event)"
+    >
+      @for (option of OCTAVES; track option.value) {
+        <option [value]="option.value" [selected]="option.value === octave()">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+    <select
+      class="bg-inset border-edge text-ink h-7 min-w-0 flex-1 cursor-pointer rounded-md border px-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+      [title]="label()"
+      [disabled]="disabled()"
+      (change)="onPitch($event)"
+    >
+      @for (option of pitches(); track option.value) {
+        <option [value]="option.value" [selected]="option.value === pitch()">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+  </div>
 </div>

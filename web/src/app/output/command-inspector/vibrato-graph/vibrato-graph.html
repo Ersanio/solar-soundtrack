@@ -29,17 +29,17 @@
       />
     }
 
-    <path fill="none" class="stroke-accent" stroke-width="0.5" [attr.d]="path()" />
+    <path
+      fill="none"
+      class="stroke-accent"
+      stroke-width="1.5"
+      vector-effect="non-scaling-stroke"
+      [attr.d]="path()"
+    />
   </svg>
 
-  <figcaption class="text-ink-muted mt-1 flex justify-between gap-2 font-mono text-[10px]">
-    <span i18n="@@inspector.vibrato-graph.swing" class="shrink-0"
-      >inspector.vibrato-graph.swing
-      {{
-        axis() // i18n(ph='axis')
-      }}</span
-    >
-    <span>{{ cycleLabel() }}</span>
-    <span class="shrink-0">{{ spanLabel }}</span>
+  <figcaption class="text-ink-muted mt-1 flex justify-between gap-2 text-[11px]">
+    <span>{{ axis() }}</span>
+    <span class="tabular-nums">{{ spanLabel }}</span>
   </figcaption>
 </figure>

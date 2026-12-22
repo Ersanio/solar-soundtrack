@@ -19,7 +19,9 @@ import {
 } from './slider-track';
 
 /**
- * A labelled range input that reports a drag and a commit separately.
+ * A labelled range input that reports a drag and a commit separately. Its name and what the value
+ * means stand on the left and the value on the right, over the track, as in every control of the
+ * inspector (`amk-number-field`, `amk-enum-select`, `amk-bit-toggles`).
  *
  * The separation is the whole component, and `web/CLAUDE.md` has why: `preview` fires
  * continuously and is for anything cheap and local, `commit` fires once when the
@@ -88,7 +90,7 @@ export class Slider {
    */
   readonly invert = input(false);
 
-  /** Marks under the ends of the track — `['L', 'R']` for a pan. */
+  /** Marks at the ends of the track — `['L', 'R']` for a pan. */
   readonly ends = input<readonly [string, string] | null>(null);
 
   /**
@@ -102,10 +104,13 @@ export class Slider {
    */
   readonly valueLabel = input<string | null>(null);
 
-  /** A sentence under the track, for the consequence the number does not state. */
+  /** What the value means, or why it cannot be moved, beside the name. */
   readonly note = input<string | null>(null);
 
-  /** The track and its readout on one line and no label, for a table whose column names it. */
+  /**
+   * The track and its readout on one line and no label, for a table whose column names it. The
+   * readout is `--readout` wide, 7rem unless the caller sets it.
+   */
   readonly inline = input(false, { transform: booleanAttribute });
 
   readonly preview = output<number>();
@@ -145,11 +150,6 @@ export class Slider {
   protected readonly trackImage = computed(() =>
     trackImage(trackFraction(this.trackPosition(), this.bounds()), this.origin() === 'centre'),
   );
-
-  protected readonly endLabels = computed(() => {
-    const ends = this.ends();
-    return ends ? { low: ends[0], high: ends[1] } : null;
-  });
 
   protected readonly display = computed(() =>
     readout(this.shown(), this.valueLabel(), this.signed()),

@@ -1,17 +1,13 @@
 @if (resolved(); as shape) {
-  @if (shape.note; as note) {
-    <p class="text-ink-muted pb-2 text-xs leading-relaxed">{{ note }}</p>
-  }
-
   @if (rows().length === 0) {
     <p
       i18n="@@inspector.param-table.this-command-takes-no"
-      class="text-ink-muted text-xs leading-relaxed"
+      class="text-ink-muted text-xs leading-snug"
     >
       inspector.param-table.this-command-takes-no
     </p>
   } @else {
-    <div class="flex flex-col gap-2.5">
+    <div class="flex flex-col gap-3">
       <!-- `rows()`, not `shape.rows`: the same rows with every readout re-read
            from what its control is showing rather than from the document. -->
       @for (row of rows(); track row.index) {
@@ -73,13 +69,15 @@
             }
 
             @default {
-              <div class="flex items-baseline justify-between gap-2">
-                <span class="text-ink-muted text-[11px]">{{ row.descriptor.name }}</span>
-                <span class="text-ink font-mono text-[11px] tabular-nums">{{ row.raw }}</span>
+              <div class="flex items-baseline gap-2">
+                <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                  <span class="text-ink text-xs">{{ row.descriptor.name }}</span>
+                  @if (row.note; as note) {
+                    <span class="text-ink-muted text-[11px] leading-snug">{{ note }}</span>
+                  }
+                </span>
+                <span class="text-ink shrink-0 font-mono text-xs tabular-nums">{{ row.raw }}</span>
               </div>
-              @if (row.note; as note) {
-                <span class="text-ink-muted text-[11px] leading-snug">{{ note }}</span>
-              }
             }
           }
 
@@ -87,7 +85,7 @@
                once at the top: a command can have one macro'd argument among
                three literal ones. -->
           @if (row.lockedBecause; as reason) {
-            <span class="text-ink-muted text-[11px] leading-snug italic">{{ reason }}</span>
+            <span class="text-ink-muted text-[11px] leading-snug">{{ reason }}</span>
           }
         </div>
       }
@@ -95,7 +93,7 @@
   }
 
   @if (shape.omitted > 0) {
-    <p class="text-ink-muted pt-2 text-[11px] leading-snug">
+    <p class="text-ink-muted pt-3 text-[11px] leading-snug">
       @if (shape.tail; as what) {
         <ng-container i18n="@@inspector.param-table.carries-shown-in-the">{shape.omitted, plural,
           =1 {inspector.param-table.carries-shown-in-the {{ what // i18n(ph='noun') }}}
@@ -116,5 +114,10 @@
         >
       }
     </p>
+  }
+
+  <!-- What the command does beyond its arguments, under them as in every panel. -->
+  @if (shape.note; as note) {
+    <p class="text-ink-muted pt-3 text-[11px] leading-snug first:pt-0">{{ note }}</p>
   }
 }

@@ -1,7 +1,7 @@
-<label class="flex flex-col gap-0.5">
-  <span class="text-ink-muted text-[11px]">{{ label() }}</span>
+<label class="flex items-center gap-3">
+  <span class="text-ink shrink-0 text-xs">{{ label() }}</span>
   <select
-    class="bg-inset border-edge text-ink w-full rounded-md border px-1.5 py-0.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
+    class="bg-inset border-edge text-ink ml-auto h-7 w-full max-w-64 min-w-0 cursor-pointer rounded-md border px-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40"
     [disabled]="disabled()"
     [value]="value()"
     (change)="onCommit($event)"
@@ -17,7 +17,7 @@
       <option selected [value]="value()">{{ unknownLabel() }}</option>
     }
   </select>
-  @if (note(); as text) {
-    <span class="text-ink-muted text-[11px] leading-snug">{{ text }}</span>
-  }
 </label>
+@if (note(); as text) {
+  <p class="text-ink-muted mt-0.5 text-[11px] leading-snug">{{ text }}</p>
+}
