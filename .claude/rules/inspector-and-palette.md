@@ -46,6 +46,24 @@ of its width on the part of the spectrum the filter cannot address, and push the
 that actually distinguish one filter from another into a corner. The cost is that hearing is
 logarithmic and this is not.
 
+## How a panel is laid out
+
+The command inspector's panels and the loop inspector are one design, and each is held to these:
+
+- **One grammar for a value.** The name on the left with what the number means after it, muted; the value as the song
+  writes it on the right; the track under both. `amk-slider`, `amk-number-field`, `amk-enum-select`, `amk-bit-toggles`
+  and `amk-note-picker` all draw it, so a panel passes `note` and `valueLabel` and lays out nothing itself. A value's own
+  words are short ("held", "instant"); the reason goes in the note.
+- **Each thing is said once.** The section's header names the subject (`[sectionSubject]`), and the body repeats it only
+  in the drawer below `lg`, whose header is the fold. A replacement is named once under the panel (`argLockedBecause`
+  leaves it out), and a rest shows its length and nothing more.
+- **What is changed comes first,** then what acts on it, then what is only read. An explanation of the command as a whole
+  is the panel's last line.
+- **A fact has a name.** What a note plays and what an instrument holds are `dl[amk-fact-list]` rows, never sentences one
+  under another, and a command chip carries its text from the song (`written`).
+- **Colour is for news.** A lit recess is a bit of a byte that is set. Choosing which controls are shown is a segment
+  (`ui-and-theme.md`, Toggles).
+
 ## Decisions already made
 
 Designs built or considered here and moved away from, one line each: the entry's title and the
