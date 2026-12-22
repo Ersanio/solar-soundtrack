@@ -283,3 +283,7 @@ and moved away from, with the reason. The rule carries one index line per entry.
   within a gesture, so the boundaries are still dealt once per gesture. Not a guard on the delta
   instead — it flips back at every zero crossing of a length drag, and a re-deal is a rebuild of
   every bar on screen.
+- **Each loop a card with a caption, inside one Loops section** — the section said Loop, the card in it said Loop again with
+  its text and a count of the others, and the field under that was followed by "Plays 4 times", which is the field. Nested
+  loops made boxes in boxes. A loop is a section of the sidebar, its text beside its name, innermost first, and `countNote`
+  speaks only where the number is not the whole story: the byte is one less, or none is written.

@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Button } from '../../shared/button/button';
 import { EnumSelect } from '../../shared/enum-select/enum-select';
 import { NumberField } from '../../shared/number-field/number-field';
+import { Section } from '../../shared/section/section';
 import { CommitAudition } from '../../state/commit-audition';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
@@ -37,7 +38,7 @@ import {
  */
 @Component({
   selector: 'amk-loop-inspector',
-  imports: [Button, EnumSelect, NumberField],
+  imports: [Button, EnumSelect, NumberField, Section],
   templateUrl: './loop-inspector.html',
   // It renders nothing at all for a caret outside every loop, which is most of
   // them, so it must not bring a box of its own along with it.
@@ -68,19 +69,6 @@ export class LoopInspector {
           hint: this.requests.inspectingLoop(),
         }),
   );
-
-  /** Shown in the caption row beside the heading, so the loop reads at a glance. */
-  protected readonly summary = computed(() => {
-    const loops = this.loops();
-    const first = loops[0];
-    if (!first) {
-      return '';
-    }
-
-    return loops.length > 1
-      ? $localize`:@@loops.in-more:loops.in-more ${first.written}:written: ${loops.length - 1}:count:`
-      : first.written;
-  });
 
   /**
    * All three writers go through `CommitAudition`, so the note the roll is asking

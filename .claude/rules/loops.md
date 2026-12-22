@@ -54,7 +54,8 @@ and `callVerdict` writes a `(n)m` for the nearest labelled loop above the caret.
 no loop: `loopFocus` lists the constructs round the caret across the five spellings (`LoopKind`),
 and `loopCountEdit`, `loopNameEdit` and `loopTargetEdit` choose each spelling's splice.
 `EditorRequests.inspectingLoop` only reorders that list, and only while the caret is in the body
-it names.
+it names. Each construct is an `amk-section` with its text beside its name, laid out as the command
+inspector's panels are (`inspector-and-palette.md`, How a panel is laid out).
 
 ## Decisions already made
 
@@ -122,3 +123,4 @@ entry goes there, with its line here, in the same change.
 - **Dealing the roll's marks into shift buckets from the press** — `shiftBoundaries`,
   `RollNotes.buckets`, `click`, `roll-notes.ts:select`, `onPointerUp`, `askAboutSelection`,
   `underWay`, `shownPlans`
+- **Each loop a card with a caption, inside one Loops section** — `loop-inspector.html`, `countNote`, `sectionSubject`

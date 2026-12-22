@@ -36,8 +36,8 @@ export interface LoopCountView {
   plays: number;
   min: number;
   max: number;
-  /** What the number means, beside the field. */
-  note: string;
+  /** What the number does not say by itself, beside its name. */
+  note: string | null;
   editable: boolean;
   /** Why it cannot be written, when it cannot. */
   lockedBecause: string | null;
@@ -222,24 +222,24 @@ function countView(
   };
 }
 
-function countNote(construct: LoopConstruct, plays: number | null, written: boolean): string {
+function countNote(
+  construct: LoopConstruct,
+  plays: number | null,
+  written: boolean,
+): string | null {
   if (plays === null) {
     return $localize`:@@loops.nothing-is-written-and-a:loops.nothing-is-written-and-a`;
   }
 
-  const times =
-    plays === 1
-      ? $localize`:@@loops.plays.one:loops.plays.one`
-      : $localize`:@@loops.plays.other:loops.plays.other ${plays}:plays:`;
   if (!written) {
-    return $localize`:@@loops.nothing-is-written-and-a-2:loops.nothing-is-written-and-a-2 ${times}:times:`;
+    return $localize`:@@loops.nothing-is-written-and-a-2:loops.nothing-is-written-and-a-2`;
   }
 
   // The byte and the number disagree for exactly one spelling, and a porter
   // reading the hex dump beside this needs to know which way round it is.
   return construct.count.lessOne
-    ? $localize`:@@loops.the-byte-is-one-less:loops.the-byte-is-one-less ${times}:times:`
-    : times;
+    ? $localize`:@@loops.the-byte-is-one-less:loops.the-byte-is-one-less`
+    : null;
 }
 
 function countWarning(
