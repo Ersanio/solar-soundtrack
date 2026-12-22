@@ -101,3 +101,5 @@ A new entry goes there, with its line here, in the same change.
 - **A value's reading on a line of its own under the track** — `amk-slider`, `note`, `valueLabel`, `endLabels`
 - **`y`'s surround as two dropdowns** — `pan-command`, `setSurround`, `amk-bit-toggles`
 - **The subject as a title in the panel's body** — `sectionSubject`, `command-inspector.html`, `argLockedBecause`
+- **What a note plays as sentences, over chips that name a command and not its value** — `NoteCommand.facts`,
+  `CommandChip.written`, `amk-fact-list`

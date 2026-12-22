@@ -233,3 +233,7 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **The subject as a title in the panel's body** — under a header reading Inspector came a second line with the command and
   its name, and for a loop a third saying the caret was on one. The header has the room. The drawer keeps the line in its
   body, since its header is the fold and has to read the same whatever is selected.
+- **What a note plays as sentences, over chips that name a command and not its value** — "Vibrato peaks at…", "Plays at…"
+  and the rest stood one under another, each to be read through to learn which it was, and a chip said Volume without
+  saying `v220`, so finding which volume was in force took a click that moved the caret off the note. The rows are named
+  and the chips quote the song. The note's length leads, being what there is to change.

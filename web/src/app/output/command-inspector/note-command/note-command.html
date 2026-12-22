@@ -1,19 +1,29 @@
-@if (unavailable(); as why) {
-  <p class="text-ink-muted text-xs leading-relaxed">{{ why }}</p>
-} @else {
-  <div class="flex flex-col gap-2">
-    @for (group of groups(); track group.key) {
-      <div class="flex flex-col gap-1">
-        <div class="flex items-baseline justify-between gap-3">
-          <span class="text-ink-muted text-xs font-semibold tracking-wide uppercase">
-            {{ group.title }}
-          </span>
-          @if (group.pass; as pass) {
-            <span class="text-ink-muted font-mono text-xs">{{ pass }}</span>
-          }
-        </div>
+<amk-note-length [command]="command()" [pass]="pass()" />
 
-        <div class="flex flex-wrap gap-1">
+@if (silent()) {
+  <!-- Its length is all there is. -->
+} @else if (unavailable(); as why) {
+  <p class="text-ink-muted text-[11px] leading-snug">{{ why }}</p>
+} @else {
+  <div class="flex flex-col gap-1.5">
+    <div class="flex items-baseline justify-between gap-3">
+      <h3
+        i18n="@@inspector.note.commands"
+        class="text-ink-muted text-[11px] font-semibold tracking-wide uppercase"
+      >
+        inspector.note.commands
+      </h3>
+      @if (whichPass(); as pass) {
+        <span class="text-ink-muted text-[11px] tabular-nums">{{ pass }}</span>
+      }
+    </div>
+
+    @for (group of groups(); track group.key) {
+      <div class="flex items-start gap-3">
+        <span class="text-ink-muted w-18 shrink-0 pt-1.5 text-[11px] leading-snug">{{
+          group.title
+        }}</span>
+        <div class="flex min-w-0 flex-1 flex-wrap gap-1">
           @for (each of group.chips; track each.key) {
             <amk-command-chip
               [icon]="each.icon"
@@ -21,19 +31,28 @@
               [blurb]="each.blurb"
               [span]="each.span"
             />
-          } @empty {
-            <span class="text-ink-muted text-xs">{{ group.nothing }}</span>
           }
         </div>
       </div>
+    } @empty {
+      <p
+        i18n="@@inspector.note.nothing-but-the-note-itself"
+        class="text-ink-muted text-[11px] leading-snug"
+      >
+        inspector.note.nothing-but-the-note-itself
+      </p>
     }
   </div>
-}
 
-<div class="flex flex-col gap-2.5">
-  <amk-note-length [command]="command()" [pass]="pass()" />
-
-  @for (line of readouts(); track $index) {
-    <span class="text-ink-muted text-[11px] leading-snug">{{ line }}</span>
+  @if (facts().length > 0) {
+    <div class="flex flex-col gap-1.5">
+      <h3
+        i18n="@@inspector.note.how-it-plays"
+        class="text-ink-muted text-[11px] font-semibold tracking-wide uppercase"
+      >
+        inspector.note.how-it-plays
+      </h3>
+      <dl amk-fact-list [facts]="facts()"></dl>
+    </div>
   }
-</div>
+}

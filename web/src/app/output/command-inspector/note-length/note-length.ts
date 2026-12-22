@@ -9,8 +9,8 @@ import { EditorStore } from '../../../state/editor-store';
 import { hex2 } from '../../../util/format';
 import { dragPreview } from '../commands/preview';
 import {
-  READS_THE_DEFAULT,
   type NoteLengthRow,
+  FROM_L,
   noteLengthEdit,
   noteLengthLabel,
   noteLengthRows,
@@ -20,7 +20,7 @@ import {
 interface Shown extends NoteLengthRow {
   /** `1/8`, on the track. */
   readonly valueLabel: string | null;
-  /** `1/8 · an eighth note · 24 ticks`, under it. */
+  /** `an eighth note · 24 ticks`, beside its name, and why it is locked or where it comes from. */
   readonly note: string | null;
   /** What the segment plays for at the value the slider is showing. */
   readonly shownTicks: number;
@@ -52,8 +52,6 @@ export class NoteLength {
 
   private readonly drag = dragPreview(this.command);
 
-  protected readonly READS_THE_DEFAULT = READS_THE_DEFAULT;
-
   protected readonly TICKS_PER_WHOLE = TICKS_PER_WHOLE;
 
   protected readonly rows = computed<readonly Shown[]>(() => {
@@ -76,20 +74,23 @@ export class NoteLength {
       return {
         ...row,
         valueLabel: `1/${shown}`,
-        note: noteLengthLabel(segment, shown),
+        note: [noteLengthLabel(segment, shown), row.lockedBecause ?? (row.written ? null : FROM_L)]
+          .filter((part) => part !== null)
+          .join(' · '),
         shownTicks: noteLengthTicks(segment, shown),
       };
     });
   });
 
   /**
-   * How much of the note sounds before the driver keys it off, under its `q`.
+   * How much of the note sounds before the driver keys it off, under its `q`, which the note
+   * inspector lists with the rest of what it plays.
    *
    * The walk's own figure for the length as written. While a slider is dragged it is the same
    * arithmetic, `noteSoundingTicks`, over the length being dragged to: priced on the whole note,
    * which is where a `^` rewound in front of a `$DD` can leave it a tick out until the release.
    */
-  protected readonly sounding = computed(() => {
+  readonly sounding = computed(() => {
     const note = this.pass();
     const q = note?.state.quantization ?? null;
     if (note === null || q === null) {

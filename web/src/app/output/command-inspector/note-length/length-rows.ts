@@ -41,15 +41,13 @@ export interface NoteLengthRow {
   stops: readonly number[] | null;
 }
 
-/** Said under a row whose digits are not in the document. */
-export const READS_THE_DEFAULT = $localize`:@@inspector.note-length.this-note-takes-its-length:inspector.note-length.this-note-takes-its-length`;
+/** Said of a row whose digits are not in the document: moving it writes them on the note. */
+export const FROM_L = $localize`:@@inspector.note-length.from-the-l:inspector.note-length.from-the-l`;
 
-/** The reading beside the track — `1/4 · a quarter note · 48 ticks`. */
+/** The reading beside the name — `a quarter note · 48 ticks`; the `1/4` is the value itself. */
 export function noteLengthLabel(segment: NoteLengthSegment, denominator: number): string {
   const ticks = noteLengthTicks(segment, denominator);
-  return [`1/${denominator}`, noteLengthName(ticks), tickCount(ticks)]
-    .filter((part) => part !== null)
-    .join(' · ');
+  return [noteLengthName(ticks), tickCount(ticks)].filter((part) => part !== null).join(' · ');
 }
 
 /**

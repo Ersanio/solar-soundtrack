@@ -1,9 +1,0 @@
-@for (fact of facts(); track fact.label) {
-  <dt class="text-ink-muted">{{ fact.label }}</dt>
-  <dd class="text-ink min-w-0 break-words">
-    {{ fact.value }}
-    @if (fact.detail; as detail) {
-      <span class="text-ink-muted block text-[11px] leading-snug">{{ detail }}</span>
-    }
-  </dd>
-}

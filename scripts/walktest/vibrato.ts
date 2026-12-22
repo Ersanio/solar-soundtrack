@@ -108,33 +108,24 @@ section("the note inspector names the notes a vibrato swings between");
 
 	// `$F2` is 510 256ths either way, two semitones less two: a hair flat of the note at the top and
 	// sharp of it at the bottom.
-	check(
-		"$F2 is two semitones, each end a cent short",
-		...said("$DE $00 $10 $F2 o4 c4", "Vibrato peaks at o4 d −1¢ and dips to o3 a+ +1¢"),
-	);
+	check("$F2 is two semitones, each end a cent short", ...said("$DE $00 $10 $F2 o4 c4", "o4 d −1¢ to o3 a+ +1¢"));
 	check(
 		"$40 is a quarter of one, which names the note itself",
-		...said("$DE $00 $10 $40 o4 c4", "Vibrato peaks at o4 c +25¢ and dips to o4 c −25¢"),
+		...said("$DE $00 $10 $40 o4 c4", "o4 c +25¢ to o4 c −25¢"),
 	);
-	check(
-		"$FF is fifteen, six cents short",
-		...said("$DE $00 $10 $FF o4 c4", "Vibrato peaks at o5 d+ −6¢ and dips to o2 a +6¢"),
-	);
-	check(
-		"half a semitone reads the same either way",
-		...said("$DE $00 $10 $81 o4 c4", "Vibrato peaks at o4 c +50¢ and dips to o4 c −50¢"),
-	);
+	check("$FF is fifteen, six cents short", ...said("$DE $00 $10 $FF o4 c4", "o5 d+ −6¢ to o2 a +6¢"));
+	check("half a semitone reads the same either way", ...said("$DE $00 $10 $81 o4 c4", "o4 c +50¢ to o4 c −50¢"));
 	check(
 		"from the pitch written, not the byte @2 made of it",
-		...said("@2 $DE $00 $10 $F2 o5 g4", "Vibrato peaks at o5 a −1¢ and dips to o5 f +1¢"),
+		...said("@2 $DE $00 $10 $F2 o5 g4", "o5 a −1¢ to o5 f +1¢"),
 	);
 	check(
 		"a note that keys off inside the delay plays steady",
-		...said("$DE $30 $10 $F2 o4 c8", "Keys off before the vibrato's 48-tick delay runs out, so it plays steady"),
+		...said("$DE $30 $10 $F2 o4 c8", "steady: keys off before its 48-tick delay runs out"),
 	);
 	check(
 		"and one that keys off before a delay of 0 is up",
-		...said("$DE $00 $10 $F2 o4 c=2", "Keys off before the vibrato starts, so it plays steady"),
+		...said("$DE $00 $10 $F2 o4 c=2", "steady: keys off before it starts"),
 	);
 	// A rate of 0 is SST0610's, on the command that writes it.
 	check("nothing at a rate of 0", ...said("$DE $00 $00 $F2 o4 c4", null));

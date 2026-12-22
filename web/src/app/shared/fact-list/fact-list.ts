@@ -7,11 +7,14 @@ export interface Fact {
   detail?: string | null;
 }
 
-/** What a file is, as names and values: its format, its tags, how much is in it. */
+/**
+ * Facts as names and values, for what is read and not changed: a file's tags, a note's sound, an
+ * instrument's bytes. What the value alone does not say follows it, muted.
+ */
 @Component({
   selector: 'dl[amk-fact-list]',
   templateUrl: './fact-list.html',
-  host: { class: 'grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-3 py-2.5 text-xs' },
+  host: { class: 'grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs leading-snug' },
 })
 export class FactList {
   readonly facts = input.required<readonly Fact[]>();

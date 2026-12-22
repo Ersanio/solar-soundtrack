@@ -95,7 +95,7 @@ The three song dialogs and the Samples page's Import are one design, and each is
   Import cannot be pressed beside Import (`import-outcome/`). No sentence stands on the dialog's ground by itself.
 - **One layout.** `amk-modal`'s `xl`: the preview over everything, the lists on the left, the settings on the
   right as the app's sidebar is, and the footer. What they share is in `import-dialog/`: `import-player/`,
-  `channel-slots/`, `channel-chip/`, `keep-grid/`, `import-notes/`, `import-outcome/`, `fact-list/`.
+  `channel-slots/`, `channel-chip/`, `keep-grid/`, `import-notes/`, `import-outcome/`.
 - **Colour is for news.** A kept row is a tick and its channel's chip. Yellow is something the import changed,
   and red is what stops it.
 - **The choice first.** What the porter decides on is never cut off; what is only read is muted, and what cannot

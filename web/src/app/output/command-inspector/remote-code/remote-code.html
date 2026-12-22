@@ -1,5 +1,5 @@
 @if (call(); as shown) {
-  <div class="flex flex-col gap-2.5">
+  <div class="flex flex-col gap-3">
     <amk-enum-select
       i18n-label="@@inspector.remote-code.type.label"
       label="inspector.remote-code.type.label"
@@ -25,14 +25,15 @@
     }
 
     <div class="flex flex-col gap-1">
-      <span
+      <h3
         i18n="@@inspector.remote-code.what-runs"
-        class="text-ink-muted text-xs font-semibold tracking-wide uppercase"
-        >inspector.remote-code.what-runs
+        class="text-ink-muted text-[11px] font-semibold tracking-wide uppercase"
+      >
+        inspector.remote-code.what-runs
         {{
           shown.name // i18n(ph='name')
-        }}</span
-      >
+        }}
+      </h3>
       @if (shown.runsNothing; as nothing) {
         <span class="text-ink-muted text-xs">{{ nothing }}</span>
       } @else {

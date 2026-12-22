@@ -47,7 +47,7 @@ import {
 } from '../import-dialog/import-candidate';
 import { ChannelChip } from '../import-dialog/channel-chip/channel-chip';
 import { ChannelSlots } from '../import-dialog/channel-slots/channel-slots';
-import { type Fact, FactList } from '../import-dialog/fact-list/fact-list';
+import { type Fact, FactList } from '../../shared/fact-list/fact-list';
 import { ImportNotes } from '../import-dialog/import-notes/import-notes';
 import { ImportOutcome } from '../import-dialog/import-outcome/import-outcome';
 import { ImportPlayer } from '../import-dialog/import-player/import-player';

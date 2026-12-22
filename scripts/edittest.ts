@@ -469,12 +469,12 @@ section("a note's length is written onto the note, whatever it was written as");
 	const plainSegment = noteIn("#amk 2\n#0 c4\n", "c4").noteLength![0];
 	check(
 		"the reading names the value, the note and the ticks",
-		noteLengthLabel(plainSegment, 4) === "1/4 · a quarter note · 48 ticks",
+		noteLengthLabel(plainSegment, 4) === "a quarter note · 48 ticks",
 		noteLengthLabel(plainSegment, 4),
 	);
 	check(
 		"and follows the value being dragged rather than the one written",
-		noteLengthLabel(plainSegment, 8) === "1/8 · an eighth note · 24 ticks",
+		noteLengthLabel(plainSegment, 8) === "an eighth note · 24 ticks",
 		noteLengthLabel(plainSegment, 8),
 	);
 }

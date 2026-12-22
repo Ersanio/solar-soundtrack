@@ -707,12 +707,6 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `channel-slots.ts` — AddmusicK's eight channels, the ones the import fills in their own colours and the rest empty, so the limit is seen filling up beside the list that fills it.
 
-## web/src/app/editor/import-dialog/fact-list
-
-**Rules:** `import.md`
-
-- `fact-list.ts` — What a file is, as names and values: its format, its tags, how much is in it.
-
 ## web/src/app/editor/import-dialog
 
 **Rules:** `import.md`
@@ -1178,7 +1172,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `inspector-and-palette.md`
 
-- `command-chip.ts` — A command drawn as the palette draws it, which goes to that command in the source: the note inspector's commands in force, and what a remote call runs.
+- `command-chip.ts` — A command drawn as the palette draws it, with its text as the song has it, which goes to that command in the source: the note inspector's commands in force, and what a remote call runs.
 
 ## web/src/app/output/command-inspector
 
@@ -1256,7 +1250,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `inspector-and-palette.md`
 
-- `length-rows.ts` — The reading beside the track — `1/4 · a quarter note · 48 ticks`.
+- `length-rows.ts` — The reading beside the name — `a quarter note · 48 ticks`; the `1/4` is the value itself.
 - `note-length.ts` — How long a note is, one control per length segment.
 
 ## web/src/app/output/command-inspector/note-picker
@@ -1392,6 +1386,12 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `ui-and-theme.md`
 
 - `enum-select.ts` — A native `<select>` over a named set of byte values.
+
+## web/src/app/shared/fact-list
+
+**Rules:** `ui-and-theme.md`
+
+- `fact-list.ts` — Facts as names and values, for what is read and not changed: a file's tags, a note's sound, an instrument's bytes.
 
 ## web/src/app/shared/icons
 
