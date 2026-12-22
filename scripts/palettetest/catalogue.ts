@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { tokenize } from "@amk/tokens";
 import { formAvailability } from "@amk/tokens/commands/availability";
 import { commandHazards } from "@amk/tokens/command-hazards";
-import { ENTRIES, OFFERED, resolveEntry } from "../../web/src/app/editor/command-palette/catalog";
+import {
+	ENTRIES,
+	OFFERED,
+	OFFERED_BY_KEY,
+	resolveEntry,
+	SHELVES,
+} from "../../web/src/app/editor/command-palette/catalog";
 import { GLYPH_NAMES } from "../../web/src/app/editor/command-palette/command-icon";
 import { check, section } from "../harness";
 import { DIALECTS, probe, SVG_TAGS, hex, resolveAll, capitalised, SUPERSEDED } from "./support";
@@ -123,8 +129,17 @@ section("catalogue");
 	check("and every element carries the svg: prefix", bare.length === 0, [...new Set(bare)].join(", "));
 
 	const entries = resolveAll(DIALECTS[2].target, false);
-	const unused = GLYPH_NAMES.filter((glyph) => !entries.some((entry) => entry.icon === glyph));
-	check("every glyph is used by an entry", unused.length === 0, unused.join(", "));
+	const used = new Set([...entries, ...SHELVES].map((each) => each.icon));
+	const unused = GLYPH_NAMES.filter((glyph) => !used.has(glyph));
+	check("every glyph is used by an entry or a category", unused.length === 0, unused.join(", "));
+
+	// The key is what a favorite is stored as, and the inspector names the two
+	// remote forms by theirs, no `Command` standing for either.
+	check("every button has a key of its own", OFFERED_BY_KEY.size === OFFERED.length);
+	check(
+		"and the remote call and reset have the keys the inspector stars them by",
+		OFFERED_BY_KEY.has("text:(!n,") && OFFERED_BY_KEY.has("text:(!!n)"),
+	);
 
 	// Two buttons that say the same thing. The face is an icon and the name is all
 	// a search result has, so no two entries may share a label — `VCMD_NAMES`

@@ -58,8 +58,8 @@ const INDICATOR_OFF = 'text-ink-muted hover:not-disabled:text-ink';
  * `(click)` itself. `tone="danger"` lights it red rather than in `--color-lit`,
  * for an armed Record.
  *
- * The `segment` variant is for a set of which exactly one is selected — the
- * palettes' categories — and it is told from a plain toggle on purpose: a
+ * The `segment` variant is for a set of which exactly one is selected — ADSR
+ * or GAIN — and it is told from a plain toggle on purpose: a
  * filter that picks which buttons are shown must not look like the buttons it
  * shows. Segments go in a track the caller draws:
  *

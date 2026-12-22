@@ -42,22 +42,57 @@ export interface TextRange {
   end: number;
 }
 
-export interface CategoryDef {
-  id: Category;
+/** What the bar can open: a category of the catalogue, or the porter's own pick from all of them. */
+export type Shelf = Category | 'favorites';
+
+export interface CategoryDef<Id extends Shelf = Category> {
+  id: Id;
   label: string;
+  icon: CommandGlyph;
 }
 
 export const CATEGORIES: readonly CategoryDef[] = [
-  { id: 'notes', label: $localize`:@@palette.category.notes:palette.category.notes` },
-  { id: 'volume', label: $localize`:@@palette.category.volume:palette.category.volume` },
-  { id: 'pitch', label: $localize`:@@palette.category.pitch:palette.category.pitch` },
+  {
+    id: 'notes',
+    label: $localize`:@@palette.category.notes:palette.category.notes`,
+    icon: 'beamed',
+  },
+  {
+    id: 'volume',
+    label: $localize`:@@palette.category.volume:palette.category.volume`,
+    icon: 'speaker',
+  },
+  {
+    id: 'pitch',
+    label: $localize`:@@palette.category.pitch:palette.category.pitch`,
+    icon: 'pitchLevels',
+  },
   {
     id: 'instrument',
     label: $localize`:@@palette.category.instrument:palette.category.instrument`,
+    icon: 'keys',
   },
-  { id: 'echo', label: $localize`:@@palette.category.echo:palette.category.echo` },
-  { id: 'loops', label: $localize`:@@palette.category.loops:palette.category.loops` },
-  { id: 'misc', label: $localize`:@@palette.category.misc:palette.category.misc` },
+  {
+    id: 'echo',
+    label: $localize`:@@palette.category.echo:palette.category.echo`,
+    icon: 'echoRings',
+  },
+  {
+    id: 'loops',
+    label: $localize`:@@palette.category.loops:palette.category.loops`,
+    icon: 'cycle',
+  },
+  { id: 'misc', label: $localize`:@@palette.category.misc:palette.category.misc`, icon: 'more' },
+];
+
+/** Every shelf on the bar, the porter's own first. */
+export const SHELVES: readonly CategoryDef<Shelf>[] = [
+  {
+    id: 'favorites',
+    label: $localize`:@@palette.category.favorites:palette.category.favorites`,
+    icon: 'star',
+  },
+  ...CATEGORIES,
 ];
 
 /** What a command is called on a plate joined to the one before it, whose name says the rest. */
@@ -658,6 +693,24 @@ export const ENTRIES: readonly Entry[] = [
  */
 export const OFFERED: readonly Entry[] = ENTRIES.filter((entry) => entry.withheld !== true);
 /** One button, resolved against the dialect in force where it would land. */
+/**
+ * An entry's name for itself, the same in every dialect. It is stored, for a favorite.
+ *
+ * Two buttons can write one byte — `$ED`'s ADSR and GAIN do — so the byte alone is not a key.
+ */
+export function entryKey(entry: Entry): string {
+  if (entry.kind !== 'hex') {
+    return `text:${entry.id}`;
+  }
+
+  return entry.id === undefined ? `hex:${entry.vcmd}` : `hex:${entry.vcmd}:${entry.id}`;
+}
+
+/** What the bar has a button for, by key. */
+export const OFFERED_BY_KEY: ReadonlyMap<string, Entry> = new Map(
+  OFFERED.map((entry) => [entryKey(entry), entry]),
+);
+
 export interface ResolvedEntry {
   key: string;
   /** The byte it writes, for a hex entry. `palettetest` counts coverage off this. */
@@ -821,7 +874,7 @@ export function resolveEntry(
     const call = entry.calls === undefined ? undefined : place.call;
 
     return {
-      key: `text:${entry.id}`,
+      key: entryKey(entry),
       vcmd: swap?.vcmd,
       writes: entry.writes,
       icon: entry.icon,
@@ -854,9 +907,7 @@ export function resolveEntry(
   const label = capitalise(entry.label ?? named);
 
   return {
-    // Two buttons can write one byte — `$ED`'s ADSR and GAIN do — so the byte
-    // alone is not a key.
-    key: entry.id === undefined ? `hex:${entry.vcmd}` : `hex:${entry.vcmd}:${entry.id}`,
+    key: entryKey(entry),
     vcmd: entry.vcmd,
     icon: entry.icon,
     label,

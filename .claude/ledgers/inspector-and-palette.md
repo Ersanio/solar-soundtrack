@@ -255,3 +255,8 @@ considered there and moved away from, with the reason. The rule carries one inde
   errand: the button knew the command and sent the porter elsewhere for it. It opens the command, as the chip does, and
   writes nothing, so a note still cannot be given the same command twice. It keeps its place and its size, with a light in its
   corner, which is what the greying was for: the strip is the same shape for every note.
+- **The categories as segments over rows of plates, with an All** — a segmented track, the line beside it, and under both a
+  strip of raised plates, all on the toolbar's own `bg-raised`, so the palette read as buttons floating in the chrome. A
+  sunk tray under the plates and plates in `--color-control` were each built and turned down by the author. It is one dark
+  bar of flat labels, in which a category gives way to its commands. All went with the segments: the bar shows one
+  category's commands, and finding a command across them is what the search is for.

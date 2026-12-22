@@ -1,7 +1,7 @@
 # The editor
 
 The Angular application. Everything it compiles, assembles and plays lives in `../packages`; what is
-here is the UI, the sixteen state services, and the adapters that join CodeMirror and Web Audio to
+here is the UI, the seventeen state services, and the adapters that join CodeMirror and Web Audio to
 framework-free code.
 
 Run everything from the repository root, not from here. `npm start`, `npm run build` and
@@ -37,7 +37,7 @@ stay true of `EditorStore` and the write-back path is `.claude/rules/state-and-e
 
 | Path                    | What it is                                                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `src/app/state/`        | Sixteen `@Service()` singletons in dependency order, and the transport's clock                                        |
+| `src/app/state/`        | Seventeen `@Service()` singletons in dependency order, and the transport's clock                                      |
 | `src/app/editor/`       | The editor pane and its chrome: top bar, transport, ARAM meter, mixer, palette, CodeMirror adapter                    |
 | `src/app/editor/views/` | What the pane's tabs switch between: source, sample library, piano roll, tracker, Song Inspector, Audio Visualization |
 | `src/app/output/`       | The sidebar: the command and loop inspectors, the ARAM budget, the hex dump, diagnostics                              |

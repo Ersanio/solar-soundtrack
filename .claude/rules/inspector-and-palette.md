@@ -49,14 +49,23 @@ logarithmic and this is not.
 
 ## How the palette is laid out
 
-- **It says where a click goes.** The line beside the categories names the note a command goes in front of, or the cursor, or
+- **One bar, one category at a time.** Favorites and seven categories on `bg-inset`, each a glyph, a name and a chevron. A press fades the
+  others out, glides the pressed one to the left end and sweeps its commands in from the left; a second press puts it all
+  back. The layout changes in one step between the two halves (`toggle`), and `palette-motion.ts` animates from where things
+  stood, so nothing waits on a width; `prefers-reduced-motion` skips to the end. The open one is stored
+  (`solar-soundtrack.palette-filter`), `none` for the bar. The bar's right end is left for a command search.
+- **Favorites come first.** `SHELVES` is that and then `CATEGORIES`. The star at the right of the inspector's title
+  (`favoriteKey`) stars the palette entry `glyphOf` reads the command as, and `state/favorites.ts` stores its `entryKey`, so a
+  key is never renamed. A favorite stands alone under its whole name, in the order starred. What has no button has no star:
+  a note, an `#instruments` entry, a withheld byte; nor has a loop, whose panel is `amk-loop-inspector`.
+- **It says where a click goes.** The line under the bar names the note a command goes in front of, or the cursor, or
   the held note, until the pointer is on a button; then it is that command as written, its name, and what it does or why it
   cannot (`readout`, `landingNote`, `landingText`). With nothing to write to, the reason is there without a hover.
 - **A family is one housing.** A catalogue entry with `joined` stands beside the one before it under that shorter name: Volume,
   then Fade. The readout has the name in full, and `palettetest` holds a joined entry to following its family.
-- **Nothing moves.** The line is two lines tall whatever it says, so every message has to fit two lines of 30rem, and a
-  category is one row at a laptop's width. All is a row to a category, and takes half the view at most before it scrolls.
-- **A plate's one mark is news.** The light is a command the note has already. Yellow is a dead button's reason, read off the
+- **Nothing moves the song.** The line is one line tall, or two in a pane under 60rem, whatever it says, and a category is
+  one row at a laptop's width.
+- **A command's one mark is news.** The light is a command the note has already. Yellow is a dead button's reason, read off the
   line and never worn by the button.
 
 ## How a panel is laid out
@@ -139,3 +148,4 @@ A new entry goes there, with its line here, in the same change.
 - **Every command a button of its own, in one unbroken strip** — `joined`, `JOINED`, `amk-button-group`, `WIDE`
 - **A line under the strip asking for a hover, and the dialect as an amber chip** — `readout`, `landingText`, `dialectText`
 - **A command the note already sets greyed out** — `definedEntries`, `DEFINED_CLASS`, `press`
+- **The categories as segments over rows of plates, with an All** — `amk-toggle`, `plate`, `well`, `palette-motion.ts`

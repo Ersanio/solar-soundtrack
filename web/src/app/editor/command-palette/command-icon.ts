@@ -65,6 +65,13 @@ export const GLYPH_NAMES = [
   'chip',
   'chipWrite',
   'chipSend',
+  // The categories that no one command's glyph speaks for
+  'star',
+  'beamed',
+  'pitchLevels',
+  'echoRings',
+  'cycle',
+  'more',
 ] as const;
 
 export type CommandGlyph = (typeof GLYPH_NAMES)[number];

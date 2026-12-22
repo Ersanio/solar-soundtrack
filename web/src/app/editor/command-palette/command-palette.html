@@ -1,86 +1,95 @@
-<!-- The categories, and beside them the one line that talks: where a click goes, or what the command
-     under the pointer does. Two lines tall whatever it says, so nothing under it moves. -->
-<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-  <!-- A segmented track: one category is showing, and picking another is not
-       an action on the song, where every button under it is. -->
-  <div class="well inline-flex flex-wrap items-center gap-0.5 rounded-sm p-0.5">
-    @for (chip of chips(); track chip.id) {
-      <button amk-toggle variant="segment" [pressed]="chip.selected" (click)="filter.set(chip.id)">
-        {{ chip.label }}
+<div class="flex min-h-8 items-start gap-1">
+  <div class="flex min-w-0 flex-wrap items-center gap-1" [class.shrink-0]="open() !== null">
+    @for (category of categories(); track category.id) {
+      <button
+        #pill
+        type="button"
+        data-category
+        [class]="categoryClass"
+        [class.bg-raised]="category.id === open()"
+        [class.hover:bg-raised]="category.id !== open()"
+        (click)="toggle(category.id, pill)"
+      >
+        <svg amk-glyph width="16" height="16" [name]="category.icon"></svg>
+        {{ category.label }}
+        <!-- Down for more to come, and toward the commands once they are out. -->
+        <amk-icon-chevron-down
+          class="text-ink-muted transition-transform duration-200"
+          [class.-rotate-90]="category.id === open()"
+        />
       </button>
     }
   </div>
 
-  <div class="flex h-8 min-w-0 flex-1 basis-120 items-center text-xs leading-4">
-    @if (readout(); as said) {
-      <p class="line-clamp-2">
-        <code class="text-accent mr-1.5 font-mono">{{ said.code }}</code>
-        <span class="text-ink mr-1.5 font-semibold">{{ said.label }}</span>
-        <span [class]="said.refused ? 'text-warn' : 'text-ink-muted'">{{ said.text }}</span>
-      </p>
-    } @else {
-      <!-- Parted by dots and not by full stops, since a dotted note ends in one of its own. -->
-      <p class="text-ink-muted line-clamp-2">
-        @if (landingNote(); as note) {
-          <span i18n="@@palette.goes.before"
-            >palette.goes.before
-            <code class="text-ink font-mono">{{
-              note // i18n(ph='note')
-            }}</code></span
-          >
-        } @else {
-          <span [class.text-ink]="unavailable()">{{ landingText() }}</span>
-        }
-        @if (wraps()) {
-          <span i18n="@@palette.goes.round" class="before:mx-1.5 before:content-['·']"
-            >palette.goes.round</span
-          >
-        }
-        @if (!unavailable()) {
-          <span class="before:mx-1.5 before:content-['·']">{{ dialectText() }}</span>
-        }
-      </p>
-    }
-  </div>
-</div>
-
-<!-- `mouseleave` on the block rather than each button, so crossing the gap
-     between two of them does not blank the line and fill it again. Under All the
-     four short categories stand two to a line where there is room for both, and
-     in a window too low for all of them they scroll rather than cover the song. -->
-<div class="@container min-h-0 overflow-y-auto">
-  <div
-    class="grid items-start gap-x-6 gap-y-1 @min-[69rem]:grid-cols-[auto_1fr]"
-    (mouseleave)="hovered.set(null)"
-  >
-    @for (row of rows(); track row.id) {
-      <div class="flex min-w-0 items-start gap-2" [class.col-span-full]="row.wide">
-        @if (row.label; as label) {
-          <span class="text-ink-muted w-14 shrink-0 text-[11px] leading-7">{{ label }}</span>
-        }
-        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-          @for (family of row.families; track family[0].key) {
-            <amk-button-group>
-              @for (entry of family; track entry.key) {
-                <button
-                  type="button"
-                  [class]="entry.command ? definedClass : entryClass"
-                  [disabled]="entry.disabled"
-                  (click)="press(entry)"
-                  (mouseenter)="hovered.set(entry.key)"
-                  (focus)="hovered.set(entry.key)"
-                >
-                  <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
-                  {{ entry.face }}
-                  @if (entry.command) {
-                    <span class="led led-on absolute top-0.5 right-0.5 size-1.5"></span>
-                  }
-                </button>
+  @if (open() !== null) {
+    <!-- `mouseleave` on the block rather than each button, so crossing the gap
+         between two of them does not blank the line and fill it again. -->
+    <div
+      class="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5 pl-1"
+      (mouseleave)="hovered.set(null)"
+    >
+      @for (family of families(); track family[0].key) {
+        <div data-family class="bg-raised/60 inline-flex shrink-0 rounded-full">
+          @for (entry of family; track entry.key) {
+            <button
+              type="button"
+              [class]="entryClass"
+              [disabled]="entry.disabled"
+              (click)="press(entry)"
+              (mouseenter)="hovered.set(entry.key)"
+              (focus)="hovered.set(entry.key)"
+            >
+              <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
+              {{ entry.face }}
+              @if (entry.command) {
+                <span class="led led-on absolute top-0.5 right-1.5 size-1.5"></span>
               }
-            </amk-button-group>
+            </button>
           }
         </div>
-      </div>
-    }
-  </div>
+      } @empty {
+        <p
+          data-family
+          i18n="@@palette.favorites.empty"
+          class="text-ink-muted px-2 text-xs leading-4"
+        >
+          palette.favorites.empty
+        </p>
+      }
+    </div>
+  }
+</div>
+
+<!-- The one line that talks: where a click goes, or what the command under the pointer does. As
+     tall whatever it says, so nothing under it moves. -->
+<div class="flex h-8 items-start px-3 text-xs leading-4 @min-[60rem]:h-4">
+  @if (readout(); as said) {
+    <p class="line-clamp-2">
+      <code class="text-accent mr-1.5 font-mono">{{ said.code }}</code>
+      <span class="text-ink mr-1.5 font-semibold">{{ said.label }}</span>
+      <span [class]="said.refused ? 'text-warn' : 'text-ink-muted'">{{ said.text }}</span>
+    </p>
+  } @else {
+    <!-- Parted by dots and not by full stops, since a dotted note ends in one of its own. -->
+    <p class="text-ink-muted line-clamp-2">
+      @if (landingNote(); as note) {
+        <span i18n="@@palette.goes.before"
+          >palette.goes.before
+          <code class="text-ink font-mono">{{
+            note // i18n(ph='note')
+          }}</code></span
+        >
+      } @else {
+        <span [class.text-ink]="unavailable()">{{ landingText() }}</span>
+      }
+      @if (wraps()) {
+        <span i18n="@@palette.goes.round" class="before:mx-1.5 before:content-['·']"
+          >palette.goes.round</span
+        >
+      }
+      @if (!unavailable()) {
+        <span class="before:mx-1.5 before:content-['·']">{{ dialectText() }}</span>
+      }
+    </p>
+  }
 </div>

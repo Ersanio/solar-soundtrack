@@ -1,11 +1,14 @@
 /** The command palette: a button per catalogue entry, which writes that command in front of the selected note, or at the caret. */
 
 import {
+  afterNextRender,
   booleanAttribute,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   signal,
 } from '@angular/core';
@@ -15,20 +18,20 @@ import type { Command } from '@amk/tokens';
 import { loopAt } from '@amk/tokens/commands/loops';
 import { channelsBeginAt, hasDialectMarker, songTarget } from '@amk/tokens/dialect';
 import { insertAt, padAround } from '@amk/tokens/edits';
-import { BUTTON_BASE, BUTTON_SIZES } from '../../shared/button/button';
-import { ButtonGroup } from '../../shared/button-group/button-group';
-import { Toggle } from '../../shared/toggle/toggle';
+import { IconChevronDown } from '../../shared/icons/icon-chevron-down';
 import { EditorRequests, type MidNote } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
+import { Favorites } from '../../state/favorites';
 import { unitStartBefore } from '../views/piano-roll/roll-strip';
 import { midNoteBendEdit, midNoteEdit } from '../views/piano-roll/roll-mid-note';
 import {
-  CATEGORIES,
   type CaretPlace,
-  type Category,
   OFFERED,
+  OFFERED_BY_KEY,
   type ResolvedEntry,
   resolveEntry,
+  type Shelf,
+  SHELVES,
 } from './catalog';
 import { CommandIcon } from './command-icon';
 import {
@@ -43,23 +46,22 @@ import {
 } from './loop-wrap';
 import { midNoteEffect } from './mid-note';
 import { definedEntries, passesOf, passOf } from './note-aim';
+import { fadeIn, fadeOut, glideFrom, sweepIn, sweepOut } from './palette-motion';
 import { readStored, writeStored } from '../../util/storage';
 
-type Filter = Category | 'all';
+const OPEN_KEY = 'solar-soundtrack.palette-filter';
 
-const FILTER_KEY = 'solar-soundtrack.palette-filter';
+/** What is stored while no category is open. */
+const NONE = 'none';
 
-/** Every value {@link Filter} can take, for reading one back out of storage. */
-const FILTERS: readonly Filter[] = ['all', ...CATEGORIES.map((category) => category.id)];
-
-/** The stored category, or the one the palette opens on when there is none. */
-function readFilter(): Filter {
-  const stored = readStored(FILTER_KEY);
-  return FILTERS.find((filter) => filter === stored) ?? 'notes';
+/** The stored category, or `null` for the bar with all of them. */
+function readOpen(): Shelf | null {
+  const stored = readStored(OPEN_KEY);
+  return SHELVES.find((shelf) => shelf.id === stored)?.id ?? null;
 }
 
-/** One category for every view's palette, so switching tabs keeps it. */
-const sharedFilter = signal<Filter>(readFilter());
+/** One open category for every view's palette, so switching tabs keeps it. */
+const sharedOpen = signal<Shelf | null>(readOpen());
 
 /**
  * A `$F4` or `$FA` written on the note greys nothing: their sub-commands are
@@ -68,15 +70,9 @@ const sharedFilter = signal<Filter>(readFilter());
  */
 const MANY_EFFECTS = new Set<number>([VCMD.Toggles, VCMD.Settings]);
 
-/** The categories too long to share a line with another under All. */
-const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
-
 /**
- * A raised plate with a glyph beside the name: an `sm` button, its label
- * muted until the pointer is over it, so a strip of thirty is quieter than one
- * toolbar button, and a dead one still legible, since its name is how its reason is found. A plate on purpose, where the category segments above it are
- * raised only when selected: each of these acts on the song, and the segments
- * only choose which of them are shown.
+ * A flat label with a glyph beside it, on the bar's own ground, lit under the pointer: the
+ * categories and the commands alike. No plate, since the bar is one object and not a row of them.
  *
  * Nothing here is tinted for a hazard. What a command does to a song is the
  * editor's to report once the text exists — a `caution` is a warning AddmusicK
@@ -88,11 +84,12 @@ const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
  * that refused what the real tool accepts would be the compiler being permissive
  * in the other direction.
  */
-const PLATE = `${BUTTON_BASE} ${BUTTON_SIZES.sm} plate disabled:opacity-55!`;
-const ENTRY_CLASS = `${PLATE} text-ink-muted hover:not-disabled:text-ink`;
+const FLAT =
+  'relative inline-flex shrink-0 cursor-pointer items-center rounded-full leading-none whitespace-nowrap ' +
+  'select-none transition-colors disabled:cursor-not-allowed disabled:opacity-45';
 
-/** A command the note already sets, which its plate opens: in full ink, with a light in its corner. */
-const DEFINED_CLASS = `${PLATE} text-ink`;
+const CATEGORY_CLASS = `${FLAT} text-ink z-10 h-8 gap-2 px-3 text-sm`;
+const ENTRY_CLASS = `${FLAT} text-ink hover:not-disabled:bg-ink/15 h-7 gap-1.5 px-2.5 text-xs`;
 
 /**
  * Whether the button is dead, from either of the two conditions that kill it.
@@ -117,7 +114,6 @@ export function entryBlocked(entry: ResolvedEntry): boolean {
 
 /** One plate: the entry, what it says, and what a click does. */
 type Button = ResolvedEntry & {
-  category: Category;
   /** Its name, or the shorter one it has beside its family's first. */
   face: string;
   disabled: boolean;
@@ -194,7 +190,10 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
  * puts in force keeps its place, lit, and opens in the inspector as its chip
  * there does, so the strip is the same shape for every note.
  *
- * The line beside the categories says where a click goes until the pointer is on
+ * It is a bar of the categories until one is pressed, which goes to the left end
+ * with its commands after it and the others gone; pressed again, it puts them back.
+ *
+ * The line under the bar says where a click goes until the pointer is on
  * a button, and then what that one writes and does, or why it cannot.
  *
  * Where the tracker's cursor sits inside a held note, a command lands on its row
@@ -215,10 +214,10 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
  */
 @Component({
   selector: 'amk-command-palette',
-  imports: [ButtonGroup, CommandIcon, Toggle],
+  imports: [CommandIcon, IconChevronDown],
   templateUrl: './command-palette.html',
   host: {
-    class: 'border-edge bg-raised flex max-h-1/2 shrink-0 flex-col gap-2 border-b px-2 py-1.5',
+    class: 'border-edge bg-inset @container flex shrink-0 flex-col gap-1 border-b px-2 py-1.5',
   },
 })
 export class CommandPalette {
@@ -226,17 +225,20 @@ export class CommandPalette {
 
   private readonly requests = inject(EditorRequests);
 
+  private readonly favorites = inject(Favorites);
+
+  private readonly injector = inject(Injector);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   /** Whether a click with no note selected types at the source's caret. */
   readonly atCaret = input(false, { transform: booleanAttribute });
 
-  protected readonly CATEGORIES = CATEGORIES;
+  /** The category whose commands are showing, or `null` for the bar of them all. */
+  protected readonly open = sharedOpen;
 
-  /**
-   * One category rather than all 59 buttons: the whole catalogue is eight rows
-   * tall, which is a third of the editor on a laptop, and "All" is one click
-   * away for the times that is what you want.
-   */
-  protected readonly filter = sharedFilter;
+  /** A category is on its way in or out, when another press would cut across it. */
+  private moving = false;
 
   /**
    * The dialect the song compiles as, off the undebounced scan, so editing the
@@ -378,8 +380,8 @@ export class CommandPalette {
   );
 
   /**
-   * The button the pointer or keyboard focus is on, by key, which the line beside
-   * the categories reads out as it stands after each edit. A native `title` takes
+   * The button the pointer or keyboard focus is on, by key, which the line under
+   * the bar reads out as it stands after each edit. A native `title` takes
    * about a second to appear, and a palette read by waiting is a palette nobody
    * reads.
    */
@@ -463,24 +465,32 @@ export class CommandPalette {
   );
 
   protected readonly entryClass = ENTRY_CLASS;
-  protected readonly definedClass = DEFINED_CLASS;
+  protected readonly categoryClass = CATEGORY_CLASS;
+
+  /** The entries of the open category, the favorites in the order they were starred. */
+  private readonly shown = computed(() => {
+    const open = this.open();
+    return open === 'favorites'
+      ? this.favorites.keys().flatMap((key) => OFFERED_BY_KEY.get(key) ?? [])
+      : OFFERED.filter((entry) => entry.category === open);
+  });
 
   /**
    * The buttons, with whether each is dead and the palette's own reason resolved.
    *
    * A view model rather than calls in the template: those run once per button on
-   * every change-detection pass, and the palette draws the whole catalogue when
-   * its filter is `all`.
+   * every change-detection pass, and every edit re-reads
+   * the song for them.
    */
   private readonly buttons = computed<readonly Button[]>(() => {
     const target = this.target();
     const place = this.place();
-    const filter = this.filter();
+    const alone = this.open() === 'favorites';
     const aim = this.aim();
     const midNote = this.midNote();
     const unaimed = aim === null && !this.atCaret();
 
-    return OFFERED.filter((entry) => filter === 'all' || entry.category === filter).map((entry) => {
+    return this.shown().map((entry) => {
       const resolved = resolveEntry(entry, target, place);
       const many = resolved.vcmd !== undefined && MANY_EFFECTS.has(resolved.vcmd);
       const command = midNote || many ? null : (aim?.defined.get(resolved.key) ?? null);
@@ -496,8 +506,9 @@ export class CommandPalette {
 
       return {
         ...resolved,
-        category: entry.category,
-        face: resolved.joined ?? resolved.label,
+        // A favorite stands without its family, so nothing beside it says the rest of its name.
+        joined: alone ? undefined : resolved.joined,
+        face: (alone ? undefined : resolved.joined) ?? resolved.label,
         command,
         disabled: command === null && (reason !== null || entryBlocked(resolved)),
         reason,
@@ -505,42 +516,62 @@ export class CommandPalette {
     });
   });
 
-  /**
-   * The plates as they stand: joined into families, and under All a row to a
-   * category, named, where one category's own tab names it already.
-   */
-  protected readonly rows = computed(() => {
-    const all = this.filter() === 'all';
-    return CATEGORIES.map(({ id, label }) => {
-      const families: Button[][] = [];
-      for (const button of this.buttons().filter((each) => each.category === id)) {
-        if (button.joined === undefined || families.length === 0) {
-          families.push([button]);
-        } else {
-          families[families.length - 1].push(button);
-        }
+  /** The open category's commands, joined into families. */
+  protected readonly families = computed(() => {
+    const families: Button[][] = [];
+    for (const button of this.buttons()) {
+      if (button.joined === undefined || families.length === 0) {
+        families.push([button]);
+      } else {
+        families[families.length - 1].push(button);
       }
+    }
 
-      return { id, label: all ? label : null, wide: !all || WIDE.has(id), families };
-    }).filter((row) => row.families.length > 0);
+    return families;
   });
 
-  /** The category chips, likewise — `All` is one of them rather than a special case. */
-  protected readonly chips = computed<{ id: Filter; label: string; selected: boolean }[]>(() => {
-    const filter = this.filter();
-    return [
-      { id: 'all', label: $localize`:@@palette.all:palette.all`, selected: filter === 'all' },
-      ...CATEGORIES.map((category) => ({
-        id: category.id,
-        label: category.label,
-        selected: filter === category.id,
-      })),
-    ];
+  /** The categories on the bar: all of them, or the open one alone. */
+  protected readonly categories = computed(() => {
+    const open = this.open();
+    return open === null ? SHELVES : SHELVES.filter((shelf) => shelf.id === open);
   });
 
   constructor() {
     // Sanctioned effect: mirroring a view preference into localStorage.
-    effect(() => writeStored(FILTER_KEY, this.filter()));
+    effect(() => writeStored(OPEN_KEY, this.open() ?? NONE));
+  }
+
+  /**
+   * Opens a category, or closes the one that is open. What leaves goes first, then
+   * the layout changes at once, and what is left glides from where it stood.
+   */
+  protected async toggle(id: Shelf, pressed: HTMLElement): Promise<void> {
+    if (this.moving) {
+      return;
+    }
+
+    this.moving = true;
+    this.hovered.set(null);
+    const others = () => this.parts('[data-category]').filter((each) => each !== pressed);
+    const families = () => this.parts('[data-family]');
+    const opening = this.open() !== id;
+
+    await (opening ? fadeOut(others()) : sweepOut(families()));
+    const was = pressed.getBoundingClientRect();
+    this.open.set(opening ? id : null);
+    await this.rendered();
+    await Promise.all([glideFrom(pressed, was), opening ? sweepIn(families()) : fadeIn(others())]);
+    this.moving = false;
+  }
+
+  private parts(selector: string): HTMLElement[] {
+    return [...this.host.nativeElement.querySelectorAll<HTMLElement>(selector)];
+  }
+
+  private rendered(): Promise<void> {
+    return new Promise((done) => {
+      afterNextRender({ read: () => done() }, { injector: this.injector });
+    });
   }
 
   /**

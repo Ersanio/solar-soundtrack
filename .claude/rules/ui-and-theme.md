@@ -178,13 +178,13 @@ is `--color-sheen` — a plate's upper half and hover, its lit top edge, a reces
 
 - **Who wears what.** `shared/button/` and `shared/toggle/` say which variant wears which.
   `buttonClass()` lends a button's classes to an element that cannot be one: the Add samples
-  `<label>`, and the palettes' entries through `ENTRY_CLASS`. `amk-button-group` joins plates into
+  `<label>`. The command palette wears no plates: it is one dark bar of flat labels. `amk-button-group` joins plates into
   one housing — the transport's Play and Stop, Undo and Redo, the roll's zoom pairs. The
   transport's is FL's: a `pill` group of `dark` plates, the inset's grey rimmed through
   `--plate-rim` in the seam colour. The top bar's two exports are `dark` plates too.
 - **Toggles.** A toggle that is on is a lit recess: a mode, a preset that is the one in force, the channel bits of a mask.
   The one of several that decides **which controls are shown** is a `segment` in a `well`, raised and never lit: the
-  palettes' categories, ADSR or GAIN, Presets or Draw, and the echo filter over the curve it draws. It must not look like
+  ADSR or GAIN, Presets or Draw, and the echo filter over the curve it draws. It must not look like
   what it shows.
 - **Checks.** `shared/check/` is a tick in a toggle's recess, lit in `--color-led`, for a choice that a button at the
   end acts on: what an Import dialog keeps, and how it writes it. It is quiet, so a list of thirty leaves its rows to be

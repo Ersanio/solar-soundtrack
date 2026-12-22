@@ -2,9 +2,14 @@ import { Component, computed, inject } from '@angular/core';
 
 import { VCMD } from '@amk/core/hardcoded-tables';
 import { loopAt } from '@amk/tokens/commands/loops';
+import { OFFERED_BY_KEY } from '../../editor/command-palette/catalog';
+import { CommandIcon } from '../../editor/command-palette/command-icon';
+import { glyphOf } from '../../editor/command-palette/glyph-of';
 import { Section } from '../../shared/section/section';
+import { Toggle } from '../../shared/toggle/toggle';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
+import { Favorites } from '../../state/favorites';
 import { dollarHex } from '../../util/format';
 import { LoopInspector } from '../loop-inspector/loop-inspector';
 import { AdsrCommand } from './adsr-command/adsr-command';
@@ -87,8 +92,10 @@ const LETTER_VIEWS: Readonly<Record<string, string>> = {
     ParamTable,
     QuantizationCommand,
     BendCommand,
+    CommandIcon,
     RemoteCode,
     Section,
+    Toggle,
     VibratoCommand,
   ],
   templateUrl: './command-inspector.html',
@@ -98,6 +105,13 @@ export class CommandInspector {
   protected readonly store = inject(EditorStore);
 
   private readonly requests = inject(EditorRequests);
+
+  protected readonly favorites = inject(Favorites);
+
+  protected readonly text = {
+    favorite: $localize`:@@inspector.favorite.add.title:inspector.favorite.add.title`,
+    unfavorite: $localize`:@@inspector.favorite.remove.title:inspector.favorite.remove.title`,
+  };
 
   /**
    * Whether the roll has let go of what this was answering about — see
@@ -243,6 +257,28 @@ export class CommandInspector {
     }
 
     return this.params()?.name ?? '';
+  });
+
+  /** The palette button that writes what the panel is about, or `null` where there is none. */
+  protected readonly favoriteKey = computed(() => {
+    if (this.entry()) {
+      return null;
+    }
+
+    // A call is not a `Command`, so it is named by the spelling it is.
+    const remote = this.remote();
+    if (remote) {
+      return remote.kind === 'reset' ? 'text:(!!n)' : 'text:(!n,';
+    }
+
+    const command = this.params();
+    const key = command ? glyphOf(command)?.key : undefined;
+    return key !== undefined && OFFERED_BY_KEY.has(key) ? key : null;
+  });
+
+  protected readonly favorite = computed(() => {
+    const key = this.favoriteKey();
+    return key !== null && this.favorites.keys().includes(key);
   });
 
   /**

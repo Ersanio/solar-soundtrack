@@ -679,6 +679,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `loop-wrap.ts` (300+ lines) — Putting brackets round the notes a porter picked out.
 - `mid-note.ts` — What a palette button's command does written between a held note and its `^`: heard at once, only by the next note, or breaking it, and a `$DD`, which has a place of its own.
 - `note-aim.ts` — Which pass of a written note is being asked about, and what that pass puts in force — the reading the note inspector and the command palette share, so the two cannot disagree about a note.
+- `palette-motion.ts` — How the palette opens a category and closes it: the moves, each a promise of its end.
 
 ## web/src/app/editor/editor-pane
 
@@ -1482,6 +1483,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `driver-store.ts` — The N-SPC driver and the ARAM layout that goes with it.
 - `editor-requests.ts` (300+ lines) — What a panel asks the editor to do, and what the view and the roll report back.
 - `editor-store.ts` (750+ lines) — The document and everything compiled from it: the debounced compile, diagnostics, stats, the budget, the walk, the SPC.
+- `favorites.ts` — The commands the porter has starred, by palette entry key and in the order they were starred.
 - `live-tap.ts` — The newest voice capture from the audio thread, held for the live meters to read at frame rate.
 - `measure-clock.ts` — The song's clock as the driver actually keeps it, by running the emulator.
 - `midi-input.ts` — The connected MIDI keyboards, as a stream of keys.
