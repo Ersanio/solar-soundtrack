@@ -8,13 +8,13 @@
 />
 
 @if (lockedBecause(); as reason) {
-  <p class="text-ink-muted text-xs leading-relaxed">{{ reason }}</p>
+  <p class="text-ink-muted text-[11px] leading-snug">{{ reason }}</p>
 }
 
 @if (isOff()) {
   <p
     i18n="@@inspector.arpeggio.turns-arpeggio-off-notes"
-    class="text-ink-muted text-xs leading-relaxed"
+    class="text-ink-muted text-[11px] leading-snug"
   >
     inspector.arpeggio.turns-arpeggio-off-notes
   </p>
@@ -32,12 +32,12 @@
 
   @if (isSequence()) {
     <div class="flex flex-col gap-2">
-      <div class="flex items-baseline justify-between gap-2">
-        <span i18n="@@inspector.arpeggio.semitones-from-the-note" class="text-ink-muted text-[11px]"
-          >inspector.arpeggio.semitones-from-the-note</span
-        >
-        <span class="text-ink font-mono text-[11px] tabular-nums">{{ notes().length }}</span>
-      </div>
+      <h3
+        i18n="@@inspector.arpeggio.semitones-from-the-note"
+        class="text-ink-muted text-[11px] font-semibold tracking-wide uppercase"
+      >
+        inspector.arpeggio.semitones-from-the-note
+      </h3>
 
       @for (note of notes(); track note.index) {
         <amk-arpeggio-note
@@ -56,6 +56,7 @@
         <button
           i18n="@@inspector.arpeggio.add-note"
           amk-button
+          size="sm"
           [disabled]="!canResize()"
           (click)="addNote()"
         >
@@ -80,7 +81,7 @@
       [value]="extra()"
       [min]="-128"
       [max]="127"
-      [valueLabel]="extraNote()"
+      [note]="extraNote()"
       [disabled]="!editable()"
       (preview)="preview(2, $event)"
       (commit)="setExtra($event)"

@@ -1,7 +1,10 @@
 import { Component, input, output } from '@angular/core';
 
 import { Button } from '../../../shared/button/button';
+import { IconClose } from '../../../shared/icons/icon-close';
+import { IconLoop } from '../../../shared/icons/icon-loop';
 import { Slider } from '../../../shared/slider/slider';
+import { Toggle } from '../../../shared/toggle/toggle';
 
 /** One entry of an arpeggio sequence, as the panel draws it. */
 export interface ArpeggioNote {
@@ -29,7 +32,7 @@ export interface ArpeggioNote {
  */
 @Component({
   selector: 'amk-arpeggio-note',
-  imports: [Button, Slider],
+  imports: [Button, IconClose, IconLoop, Slider, Toggle],
   templateUrl: './arpeggio-note.html',
   host: { class: 'flex items-start gap-1.5' },
 })
@@ -45,4 +48,9 @@ export class ArpeggioNoteRow {
   readonly committed = output<{ index: number; value: number }>();
   readonly looped = output<number>();
   readonly removed = output<number>();
+
+  protected readonly text = {
+    loop: $localize`:@@inspector.arpeggio-note.loop:inspector.arpeggio-note.loop`,
+    unloop: $localize`:@@inspector.arpeggio-note.unloop:inspector.arpeggio-note.unloop`,
+  };
 }

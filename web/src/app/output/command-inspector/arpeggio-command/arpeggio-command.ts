@@ -18,7 +18,7 @@ import { EditorStore } from '../../../state/editor-store';
 import { dollarHex } from '../../../util/format';
 import { fromSigned, toSigned } from '@amk/core/bytes';
 import { dragPreview, shownArgs } from '../commands/preview';
-import { intervalLabel } from '@amk/tokens/commands/units';
+import { intervalLabel, intervalName } from '@amk/tokens/commands/units';
 
 const MODES: readonly EnumOption[] = [
   { value: 0x00, label: $localize`:@@inspector.arpeggio.off:inspector.arpeggio.off` },
@@ -166,8 +166,8 @@ export class ArpeggioCommand {
       : $localize`:@@inspector.arpeggio.semitones-per-step:inspector.arpeggio.semitones-per-step`,
   );
 
-  /** The interval, said the same way the note rows say theirs. */
-  protected readonly extraNote = computed(() => intervalLabel(toSigned(this.shown()[2] ?? 0)));
+  /** The interval by name, the number being the slider's own. */
+  protected readonly extraNote = computed(() => intervalName(toSigned(this.shown()[2] ?? 0)));
 
   protected readonly editable = computed(() => argsRewritable(this.command()));
 

@@ -5,14 +5,14 @@
        is lit; SST0621 is what says the others are passed over. -->
   <span
     i18n="@@inspector.arpeggio-note.loop-point"
-    class="flex-1 py-1 text-center text-xs font-semibold"
-    [class.text-accent]="row.isLive"
+    class="border-edge flex-1 border-t border-dashed py-1 text-xs"
+    [class.text-ink-muted]="!row.isLive"
   >
     inspector.arpeggio-note.loop-point
   </span>
 } @else {
   <amk-slider
-    class="flex-1"
+    class="min-w-0 flex-1"
     origin="centre"
     label="inspector.arpeggio-note.note.label {{
       row.index + 1 // i18n(ph='number')
@@ -30,25 +30,24 @@
   />
 }
 <button
-  amk-button
-  variant="ghost"
+  amk-toggle
+  icon
+  [title]="row.isMarker ? text.unloop : text.loop"
+  [pressed]="row.isMarker"
   [disabled]="!row.canMark && !row.isMarker"
   (click)="looped.emit(row.index)"
 >
-  @if (row.isMarker) {
-    <ng-container i18n="@@inspector.arpeggio-note.unloop"
-      >inspector.arpeggio-note.unloop</ng-container
-    >
-  } @else {
-    <ng-container i18n="@@inspector.arpeggio-note.loop">inspector.arpeggio-note.loop</ng-container>
-  }
+  <amk-icon-loop />
 </button>
 <button
-  i18n="@@inspector.arpeggio-note.remove"
   amk-button
   variant="ghost"
+  size="sm"
+  icon
+  i18n-title="@@inspector.arpeggio-note.remove"
+  title="inspector.arpeggio-note.remove"
   [disabled]="!resizable()"
   (click)="removed.emit(row.index)"
 >
-  inspector.arpeggio-note.remove
+  <amk-icon-close />
 </button>
