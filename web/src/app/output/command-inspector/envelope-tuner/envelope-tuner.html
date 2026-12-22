@@ -1,43 +1,46 @@
-<!-- Which of the two the DSP obeys. A pair of buttons rather than a select:
-     it is one binary choice and it changes everything below it. -->
-<div class="border-edge flex gap-1 border-b pb-2">
-  <!-- Lit plates, so the one the DSP obeys is lit as a mode is. -->
-  <button
-    i18n="@@inspector.envelope-tuner.adsr"
-    amk-toggle
-    size="md"
-    [pressed]="usingAdsr() && !incomplete()"
-    [disabled]="disabled()"
-    (click)="setMode(true)"
+<!-- Which of the two the DSP obeys. It picks the controls under it, so it is a
+     segment as the palettes' categories are, and lights nothing. -->
+<div class="flex items-center justify-between gap-3">
+  <span i18n="@@inspector.envelope-tuner.envelope" class="text-ink text-xs"
+    >inspector.envelope-tuner.envelope</span
   >
-    inspector.envelope-tuner.adsr
-  </button>
-  <button
-    i18n="@@inspector.envelope-tuner.gain"
-    amk-toggle
-    size="md"
-    [pressed]="!usingAdsr() && !incomplete()"
-    [disabled]="disabled()"
-    (click)="setMode(false)"
-  >
-    inspector.envelope-tuner.gain
-  </button>
+  <div class="well inline-flex gap-0.5 rounded-sm p-0.5">
+    <button
+      i18n="@@inspector.envelope-tuner.adsr"
+      amk-toggle
+      variant="segment"
+      [pressed]="usingAdsr() && !incomplete()"
+      [disabled]="disabled()"
+      (click)="setMode(true)"
+    >
+      inspector.envelope-tuner.adsr
+    </button>
+    <button
+      i18n="@@inspector.envelope-tuner.gain"
+      amk-toggle
+      variant="segment"
+      [pressed]="!usingAdsr() && !incomplete()"
+      [disabled]="disabled()"
+      (click)="setMode(false)"
+    >
+      inspector.envelope-tuner.gain
+    </button>
+  </div>
 </div>
 
 <amk-adsr-graph [adsr1]="graphAdsr1()" [adsr2]="graphAdsr2()" [gain]="graphGain()" />
 
 @if (lockedBecause(); as reason) {
-  <p class="text-ink-muted text-xs leading-relaxed">{{ reason }}</p>
+  <p class="text-ink-muted text-[11px] leading-snug">{{ reason }}</p>
 }
 
 <fieldset class="contents" [disabled]="disabled()">
   @if (usingAdsr()) {
     <!-- Somewhere to start. Six shapes rather than four sliders at zero. -->
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap gap-1">
       @for (preset of PRESETS; track preset.name) {
         <button
           amk-toggle
-          size="md"
           [pressed]="activePreset()?.name === preset.name"
           [title]="preset.note"
           [disabled]="disabled()"
@@ -64,6 +67,7 @@
       [value]="envelope().decay"
       [max]="7"
       [valueLabel]="decayLabel()"
+      [note]="decayNote()"
       [disabled]="disabled()"
       (preview)="preview('decay', $event)"
       (commit)="setField('decay', $event)"

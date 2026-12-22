@@ -31,7 +31,7 @@ import { type EnvelopeValue, EnvelopeTuner } from '../envelope-tuner/envelope-tu
   selector: 'amk-adsr-command',
   imports: [EnvelopeTuner],
   templateUrl: './adsr-command.html',
-  host: { class: 'block' },
+  host: { class: 'flex flex-col gap-3' },
 })
 export class AdsrCommand {
   private readonly store = inject(EditorStore);

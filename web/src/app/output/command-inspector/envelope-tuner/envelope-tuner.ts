@@ -223,6 +223,13 @@ export class EnvelopeTuner {
       : duration(decaySeconds(decay, sustain));
   });
 
+  /** With sustain at full there is nothing for decay to fall to. */
+  protected readonly decayNote = computed(() =>
+    this.shown().sustain >= 7
+      ? $localize`:@@inspector.envelope-tuner.sustain-is-full:inspector.envelope-tuner.sustain-is-full`
+      : null,
+  );
+
   protected readonly sustainLabel = computed(
     () =>
       $localize`:@@inspector.envelope-tuner.of-full:inspector.envelope-tuner.of-full ${Math.round(sustainLevel(this.shown().sustain) * 100)}:amount:`,

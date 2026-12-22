@@ -143,6 +143,7 @@ export class FirDesigner {
     const shown = this.shownTaps();
     return this.taps().map((tap, index) => ({
       index,
+      label: `C${index}`,
       tap,
       hex: `$${toHexByte(shown[index] ?? tap)}`,
     }));

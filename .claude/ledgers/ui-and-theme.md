@@ -136,8 +136,11 @@ there and moved away from, with the reason. The rule carries one index line per 
   envelope and FIR presets, the echo filter, and Presets or Draw were `amk-button`s whose
   `[variant]` flipped between `primary` and `default` or `ghost`. Presets and Draw instead laid
   `[class.text-accent]` over a ghost, whose winner depended on the order Tailwind emitted the two
-  in. Selection is exactly a toggle's `pressed`, so all of them are `amk-toggle`s and light as a
-  mode does.
+  in. Selection is exactly a toggle's `pressed`, so all of them are `amk-toggle`s.
+- **ADSR or GAIN, Presets or Draw and the echo filter as lit toggles.** They lit as a mode does, so the brightest thing in
+  a panel was which half of it was open, beside presets lit the same way for a different reason. One of them is always
+  chosen and nothing is news about it, which is what the palettes' category segments were made for: a well with the chosen
+  one raised. A preset is still a toggle, since it lights only while the values are its own.
 - **Checkboxes for a sample's keep, Optimize samples and the channel bits.** `amk-checkbox` was a
   native box tinted `accent-control`, and a byte's bits were eight more of them. A checkbox is a
   form field, a value waiting to be submitted, which is the reason Loop and Hot Reload stopped

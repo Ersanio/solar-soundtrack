@@ -182,10 +182,10 @@ is `--color-sheen` — a plate's upper half and hover, its lit top edge, a reces
   one housing — the transport's Play and Stop, Undo and Redo, the roll's zoom pairs. The
   transport's is FL's: a `pill` group of `dark` plates, the inset's grey rimmed through
   `--plate-rim` in the seam colour. The top bar's two exports are `dark` plates too.
-- **Toggles.** A toggle that is on is a lit recess, and so is the one of several that is selected:
-  ADSR or GAIN, a preset, an echo filter, the channel bits of a mask. The exception is the
-  palettes' category segments, which are raised in a well and never lit, because a filter that
-  picks which buttons are shown must not look like the buttons it shows.
+- **Toggles.** A toggle that is on is a lit recess: a mode, a preset that is the one in force, the channel bits of a mask.
+  The one of several that decides **which controls are shown** is a `segment` in a `well`, raised and never lit: the
+  palettes' categories, ADSR or GAIN, Presets or Draw, and the echo filter over the curve it draws. It must not look like
+  what it shows.
 - **Checks.** `shared/check/` is a tick in a toggle's recess, lit in `--color-led`, for a choice that a button at the
   end acts on: what an Import dialog keeps, and how it writes it. It is quiet, so a list of thirty leaves its rows to be
   read. `shared/setting/` is the row it goes in: the name, the control, and under them what it does.
@@ -235,6 +235,8 @@ entry goes there, with its line here, in the same change.
 - **A toggle that is on tinted `bg-control/20`** — `--color-lit`, `recess-lit`, `--color-accent`
 - **The one of several that is selected drawn by swapping a button's variant** — `amk-toggle`,
   `envelope-tuner`, `fir-designer`, `echo-config`
+- **ADSR or GAIN, Presets or Draw and the echo filter as lit toggles** — `segment`, `well`, `envelope-tuner`,
+  `fir-designer`, `echo-config`
 - **Checkboxes for a sample's keep, Optimize samples and the channel bits** — `amk-checkbox`,
   `indicator`, `bit-toggles`
 - **The mixer's M lit in `--color-danger` while muted** — `--color-led`, `led`

@@ -37,10 +37,16 @@
       />
     }
 
-    <path fill="none" class="stroke-accent" stroke-width="0.5" [attr.d]="path()" />
+    <path
+      fill="none"
+      class="stroke-accent"
+      stroke-width="1.5"
+      vector-effect="non-scaling-stroke"
+      [attr.d]="path()"
+    />
   </svg>
 
-  <figcaption class="text-ink-muted mt-1 flex justify-between font-mono text-[10px]">
+  <figcaption class="text-ink-muted mt-1 flex justify-between text-[11px] tabular-nums">
     <span>0</span>
     <span>{{ durationLabel() }}</span>
   </figcaption>

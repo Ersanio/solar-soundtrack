@@ -8,17 +8,17 @@
 />
 
 <!-- What the eight numbers add up to, in words. -->
-<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs">
+<div class="-mt-2 flex flex-wrap items-baseline gap-x-3 text-[11px]">
   <span class="text-ink">
     {{ activePreset()?.name ?? description().shape }}
   </span>
-  <span i18n="@@inspector.fir-designer.corner" class="text-ink-muted font-mono"
+  <span i18n="@@inspector.fir-designer.corner" class="text-ink-muted tabular-nums"
     >inspector.fir-designer.corner
     {{
       cornerLabel() // i18n(ph='corner')
     }}</span
   >
-  <span i18n="@@inspector.fir-designer.tilt" class="text-ink-muted font-mono"
+  <span i18n="@@inspector.fir-designer.tilt" class="text-ink-muted tabular-nums"
     >inspector.fir-designer.tilt
     {{
       tiltLabel() // i18n(ph='tilt')
@@ -29,7 +29,7 @@
 @if (readOnly()) {
   <p
     i18n="@@inspector.fir-designer.these-coefficients-come-from"
-    class="text-ink-muted text-xs leading-relaxed"
+    class="text-ink-muted text-[11px] leading-snug"
   >
     inspector.fir-designer.these-coefficients-come-from
     <code class="text-ink">{{
@@ -39,7 +39,7 @@
 } @else if (command().headReplacement) {
   <p
     i18n="@@inspector.fir-designer.the-f5-itself-comes"
-    class="text-ink-muted text-xs leading-relaxed"
+    class="text-ink-muted text-[11px] leading-snug"
   >
     inspector.fir-designer.the-f5-itself-comes <code class="text-ink"></code>
     <code class="text-ink">{{
@@ -51,25 +51,30 @@
 <!-- Two ways in, more abstract first. A macro's bytes stay readable but not
      writable: the span under the caret is the macro, not the command. -->
 <fieldset class="contents" [disabled]="readOnly()">
-  <div class="border-edge flex gap-1 border-b pb-2">
-    <button
-      i18n="@@inspector.fir-designer.presets"
-      amk-toggle
-      size="md"
-      [pressed]="mode() === 'presets'"
-      (click)="mode.set('presets')"
+  <div class="flex items-center justify-between gap-3">
+    <span i18n="@@inspector.fir-designer.shape-by" class="text-ink text-xs"
+      >inspector.fir-designer.shape-by</span
     >
-      inspector.fir-designer.presets
-    </button>
-    <button
-      i18n="@@inspector.fir-designer.draw"
-      amk-toggle
-      size="md"
-      [pressed]="mode() === 'draw'"
-      (click)="mode.set('draw')"
-    >
-      inspector.fir-designer.draw
-    </button>
+    <div class="well inline-flex gap-0.5 rounded-sm p-0.5">
+      <button
+        i18n="@@inspector.fir-designer.presets"
+        amk-toggle
+        variant="segment"
+        [pressed]="mode() === 'presets'"
+        (click)="mode.set('presets')"
+      >
+        inspector.fir-designer.presets
+      </button>
+      <button
+        i18n="@@inspector.fir-designer.draw"
+        amk-toggle
+        variant="segment"
+        [pressed]="mode() === 'draw'"
+        (click)="mode.set('draw')"
+      >
+        inspector.fir-designer.draw
+      </button>
+    </div>
   </div>
 
   <!-- Bound to a @let so the template type-checker can narrow it: `@default
@@ -77,11 +82,10 @@
   @let current = mode();
   @switch (current) {
     @case ('presets') {
-      <div class="flex flex-wrap gap-1.5">
+      <div class="flex flex-wrap gap-1">
         @for (preset of FIR_PRESETS; track preset.id) {
           <button
             amk-toggle
-            size="md"
             [pressed]="activePreset()?.id === preset.id"
             [title]="preset.note"
             (click)="applyPreset(preset.taps)"
@@ -91,7 +95,7 @@
         }
       </div>
       @if (activePreset(); as preset) {
-        <p class="text-ink-muted text-xs leading-relaxed">{{ preset.note }}</p>
+        <p class="text-ink-muted text-[11px] leading-snug">{{ preset.note }}</p>
       }
     }
 
@@ -99,7 +103,7 @@
       <div class="flex flex-col gap-2">
         <p
           i18n="@@inspector.fir-designer.click-the-plot-to"
-          class="text-ink-muted text-xs leading-relaxed"
+          class="text-ink-muted text-[11px] leading-snug"
         >
           inspector.fir-designer.click-the-plot-to
         </p>
@@ -107,6 +111,7 @@
           <button
             i18n="@@inspector.fir-designer.fit-to-curve"
             amk-button
+            size="sm"
             variant="primary"
             [disabled]="target().length < 2"
             (click)="fit()"
@@ -116,12 +121,13 @@
           <button
             i18n="@@inspector.fir-designer.clear"
             amk-button
+            size="sm"
             [disabled]="target().length === 0"
             (click)="clearTarget()"
           >
             inspector.fir-designer.clear
           </button>
-          <span class="text-ink-muted self-center font-mono text-xs"
+          <span class="text-ink-muted self-center text-[11px]"
             ><ng-container i18n="@@inspector.fir-designer.point">{target().length, plural,
               =1 {inspector.fir-designer.point}
               other {inspector.fir-designer.point {{ target().length // i18n(ph='count') }}}
@@ -134,27 +140,32 @@
   }
 
   <!-- The raw truth, always. -->
-  <div class="border-edge border-t pt-2">
-    <div
+  <div>
+    <h3
       i18n="@@inspector.fir-designer.coefficients"
-      class="text-ink-muted mb-1 text-[11px] tracking-wide uppercase"
+      class="text-ink-muted mb-1.5 text-[11px] font-semibold tracking-wide uppercase"
     >
       inspector.fir-designer.coefficients
-    </div>
-    <div class="grid grid-cols-2 gap-x-3">
+    </h3>
+    <div class="grid grid-cols-2 gap-x-4 gap-y-1.5">
       @for (row of rows(); track row.index) {
-        <amk-slider
-          origin="centre"
-          [label]="`C${row.index}`"
-          [signed]="true"
-          [value]="row.tap"
-          [min]="-128"
-          [max]="127"
-          [valueLabel]="row.hex"
-          [disabled]="readOnly()"
-          (preview)="previewTap(row.index, $event)"
-          (commit)="setTap(row.index, $event)"
-        />
+        <div class="flex items-center gap-2">
+          <span class="text-ink-muted w-4 font-mono text-[11px]">{{ row.label }}</span>
+          <amk-slider
+            inline
+            class="min-w-0 flex-1 [--readout:1.5rem]"
+            origin="centre"
+            [label]="row.label"
+            [signed]="true"
+            [value]="row.tap"
+            [min]="-128"
+            [max]="127"
+            [valueLabel]="row.hex"
+            [disabled]="readOnly()"
+            (preview)="previewTap(row.index, $event)"
+            (commit)="setTap(row.index, $event)"
+          />
+        </div>
       }
     </div>
   </div>
