@@ -46,6 +46,11 @@ of its width on the part of the spectrum the filter cannot address, and push the
 that actually distinguish one filter from another into a corner. The cost is that hearing is
 logarithmic and this is not.
 
+## How the palette is laid out
+
+- **A family is one housing.** A catalogue entry with `joined` stands beside the one before it under that shorter name: Volume,
+  then Fade. The readout has the name in full, and `palettetest` holds a joined entry to following its family.
+
 ## How a panel is laid out
 
 The command inspector's panels and the loop inspector are one design, and each is held to these:
@@ -123,3 +128,4 @@ A new entry goes there, with its line here, in the same change.
 - **What a note plays as sentences, over chips that name a command and not its value** — `NoteCommand.facts`,
   `CommandChip.written`, `amk-fact-list`
 - **The instrument's bytes in a bordered table above its envelope** — `instrument-inspector`, `kindLabel`
+- **Every command a button of its own, in one unbroken strip** — `joined`, `JOINED`, `amk-button-group`, `WIDE`

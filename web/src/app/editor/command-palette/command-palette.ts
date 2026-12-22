@@ -16,6 +16,7 @@ import { loopAt } from '@amk/tokens/commands/loops';
 import { channelsBeginAt, hasDialectMarker, songTarget } from '@amk/tokens/dialect';
 import { insertAt, padAround } from '@amk/tokens/edits';
 import { BUTTON_BASE, BUTTON_SIZES } from '../../shared/button/button';
+import { ButtonGroup } from '../../shared/button-group/button-group';
 import { Toggle } from '../../shared/toggle/toggle';
 import { EditorRequests, type MidNote } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
@@ -66,6 +67,9 @@ const sharedFilter = signal<Filter>(readFilter());
  * than a duplicate — the walk files them all in one slot for the same reason.
  */
 const MANY_EFFECTS = new Set<number>([VCMD.Toggles, VCMD.Settings]);
+
+/** The categories too long to share a line with another under All. */
+const WIDE = new Set<Category>(['notes', 'volume', 'pitch']);
 
 /**
  * A raised plate with a glyph beside the name: an `sm` button, its label
@@ -141,7 +145,13 @@ export function entryReadout(
   };
 }
 
-type Button = ResolvedEntry & { disabled: boolean; reason: string | null };
+type Button = ResolvedEntry & {
+  category: Category;
+  /** Its name, or the shorter one it has beside its family's first. */
+  face: string;
+  disabled: boolean;
+  reason: string | null;
+};
 
 /**
  * Why a button is dead inside a held note or rest: the place cannot take a
@@ -203,9 +213,11 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
  */
 @Component({
   selector: 'amk-command-palette',
-  imports: [CommandIcon, Toggle],
+  imports: [ButtonGroup, CommandIcon, Toggle],
   templateUrl: './command-palette.html',
-  host: { class: 'border-edge bg-raised flex shrink-0 flex-col gap-2 border-b px-2 py-1.5' },
+  host: {
+    class: 'border-edge bg-raised flex max-h-1/2 shrink-0 flex-col gap-2 border-b px-2 py-1.5',
+  },
 })
 export class CommandPalette {
   private readonly store = inject(EditorStore);
@@ -385,7 +397,7 @@ export class CommandPalette {
    * every change-detection pass, and the palette draws the whole catalogue when
    * its filter is `all`.
    */
-  protected readonly buttons = computed<readonly Button[]>(() => {
+  private readonly buttons = computed<readonly Button[]>(() => {
     const target = this.target();
     const place = this.place();
     const filter = this.filter();
@@ -412,8 +424,34 @@ export class CommandPalette {
                   ? $localize`:@@palette.already-on-this-note:palette.already-on-this-note`
                   : null;
 
-      return { ...resolved, disabled: reason !== null || entryBlocked(resolved), reason };
+      return {
+        ...resolved,
+        category: entry.category,
+        face: resolved.joined ?? resolved.label,
+        disabled: reason !== null || entryBlocked(resolved),
+        reason,
+      };
     });
+  });
+
+  /**
+   * The plates as they stand: joined into families, and under All a row to a
+   * category, named, where one category's own tab names it already.
+   */
+  protected readonly rows = computed(() => {
+    const all = this.filter() === 'all';
+    return CATEGORIES.map(({ id, label }) => {
+      const families: Button[][] = [];
+      for (const button of this.buttons().filter((each) => each.category === id)) {
+        if (button.joined === undefined || families.length === 0) {
+          families.push([button]);
+        } else {
+          families[families.length - 1].push(button);
+        }
+      }
+
+      return { id, label: all ? label : null, wide: !all || WIDE.has(id), families };
+    }).filter((row) => row.families.length > 0);
   });
 
   /** The category chips, likewise — `All` is one of them rather than a special case. */

@@ -60,6 +60,22 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { id: 'misc', label: $localize`:@@palette.category.misc:palette.category.misc` },
 ];
 
+/** What a command is called on a plate joined to the one before it, whose name says the rest. */
+const JOINED = {
+  ticks: $localize`:@@palette.joined.ticks:palette.joined.ticks`,
+  down: $localize`:@@palette.joined.down:palette.joined.down`,
+  up: $localize`:@@palette.joined.up:palette.joined.up`,
+  fade: $localize`:@@palette.joined.fade:palette.joined.fade`,
+  off: $localize`:@@palette.joined.off:palette.joined.off`,
+  global: $localize`:@@palette.joined.global:palette.joined.global`,
+  fineTune: $localize`:@@palette.joined.fine-tune:palette.joined.fine-tune`,
+  release: $localize`:@@palette.joined.release:palette.joined.release`,
+  delay: $localize`:@@palette.joined.delay:palette.joined.delay`,
+  subloop: $localize`:@@palette.joined.subloop:palette.joined.subloop`,
+  call: $localize`:@@palette.joined.call:palette.joined.call`,
+  reset: $localize`:@@palette.joined.reset:palette.joined.reset`,
+};
+
 /** What every entry says regardless of how it is spelled. */
 interface Described {
   category: Category;
@@ -70,6 +86,12 @@ interface Described {
    * the whole of the hover text and the whole of the line under the strip.
    */
   blurb: string;
+  /**
+   * What its plate says where it is joined to the entry before it, in one housing: `Fade` beside
+   * Volume, where its whole name would say Volume again. The readout says the name in full, and an
+   * entry without one opens a housing of its own.
+   */
+  joined?: string;
   /**
    * In the catalogue, but never a button.
    *
@@ -249,6 +271,7 @@ export const ENTRIES: readonly Entry[] = [
     id: 'l=',
     icon: 'noteTicks',
     label: $localize`:@@palette.default-length-in-ticks:palette.default-length-in-ticks`,
+    joined: JOINED.ticks,
     blurb: $localize`:@@palette.sets-the-default-note-length:palette.sets-the-default-note-length`,
     snippet: 'l=48',
     syntax: 'exactLength',
@@ -261,11 +284,13 @@ export const ENTRIES: readonly Entry[] = [
   letter('<', '<', {
     category: 'notes',
     icon: 'octaveDown',
+    joined: JOINED.down,
     blurb: $localize`:@@palette.drops-everything-after-it-by:palette.drops-everything-after-it-by`,
   }),
   letter('>', '>', {
     category: 'notes',
     icon: 'octaveUp',
+    joined: JOINED.up,
     blurb: $localize`:@@palette.lifts-everything-after-it-by:palette.lifts-everything-after-it-by`,
   }),
   letter('q', 'q7f', {
@@ -286,6 +311,7 @@ export const ENTRIES: readonly Entry[] = [
     writes: VCMD.TempoFade,
     icon: 'metronomeFade',
     label: $localize`:@@palette.tempo-fade:palette.tempo-fade`,
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.slides-the-tempo-to-a:palette.slides-the-tempo-to-a`,
     snippet: 't18,144',
     syntax: 'fade',
@@ -306,6 +332,7 @@ export const ENTRIES: readonly Entry[] = [
     writes: VCMD.VolumeFade,
     icon: 'hairpin',
     label: $localize`:@@palette.volume-fade:palette.volume-fade`,
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.slides-this-channels-volume-over:palette.slides-this-channels-volume-over`,
     snippet: 'v18,200',
     syntax: 'fade',
@@ -324,6 +351,7 @@ export const ENTRIES: readonly Entry[] = [
     writes: VCMD.GlobalVolumeFade,
     icon: 'hairpinMaster',
     label: $localize`:@@palette.global-volume-fade:palette.global-volume-fade`,
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.slides-the-whole-song-louder:palette.slides-the-whole-song-louder`,
     snippet: 'w18,200',
     syntax: 'fade',
@@ -338,6 +366,7 @@ export const ENTRIES: readonly Entry[] = [
   hex(VCMD.PanFade, [0x18, 0x0a], {
     category: 'volume',
     icon: 'panFade',
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.slides-this-channels-sound-position:palette.slides-this-channels-sound-position`,
   }),
   hex(VCMD.Tremolo, [0x00, 0x12, 0x08], {
@@ -348,6 +377,7 @@ export const ENTRIES: readonly Entry[] = [
   hex(VCMD.TremoloOff, [], {
     category: 'volume',
     icon: 'tremoloOff',
+    joined: JOINED.off,
     blurb: $localize`:@@palette.stops-the-volume-wobble:palette.stops-the-volume-wobble`,
   }),
 
@@ -357,21 +387,42 @@ export const ENTRIES: readonly Entry[] = [
     icon: 'sharp',
     blurb: $localize`:@@palette.shifts-every-note-written-after:palette.shifts-every-note-written-after`,
   }),
+  hex(VCMD.GlobalTranspose, [0x00], {
+    category: 'pitch',
+    icon: 'sharpMaster',
+    joined: JOINED.global,
+    blurb: $localize`:@@palette.shifts-the-pitch-up-or:palette.shifts-the-pitch-up-or`,
+    // `parser.ts:parseHexCommand` (Music.cpp:1863) — Addmusic 4.05 stored one
+    // more than was written, and AddmusicK reproduces it in silence. Below
+    // `$F2`, so the non-native warning never covers it either; SST0700 does.
+    caveat: (target) =>
+      target.program === 1
+        ? $localize`:@@palette.under-am4-the-compiler-adds:palette.under-am4-the-compiler-adds`
+        : undefined,
+  }),
+  hex(VCMD.FineTune, [0x00], {
+    category: 'pitch',
+    icon: 'tuningFork',
+    joined: JOINED.fineTune,
+    blurb: $localize`:@@palette.nudges-the-pitch-by-a:palette.nudges-the-pitch-by-a`,
+  }),
   letter('p', 'p12,8', {
     category: 'pitch',
     writes: VCMD.Vibrato,
     icon: 'wave',
     blurb: $localize`:@@palette.a-steady-wobble-in-pitch:palette.a-steady-wobble-in-pitch`,
   }),
-  hex(VCMD.VibratoOff, [], {
-    category: 'pitch',
-    icon: 'waveOff',
-    blurb: $localize`:@@palette.stops-the-pitch-wobble:palette.stops-the-pitch-wobble`,
-  }),
   hex(VCMD.VibratoFade, [0x18], {
     category: 'pitch',
     icon: 'waveFade',
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.eases-the-vibrato-in-or:palette.eases-the-vibrato-in-or`,
+  }),
+  hex(VCMD.VibratoOff, [], {
+    category: 'pitch',
+    icon: 'waveOff',
+    joined: JOINED.off,
+    blurb: $localize`:@@palette.stops-the-pitch-wobble:palette.stops-the-pitch-wobble`,
   }),
   hex(VCMD.PitchBend, [0x00, 0x18, 0xa4], {
     category: 'pitch',
@@ -390,29 +441,14 @@ export const ENTRIES: readonly Entry[] = [
   hex(VCMD.PitchEnvelopeRelease, [0x00, 0x18, 0x02], {
     category: 'pitch',
     icon: 'envelopeDown',
+    joined: JOINED.release,
     blurb: $localize`:@@palette.starts-with-the-note-that:palette.starts-with-the-note-that`,
   }),
   hex(VCMD.PitchEnvelopeOff, [], {
     category: 'pitch',
     icon: 'envelopeOff',
+    joined: JOINED.off,
     blurb: $localize`:@@palette.stops-the-pitch-bends-through:palette.stops-the-pitch-bends-through`,
-  }),
-  hex(VCMD.GlobalTranspose, [0x00], {
-    category: 'pitch',
-    icon: 'sharpMaster',
-    blurb: $localize`:@@palette.shifts-the-pitch-up-or:palette.shifts-the-pitch-up-or`,
-    // `parser.ts:parseHexCommand` (Music.cpp:1863) — Addmusic 4.05 stored one
-    // more than was written, and AddmusicK reproduces it in silence. Below
-    // `$F2`, so the non-native warning never covers it either; SST0700 does.
-    caveat: (target) =>
-      target.program === 1
-        ? $localize`:@@palette.under-am4-the-compiler-adds:palette.under-am4-the-compiler-adds`
-        : undefined,
-  }),
-  hex(VCMD.FineTune, [0x00], {
-    category: 'pitch',
-    icon: 'tuningFork',
-    blurb: $localize`:@@palette.nudges-the-pitch-by-a:palette.nudges-the-pitch-by-a`,
   }),
   hex(VCMD.Arpeggio, [0x02, 0x06, 0xa4, 0xa7], {
     category: 'pitch',
@@ -445,6 +481,7 @@ export const ENTRIES: readonly Entry[] = [
     category: 'instrument',
     icon: 'gain',
     label: 'GAIN',
+    joined: 'GAIN',
     blurb: $localize`:@@palette.drives-the-notes-loudness-directly:palette.drives-the-notes-loudness-directly`,
   }),
   hex(VCMD.SampleLoad, [0x00, 0x04], {
@@ -464,16 +501,19 @@ export const ENTRIES: readonly Entry[] = [
     category: 'echo',
     icon: 'echoDelay',
     label: $localize`:@@palette.echo-delay-feedback:palette.echo-delay-feedback`,
+    joined: JOINED.delay,
     blurb: $localize`:@@palette.how-far-behind-the-echo:palette.how-far-behind-the-echo`,
   }),
   hex(VCMD.EchoFade, [0x18, 0x28, 0x28], {
     category: 'echo',
     icon: 'echoFade',
+    joined: JOINED.fade,
     blurb: $localize`:@@palette.fades-the-echo-to-the:palette.fades-the-echo-to-the`,
   }),
   hex(VCMD.EchoOff, [], {
     category: 'echo',
     icon: 'echoOff',
+    joined: JOINED.off,
     blurb: $localize`:@@palette.turns-the-echo-off:palette.turns-the-echo-off`,
   }),
   hex(VCMD.Fir, [0xff, 0x08, 0x17, 0x24, 0x24, 0x17, 0x08, 0xff], {
@@ -504,6 +544,7 @@ export const ENTRIES: readonly Entry[] = [
     wraps: 'subloop',
     icon: 'repeatNested',
     label: $localize`:@@palette.label.subloop:palette.label.subloop`,
+    joined: JOINED.subloop,
     blurb: $localize`:@@palette.repeats-the-selected-notes-inside:palette.repeats-the-selected-notes-inside`,
     snippet: '[[ ]]2',
     syntax: null,
@@ -524,6 +565,7 @@ export const ENTRIES: readonly Entry[] = [
     calls: true,
     icon: 'replay',
     label: $localize`:@@palette.loop-call:palette.loop-call`,
+    joined: JOINED.call,
     blurb: $localize`:@@palette.plays-a-loop-you-have:palette.plays-a-loop-you-have`,
     snippet: '(0)2',
     syntax: null,
@@ -546,6 +588,7 @@ export const ENTRIES: readonly Entry[] = [
     writes: VCMD.RemoteCode,
     icon: 'trigger',
     label: $localize`:@@palette.remote-code-call:palette.remote-code-call`,
+    joined: JOINED.call,
     blurb: $localize`:@@palette.arms-a-remote-snippet-from:palette.arms-a-remote-snippet-from`,
     snippet: '(!1,1,24)',
     syntax: 'remoteLoop',
@@ -557,6 +600,7 @@ export const ENTRIES: readonly Entry[] = [
     id: '(!!n)',
     icon: 'triggerOff',
     label: $localize`:@@palette.remote-code-reset:palette.remote-code-reset`,
+    joined: JOINED.reset,
     blurb: $localize`:@@palette.cancels-a-remote-snippet-so:palette.cancels-a-remote-snippet-so`,
     snippet: '(!!1)',
     syntax: 'remoteReset',
@@ -623,6 +667,8 @@ export interface ResolvedEntry {
   icon: CommandGlyph;
   label: string;
   blurb: string;
+  /** {@link Described.joined}. */
+  joined?: string;
   /** Exactly what gets inserted. */
   text: string;
   /** Which slice of `text` to leave selected - the first argument. */
@@ -787,6 +833,7 @@ export function resolveEntry(
         wrap !== undefined && 'kind' in wrap && wrap.kind !== entry.wraps
           ? INSTEAD[wrap.kind]
           : entry.blurb,
+      joined: entry.joined,
       text,
       select: swap ? FIRST_HEX_ARG : firstNumberSpan(entry.snippet),
       availability,
@@ -814,6 +861,7 @@ export function resolveEntry(
     icon: entry.icon,
     label,
     blurb: entry.blurb,
+    joined: entry.joined,
     text: hexBytes([entry.vcmd, ...entry.args]),
     select: entry.args.length > 0 ? FIRST_HEX_ARG : null,
     availability,

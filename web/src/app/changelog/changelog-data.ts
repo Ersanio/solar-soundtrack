@@ -13,6 +13,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       'Redesigned import windows for MIDI, tracker, SPC and sample files',
       'Redesigned inspector for notes, loops and commands',
+      'Redesigned command palette, which shows where a command will go',
     ],
   },
   {

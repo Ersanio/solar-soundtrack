@@ -242,3 +242,7 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **The instrument's bytes in a bordered table above its envelope** — the raw bytes and the spelling came first and the
   picker's own envelope last, in a table with lines round every cell. A porter picks by sound: the picker, the envelope,
   then the facts, with how it is written at the end.
+- **Every command a button of its own, in one unbroken strip** — "Vibrato", "Vibrato off" and "Vibrato fade" were three plates
+  as far apart as any other three, half their faces the same word, and All was five rows broken wherever the window's edge
+  fell. A family is one housing now, its first plate named and the rest saying only what differs (`joined`), which also puts
+  Pitch on one row, so changing category no longer moves the song. All has a row to a category, with its name.

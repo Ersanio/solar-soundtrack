@@ -143,6 +143,26 @@ section("catalogue");
 
 	check("no two entries share a label", collisions.length === 0, collisions.join("; "));
 
+	// A plate joined to the one before it drops the family's name, so it has to have one before it in
+	// its own category, and no two in a family may say the same.
+	const astray: string[] = [];
+	let faces = new Set<string>();
+	ENTRIES.forEach((entry, index) => {
+		const face = entry.joined ?? entries[index].label;
+		if (entry.joined === undefined) {
+			faces = new Set();
+		} else if (faces.has(face) || ENTRIES[index - 1]?.category !== entry.category) {
+			astray.push(entries[index].key);
+		}
+
+		faces.add(face);
+	});
+	check(
+		"every joined entry follows its family and is told from the rest of it",
+		astray.length === 0,
+		astray.join(", "),
+	);
+
 	const silent = entries.filter((entry) => entry.blurb.trim().length === 0).map((entry) => entry.key);
 	check("every entry has a blurb", silent.length === 0, silent.join(", "));
 

@@ -15,22 +15,42 @@
   >
 </div>
 
-<!-- `mouseleave` on the row rather than each button, so crossing the gap
-     between two of them does not blank the line and fill it again. -->
-<div class="flex flex-wrap items-center gap-1.5" (mouseleave)="hovered.set(null)">
-  @for (entry of buttons(); track entry.key) {
-    <button
-      type="button"
-      [class]="entryClass"
-      [disabled]="entry.disabled"
-      (click)="insert(entry)"
-      (mouseenter)="hovered.set(entry)"
-      (focus)="hovered.set(entry)"
-    >
-      <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
-      {{ entry.label }}
-    </button>
-  }
+<!-- `mouseleave` on the block rather than each button, so crossing the gap
+     between two of them does not blank the line and fill it again. Under All the
+     four short categories stand two to a line where there is room for both, and
+     in a window too low for all of them they scroll rather than cover the song. -->
+<div class="@container min-h-0 overflow-y-auto">
+  <div
+    class="grid items-start gap-x-6 gap-y-1 @min-[69rem]:grid-cols-[auto_1fr]"
+    (mouseleave)="hovered.set(null)"
+  >
+    @for (row of rows(); track row.id) {
+      <div class="flex min-w-0 items-start gap-2" [class.col-span-full]="row.wide">
+        @if (row.label; as label) {
+          <span class="text-ink-muted w-14 shrink-0 text-[11px] leading-7">{{ label }}</span>
+        }
+        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+          @for (family of row.families; track family[0].key) {
+            <amk-button-group>
+              @for (entry of family; track entry.key) {
+                <button
+                  type="button"
+                  [class]="entryClass"
+                  [disabled]="entry.disabled"
+                  (click)="insert(entry)"
+                  (mouseenter)="hovered.set(entry)"
+                  (focus)="hovered.set(entry)"
+                >
+                  <svg amk-glyph width="14" height="14" [name]="entry.icon"></svg>
+                  {{ entry.face }}
+                </button>
+              }
+            </amk-button-group>
+          }
+        </div>
+      </div>
+    }
+  </div>
 </div>
 
 <p class="min-h-4 text-xs leading-4">
