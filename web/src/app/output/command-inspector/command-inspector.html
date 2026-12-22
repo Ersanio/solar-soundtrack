@@ -5,52 +5,27 @@
   heading="inspector.heading"
   class="max-lg:[&>*:first-child]:hidden"
 >
-  <!-- Muted where there is no command to name; a loop is named by the Loop panel under this. -->
-  <span sectionAside class="font-mono text-xs" [class.text-ink-muted]="!named()">{{
-    summary()
-  }}</span>
+  <!-- What the panel is about, said here and nowhere under it. -->
+  <span sectionSubject class="ml-1 flex min-w-0 items-baseline gap-1.5">
+    <ng-container [ngTemplateOutlet]="subject" />
+  </span>
 
-  <div class="flex flex-col gap-3 px-3 pt-2 pb-3">
-    <!-- An entry wins over any command inside it: most of one is not a command
-         at all, and the two forms that are mean something else in a channel. -->
-    @if (entry(); as definition) {
-      <amk-instrument-entry [entry]="definition" />
-    } @else if (remote(); as construct) {
-      <div class="flex items-baseline gap-2">
-        <span class="text-accent font-mono text-sm">{{ remoteLabel() }}</span>
-        <span class="text-ink text-sm">{{ remoteName() }}</span>
+  @if (hasBody()) {
+    <div class="flex flex-col gap-3 px-3 py-3">
+      <!-- The drawer's header has no room for the subject, so it opens the body there. -->
+      <div class="flex min-w-0 items-baseline gap-1.5 empty:hidden lg:hidden">
+        <ng-container [ngTemplateOutlet]="subject" />
       </div>
 
-      <amk-remote-code [construct]="construct" />
-    } @else {
-      @if (params(); as current) {
-        <div class="flex items-baseline gap-2">
-          <span class="text-accent font-mono text-sm">{{ label() }}</span>
-          <span class="text-ink text-sm">{{ current.name }}</span>
-          @if (replacement(); as via) {
-            <span i18n="@@inspector.via" class="text-ink-muted font-mono text-xs"
-              >inspector.via
-              {{
-                via // i18n(ph='replacement')
-              }}</span
-            >
-          }
-        </div>
-
-        @if (replacement(); as via) {
-          <p
-            i18n="@@inspector.written-as-the-replacement"
-            class="text-ink-muted text-xs leading-relaxed"
-          >
-            inspector.written-as-the-replacement
-            <code class="text-ink">{{
-              via // i18n(ph='replacement')
-            }}</code>
-          </p>
-        }
-
+      <!-- An entry wins over any command inside it: most of one is not a command
+           at all, and the two forms that are mean something else in a channel. -->
+      @if (entry(); as definition) {
+        <amk-instrument-entry [entry]="definition" />
+      } @else if (remote(); as construct) {
+        <amk-remote-code [construct]="construct" />
+      } @else if (params(); as current) {
         @if (incomplete()) {
-          <p i18n="@@inspector.this-command-is-missing" class="text-warn text-xs leading-relaxed">
+          <p i18n="@@inspector.this-command-is-missing" class="text-warn text-xs leading-snug">
             inspector.this-command-is-missing
           </p>
         }
@@ -90,30 +65,40 @@
             <amk-param-table [command]="current" />
           }
         }
-      }
 
-      <!-- A loop's brackets are a construct rather than a command, and the Loop
-           panel under this body is where they are read and edited. Said here
-           because the cursor really is on something. -->
-      @if (loop()) {
-        <p i18n="@@inspector.the-cursor-is-on" class="text-ink-muted text-xs leading-relaxed">
-          inspector.the-cursor-is-on <span class="text-ink"></span>
-        </p>
-      }
-
-      @if (empty()) {
+        @if (replacement(); as via) {
+          <p
+            i18n="@@inspector.written-as-the-replacement"
+            class="text-ink-muted text-[11px] leading-snug"
+          >
+            inspector.written-as-the-replacement
+            <code class="text-ink">{{
+              via // i18n(ph='replacement')
+            }}</code>
+          </p>
+        }
+      } @else {
         <p
           i18n="@@inspector.no-note-or-command-selected"
-          class="text-ink-muted text-xs leading-relaxed"
+          class="text-ink-muted text-xs leading-snug"
         >
           inspector.no-note-or-command-selected
         </p>
       }
-    }
-  </div>
+    </div>
+  }
 
   <!-- Under the command's own body because it answers the same question about a
        different subject, and it is not there at all when the cursor is in no
        loop — so it costs a song without one nothing. -->
   <amk-loop-inspector />
 </amk-section>
+
+<ng-template #subject>
+  @if (label(); as written) {
+    <span class="text-accent shrink-0 font-mono text-sm">{{ written }}</span>
+  }
+  <span class="text-ink inline-block min-w-0 truncate text-sm first-letter:uppercase">{{
+    name()
+  }}</span>
+</ng-template>

@@ -230,3 +230,6 @@ considered there and moved away from, with the reason. The rule carries one inde
 - **`y`'s surround as two dropdowns** — each side was a select of on and off, two controls and four clicks for two bits,
   and neither said that `y` takes both arguments or neither. They are a byte's bits, so they are `amk-bit-toggles`, and
   `setSurround` writes what the two selects wrote.
+- **The subject as a title in the panel's body** — under a header reading Inspector came a second line with the command and
+  its name, and for a loop a third saying the caret was on one. The header has the room. The drawer keeps the line in its
+  body, since its header is the fold and has to read the same whatever is selected.

@@ -52,8 +52,11 @@ export function argLockedBecause(command: Command, index: number): string | null
     return $localize`:@@inspector.commands.is-the-note-written-after:inspector.commands.is-the-note-written-after`;
   }
 
+  // A command that is one replacement from end to end is said once, under its panel.
   const macro = index >= 0 ? command.args[index]?.replacement : undefined;
-  return macro === undefined ? null : replacementLockedBecause(macro);
+  return macro === undefined || macro === command.replacement
+    ? null
+    : replacementLockedBecause(macro);
 }
 
 /**

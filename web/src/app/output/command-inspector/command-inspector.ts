@@ -1,6 +1,7 @@
-import { VCMD } from '@amk/core/hardcoded-tables';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 
+import { VCMD } from '@amk/core/hardcoded-tables';
 import { loopAt } from '@amk/tokens/commands/loops';
 import { Section } from '../../shared/section/section';
 import { EditorRequests } from '../../state/editor-requests';
@@ -82,6 +83,7 @@ const LETTER_VIEWS: Readonly<Record<string, string>> = {
     InstrumentEntryEditor,
     InstrumentInspector,
     LoopInspector,
+    NgTemplateOutlet,
     NoteCommand,
     PanCommand,
     ParamTable,
@@ -137,15 +139,8 @@ export class CommandInspector {
     this.dismissed() ? null : this.store.remoteAtCaret(),
   );
 
-  /** What the heading names a remote call or reset as, the catalogue's own words. */
-  protected readonly remoteName = computed(() =>
-    this.remote()?.kind === 'reset'
-      ? $localize`:@@inspector.remote-code-reset:inspector.remote-code-reset`
-      : $localize`:@@inspector.remote-code-call:inspector.remote-code-call`,
-  );
-
   /** The call as written, on one line, in place of a command's byte. */
-  protected readonly remoteLabel = computed(() => {
+  private readonly remoteLabel = computed(() => {
     const remote = this.remote();
     return remote ? this.store.source().slice(remote.from, remote.to).replace(/\s+/g, ' ') : '';
   });
@@ -177,13 +172,10 @@ export class CommandInspector {
     this.loop() || this.remote() ? null : this.command(),
   );
 
-  /** Something at the caret the heading names, which is what un-mutes the aside. */
-  protected readonly named = computed(
-    () => this.entry() !== null || this.params() !== null || this.remote() !== null,
+  /** Whether there is anything to say here: a loop at the caret is the Loop panel's alone. */
+  protected readonly hasBody = computed(
+    () => !(this.loop() && this.entry() === null && this.remote() === null),
   );
-
-  /** Nothing at the caret at all, which is the one state with a sentence of its own. */
-  protected readonly empty = computed(() => !this.named() && !this.loop());
 
   /** Which view to render; `null` falls through to the parameter table. */
   protected readonly view = computed(() => {
@@ -224,14 +216,35 @@ export class CommandInspector {
     return LETTER_VIEWS[command.kind.toLowerCase()] ?? null;
   });
 
-  /** `$F5` and the like; a letter command has no VCMD byte. */
+  /** What the subject is written as: `$F5` and the like, a letter, `@30`, or the call itself. */
   protected readonly label = computed(() => {
+    const entry = this.entry();
+    if (entry) {
+      return `@${entry.number}`;
+    }
+
     const command = this.params();
     if (!command) {
-      return '';
+      return this.remoteLabel();
     }
 
     return command.vcmd === undefined ? command.kind : dollarHex(command.vcmd);
+  });
+
+  /** What the subject is called; nothing with nothing at the caret, or a loop, whose own section names it. */
+  protected readonly name = computed(() => {
+    if (this.entry()) {
+      return $localize`:@@inspector.instrument-definition:inspector.instrument-definition`;
+    }
+
+    const remote = this.remote();
+    if (remote) {
+      return remote.kind === 'reset'
+        ? $localize`:@@inspector.remote-code-reset:inspector.remote-code-reset`
+        : $localize`:@@inspector.remote-code-call:inspector.remote-code-call`;
+    }
+
+    return this.params()?.name ?? '';
   });
 
   /**
@@ -242,26 +255,6 @@ export class CommandInspector {
    * sitting on one.
    */
   protected readonly replacement = computed(() => this.params()?.replacement ?? null);
-
-  /** Shown beside the section's heading, so the subject reads at a glance. */
-  protected readonly summary = computed(() => {
-    const entry = this.entry();
-    if (entry) {
-      return $localize`:@@inspector.instrument-definition:inspector.instrument-definition ${entry.number}:number:`;
-    }
-
-    if (this.remote()) {
-      return `${this.remoteLabel()} ${this.remoteName()}`;
-    }
-
-    const command = this.params();
-    if (!command) {
-      return this.loop() ? $localize`:@@inspector.a-loop:inspector.a-loop` : '';
-    }
-
-    const via = this.replacement();
-    return `${this.label()} ${command.name}${via ? ` via ${via}` : ''}`;
-  });
 
   /**
    * A half-written command is worth saying so about rather than rendering as

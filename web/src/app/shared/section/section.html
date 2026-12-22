@@ -1,6 +1,6 @@
 <!-- One header, rendered as a button or a div; the outlet keeps its content written once. -->
 <ng-template #inner>
-  <span class="flex items-center gap-1.5">
+  <span class="flex min-w-0 items-center gap-1.5">
     @if (collapsible()) {
       @if (open()) {
         <amk-icon-chevron-down />
@@ -11,6 +11,7 @@
     <span class="text-ink-muted text-xs font-semibold tracking-wide uppercase">{{
       heading()
     }}</span>
+    <ng-content select="[sectionSubject]" />
   </span>
   <ng-content select="[sectionAside]" />
 </ng-template>

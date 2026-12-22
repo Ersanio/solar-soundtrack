@@ -11,7 +11,8 @@ import { IconChevronRight } from '../icons/icon-chevron-right';
  * these reads as one stack of rows. A collapsed section is still a row, which
  * is what lets a pinned section fold to its badge; its body is hidden rather
  * than removed, so children keep their state and a hex dump is not rebuilt per
- * toggle. `[sectionAside]` lands on the right of the header.
+ * toggle. `[sectionSubject]` lands beside the heading, in its own case: what the section is about
+ * just now. `[sectionAside]` lands on the right of the header.
  *
  * ```html
  * <amk-section heading="Diagnostics" collapsible [(open)]="showDiagnostics">
