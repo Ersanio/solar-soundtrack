@@ -6,7 +6,6 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { compiler } from "@amk/compiler";
 import { SPC_SAMPLE_RATE, instantiate } from "@amk/spc/wasm-host";
 import {
@@ -17,7 +16,7 @@ import {
 	seedTickPhase,
 	tickVoice,
 } from "@amk/spc/driver-state";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { driver, OPTIONS, compileToSpc, BLOCK, emu } from "./support";
 
 section("the loop really lasts as long as the compiler says");
@@ -31,7 +30,7 @@ section("the loop really lasts as long as the compiler says");
 	 * once per measurement.
 	 */
 	function measureLoop(source: string, seconds: number): number {
-		const loopEmu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+		const loopEmu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 		loopEmu.loadSpc(compileToSpc(source));
 
 		const total = SPC_SAMPLE_RATE * seconds;

@@ -141,7 +141,7 @@ export class ClockMeasurer {
         // Resolved here, not in the worker: a relative fetch there would resolve
         // against the worker's own bundled URL rather than the app's base href,
         // which is `/<repo>/` on Pages.
-        wasmUrl: new URL('player/spc.wasm', document.baseURI).href,
+        wasmUrl: new URL('player/chip.wasm', document.baseURI).href,
       } satisfies MeasureRequest);
     } catch {
       // No worker, or it refused the message. The prediction stands; a song that

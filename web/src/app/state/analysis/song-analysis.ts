@@ -4,8 +4,8 @@
  *
  * Played rather than predicted for the reason the clock measurement is (`measure-clock.ts`): what
  * a voice sounds like is the sample, the envelope, the volume and the echo together, and only the
- * DSP knows the product. It is rendered a frame at a time so each voice's `VxOUTX` can be read as
- * a signal, which `audiotest` pins as the same bytes a block render makes. The mixer's mask is
+ * DSP knows the product, so each voice is taken from it as the mix hears it
+ * (`SpcCore.renderVoices`). The mixer's mask is
  * applied in the DSP as the transport applies it, so a muted channel is silent here as it is heard,
  * and the mix, the loudness and the echo are those of what is left — none of which can be got by
  * subtracting a channel afterwards, the echo having fed back on it.
@@ -24,7 +24,6 @@ import {
 import { DspReg, SPC_SAMPLE_RATE, type SpcCore } from '@amk/spc/wasm-host';
 import { PowerSpectrum } from './fft';
 import { LoudnessMeter } from './loudness';
-import { heardGain } from './scope';
 import { HANN, bandLevels, levelFraction, logRows } from './spectrum-bands';
 
 const VOICES = 8;
@@ -97,7 +96,7 @@ export interface SongAnalysis {
   loudness: Float32Array;
   /** The loudest sample in each bucket, dBFS. */
   peak: Float32Array;
-  /** Samples in each bucket the DSP clamped to full scale. */
+  /** Frames in each bucket the DSP cut: the voices together, or the output with the echo in it. */
   clips: Uint32Array;
   /** Left against right in each bucket, -1 to 1. */
   correlation: Float32Array;
@@ -191,15 +190,14 @@ export function analyseSong(
   let windowFill = 0;
 
   const meter = new LoudnessMeter(SPC_SAMPLE_RATE);
-  const outx = new Int8Array(POLL_BLOCK_FRAMES * VOICES);
-  const volumes = new Int8Array(VOICES * 2 + 2);
-  const gains = new Float64Array(VOICES);
+  const heard = new Int16Array(POLL_BLOCK_FRAMES * VOICES);
+  const cut = new Uint8Array(POLL_BLOCK_FRAMES);
   const blockPower = new Float64Array(VOICES);
 
   core.loadSpc(spc);
   core.muteVoices(mask);
   // Set either way: the hold outlives a load, and this core is shared with the next request.
-  core.holdMainVolume(echoOnly);
+  core.echoOnly(echoOnly);
 
   const tick = createTickPhase();
   let voice = -1;
@@ -222,20 +220,15 @@ export function analyseSong(
   };
 
   while (ticks < pass && rendered < cap) {
-    const mix = core.renderVoices(POLL_BLOCK_FRAMES, outx, 0);
+    const mix = core.renderVoices(POLL_BLOCK_FRAMES, heard, 0, cut);
     rendered += POLL_BLOCK_FRAMES;
 
     const regs = core.dspRegisters();
-    // The main volume pair too, as the song wrote it: echo-only takes the dry mix, not the voices.
-    core.voiceVolumes(volumes);
-    for (let v = 0; v < VOICES; v++) {
-      gains[v] = heardGain(volumes, v);
-      blockPower[v] = 0;
-    }
+    blockPower.fill(0);
 
     for (let frame = 0; frame < POLL_BLOCK_FRAMES; frame++) {
       for (let v = 0; v < VOICES; v++) {
-        const amplitude = outx[frame * VOICES + v] * gains[v];
+        const amplitude = heard[frame * VOICES + v] / 32768;
         blockPower[v] += amplitude * amplitude;
       }
 
@@ -254,7 +247,7 @@ export function analyseSong(
         peakLinear[bucket] = loudest;
       }
 
-      if (rawL >= 32767 || rawL <= -32768 || rawR >= 32767 || rawR <= -32768) {
+      if (cut[frame] || rawL >= 32767 || rawL <= -32768 || rawR >= 32767 || rawR <= -32768) {
         clips[bucket]++;
         clipCount++;
       }
@@ -356,11 +349,11 @@ export function analyseSong(
     const norm = Math.sqrt(ll[b] * rr[b]);
     correlation[b] = norm > 0 ? lr[b] / norm : 0;
 
-    const heard =
+    const echoing =
       echoWrites[b] &&
       (echoVolume[b * 2] !== 0 || echoVolume[b * 2 + 1] !== 0) &&
       echoSends[b] !== 0;
-    if (heard) {
+    if (echoing) {
       echoHeard++;
     }
   }

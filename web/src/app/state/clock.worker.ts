@@ -22,7 +22,7 @@ export interface MeasureRequest {
   spc: Uint8Array;
   /** Where one pass ends: the intro plus a single trip round the loop. */
   passTicks: number;
-  /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
+  /** Where `chip.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
 

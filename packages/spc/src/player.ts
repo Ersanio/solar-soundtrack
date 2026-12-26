@@ -200,7 +200,7 @@ export class SpcPlayer {
 	}
 
 	private async compile(): Promise<WebAssembly.Module> {
-		const url = `${this.baseUrl}/spc.wasm`;
+		const url = `${this.baseUrl}/chip.wasm`;
 		const response = await fetch(url);
 		if (!response.ok) {
 			throw new PlayerError(
@@ -277,9 +277,9 @@ export class SpcPlayer {
 	}
 
 	/**
-	 * Jumps to a tick. The emulator has no snapshot to jump to, so this replays
-	 * the song silently up to that point — seeking a long way into a long song
-	 * takes a moment.
+	 * Jumps to a tick. The audio thread keeps the places the song has been to and
+	 * runs on from the nearest, so going back is quick; a long way ahead, the song
+	 * is played silently up to there, which takes a moment.
 	 *
 	 * Ticks, because that is the unit the answer is exact in: the seconds a tick
 	 * falls on can only be predicted, and the prediction runs early the further

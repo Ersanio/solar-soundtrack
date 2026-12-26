@@ -66,7 +66,7 @@ export type ToWorklet =
 	 */
 	| { type: "mute"; mask: number }
 	/**
-	 * Hear only the echo: the DSP's main volume is held at 0 (`SpcCore.holdMainVolume`).
+	 * Hear only the echo: the DSP's main volume is held at 0 (`SpcCore.echoOnly`).
 	 * Held across loads, as the mute mask is.
 	 */
 	| { type: "echoOnly"; on: boolean }
@@ -86,15 +86,10 @@ export const CAPTURE_FRAMES = 1024;
  * oldest first.
  */
 export interface VoiceCapture {
-	/** Each frame's eight `VxOUTX` bytes, voice-major within a frame. */
-	outx: Int8Array;
+	/** Each voice as the mix hears it (`SpcCore.renderVoices`), voice-major within a frame; 0 for a muted voice. */
+	heard: Int16Array;
 	/** The mixed output those frames produced, interleaved stereo. */
 	mix: Int16Array;
-	/**
-	 * Each voice's volume pair as the DSP mixes it, left then right — 0 for a
-	 * muted voice — then the main volume pair: 18 signed bytes.
-	 */
-	volumes: Int8Array;
 	/** Each voice's `VxSRCN`. */
 	srcn: Uint8Array;
 	/** `NON`: the voices playing noise. */

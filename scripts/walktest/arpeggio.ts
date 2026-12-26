@@ -2,13 +2,12 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildSpc } from "@amk/spc/export";
 import { createTickPhase, sawTick, seedTickPhase, TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { emptySample } from "@amk/spc/brr";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
 import { silentArpeggioNotes } from "../../web/src/app/state/silent-arpeggio";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { build, BY_NAME, driver } from "./support";
 
 const spell = (steps: readonly number[] | null): string => (steps === null ? "null" : steps.join(","));
@@ -117,7 +116,7 @@ const heldToDriver = (source: string): { compared: number; silent: number; diffe
 	const PLAYING_VOICES = 0x0382;
 	const POLLS_PER_TICK_POLL = 8;
 	const { result, timeline } = build(source);
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 	const samples = (result.sampleList ?? []).map((sample) => BY_NAME.get(sample) ?? emptySample(sample));
 	emu.loadSpc(
 		buildSpc({

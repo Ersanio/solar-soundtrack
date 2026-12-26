@@ -22,7 +22,7 @@ export interface AnalyseRequest {
   mask: number;
   /** The mixer's echo-only listening, held in the DSP as the transport holds it. */
   echoOnly: boolean;
-  /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
+  /** Where `chip.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
 

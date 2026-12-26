@@ -84,7 +84,7 @@ section("fast-forward lands somewhere different");
 	const fromStart = emu.render(8000);
 
 	emu.loadSpc(spc);
-	emu.skip(3); // seconds
+	emu.renderView(3 * 32000);
 	const fromThree = emu.render(8000);
 
 	let identical = true;

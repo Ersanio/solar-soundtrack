@@ -172,7 +172,7 @@ export interface NoteAuditionRequest {
 	 * own echo. A caller that wants silence needs no emulator.
 	 */
 	silenced?: number;
-	/** The mixer's echo-only listening (`SpcCore.holdMainVolume`). Unset is off. */
+	/** The mixer's echo-only listening (`SpcCore.echoOnly`). Unset is off. */
 	echoOnly?: boolean;
 }
 
@@ -375,7 +375,7 @@ export function auditionNote(
 	// plays at this tick during the walk the arrival waited for.
 	core.muteVoices(silenced | (1 << channel));
 	// After `resumeSeek`, whose restored checkpoint may have been made under the other setting.
-	core.holdMainVolume(request.echoOnly ?? false);
+	core.echoOnly(request.echoOnly ?? false);
 
 	const aram = core.aram();
 	parkOthers(aram, channel);
@@ -748,7 +748,7 @@ export interface RegionAuditionRequest {
 	 * silenced voice is simply not heard.
 	 */
 	silenced?: number;
-	/** The mixer's echo-only listening (`SpcCore.holdMainVolume`). Unset is off. */
+	/** The mixer's echo-only listening (`SpcCore.echoOnly`). Unset is off. */
 	echoOnly?: boolean;
 }
 
@@ -774,7 +774,7 @@ export function auditionRegion(core: SpcCore, spc: Uint8Array, request: RegionAu
 	// A load clears the DSP's mutes, so the mask goes in after it.
 	core.loadSpc(spc);
 	core.muteVoices(request.silenced ?? 0);
-	core.holdMainVolume(request.echoOnly ?? false);
+	core.echoOnly(request.echoOnly ?? false);
 
 	const seek = createSeek();
 	const reachedTicks = fastForward(core, seek, target, null);

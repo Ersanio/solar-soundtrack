@@ -2,13 +2,12 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildSpc } from "@amk/spc/export";
 import { createTickPhase, sawTick, seedTickPhase, TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { emptySample } from "@amk/spc/brr";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
 import { type SongTimeline, unreachableChannels } from "@amk/spc/song-walk";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { build, BY_NAME, driver } from "./support";
 
 // ---------------------------------------------------------------------------
@@ -103,7 +102,7 @@ section("a channel longer than the song is reported, not drawn");
  * of what a pass carries over to be checked against, with the DSP's registers
  * there, and both the same few ticks past the loop point on the first pass.
  */
-const repeatPlayer = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+const repeatPlayer = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 export function aramInRepeat(source: string): {
 	aram: Uint8Array | null;
 	dsp: Uint8Array | null;

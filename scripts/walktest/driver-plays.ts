@@ -2,14 +2,13 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { noteAddressAt } from "@amk/core/types";
 import { buildSpc } from "@amk/spc/export";
 import { readDriverState } from "@amk/spc/driver-state";
 import { emptySample } from "@amk/spc/brr";
 import { walkSong } from "@amk/spc/song-walk";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { ARAM, build, BY_NAME, driver } from "./support";
 
 // ---------------------------------------------------------------------------
@@ -19,7 +18,7 @@ section("the driver plays what the walk says it will");
 	const source = "#amk 4\n#0 t54 v200 @0 o4 q7F [c8 d8 e8]4 g2\n#1 v180 @1 o3 q7F c1c1\n";
 	const { result, timeline } = build(source);
 
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 	const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
 	emu.loadSpc(
 		buildSpc({
@@ -114,7 +113,7 @@ section("a call of count zero plays its body once and ends the phrase");
 
 	// Whether voice 0's track pointer ever stands on the bytes after the call.
 	const reachesPastCall = (song: Uint8Array): boolean => {
-		const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+		const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 		const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
 		emu.loadSpc(buildSpc({ songData: song, driver, samples, date: new Date(2026, 6, 28) }).spc);
 		const after = ARAM + call + 4;

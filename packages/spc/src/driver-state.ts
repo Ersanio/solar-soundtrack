@@ -247,10 +247,9 @@ export const TICK_POLL_HZ = 1000;
  * gets read by everything that counts ticks.
  *
  * 1 ms, so `$44` is sampled at {@link TICK_POLL_HZ} — twice the driver's main
- * loop rate, which is what makes the tick count exact. Measured against the
- * vendored core, 32 frames rather than 1024 costs about 4% more emulator time
- * and still runs 355x faster than realtime on an eight-channel song — a cheap
- * price for a playhead that cannot drift.
+ * loop rate, which is what makes the tick count exact. A render
+ * in blocks this short costs little more than one in long ones, a cheap price for
+ * a playhead that cannot drift.
  */
 export const POLL_BLOCK_FRAMES = SPC_SAMPLE_RATE / TICK_POLL_HZ;
 

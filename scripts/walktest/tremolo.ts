@@ -2,13 +2,12 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildSpc } from "@amk/spc/export";
 import { TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { emptySample } from "@amk/spc/brr";
 import type { Tremolo } from "@amk/spc/song-walk";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { build, BY_NAME, driver } from "./support";
 
 const spell = (tremolo: Tremolo | null): string =>
@@ -76,7 +75,7 @@ section("the driver steps a tremolo as often as the walk says");
 	const body = runs.map(([delay, rate, q]) => `$E5 ${delay} ${rate} $40 ${q} ${spread}`).join(" ");
 	const { result, timeline } = build(`#amk 4\n#0 t200 v200 @0 o4 ${body} r8\n`);
 
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 	const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
 	emu.loadSpc(
 		buildSpc({

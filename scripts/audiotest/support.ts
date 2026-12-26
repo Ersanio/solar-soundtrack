@@ -5,7 +5,6 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { compiler } from "@amk/compiler";
 import { EMPTY_SAMPLE_NAME } from "@amk/core/hardcoded-tables";
 import { type BrrSample, emptySample } from "@amk/spc/brr";
@@ -13,7 +12,7 @@ import { loadDriver } from "@amk/spc/driver";
 import { buildSpc } from "@amk/spc/export";
 import { SPC_CHANNELS, SPC_SAMPLE_RATE, instantiate } from "@amk/spc/wasm-host";
 import { TICK_POLL_HZ } from "@amk/spc/driver-state";
-import { SPC_ASSETS, stubFetch } from "../harness";
+import { CHIP_WASM, stubFetch } from "../harness";
 
 stubFetch();
 
@@ -173,4 +172,4 @@ export function renderMuted(
 	return out.subarray(0, written);
 }
 
-export const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+export const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));

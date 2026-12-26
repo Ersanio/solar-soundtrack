@@ -130,7 +130,7 @@ export class SongAnalyzer {
         mask,
         echoOnly,
         // Resolved here for the reason `ClockMeasurer` gives.
-        wasmUrl: new URL('player/spc.wasm', document.baseURI).href,
+        wasmUrl: new URL('player/chip.wasm', document.baseURI).href,
       } satisfies AnalyseRequest);
     } catch {
       this.worker = null;

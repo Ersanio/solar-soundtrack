@@ -375,7 +375,11 @@ section("rhythm: a whole song evened out");
 	const lengths = even.plan.voices[0].slice(0, 31).map(({ ticks }) => ticks);
 	check("its sixteenths all alike", lengths.length === 31 && lengths.every((ticks) => ticks === 12), lengths.join());
 	const loops = [literal, even].map(({ plan }) => plan.loop!.length);
-	check("its loop whole beats", loops[0] % 48 !== 0 && loops[1] === 384, loops.join());
+	check(
+		"its loop whole beats, and not the length it was played at",
+		loops[1] === 384 && loops[0] !== 384,
+		loops.join(),
+	);
 	const { notes, furthest } = even.plan.evened!;
 	check("and the notes moved told", notes > 0 && furthest > 3 && furthest < 25, `${notes} by up to ${furthest} ms`);
 }

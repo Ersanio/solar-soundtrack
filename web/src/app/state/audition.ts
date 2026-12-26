@@ -440,7 +440,7 @@ export class Audition {
    * is `/<repo>/` on Pages.
    */
   private wasmUrl(): string {
-    return new URL('player/spc.wasm', document.baseURI).href;
+    return new URL('player/chip.wasm', document.baseURI).href;
   }
 
   private render(request: AuditionRequest): void {

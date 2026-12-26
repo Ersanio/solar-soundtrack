@@ -330,6 +330,27 @@ section("unmuting gives the channel its volume back");
 	);
 }
 
+section("what clears a mute, and what brings it back");
+{
+	const song = compileToSpc("#amk 4\n#0 t60 o4 v220 q7F @0 l8 [c d e f g4 e4]8\n");
+	/** Past the first frame, which the chip had begun when the mask changed. */
+	const loud = (): number => peak(emu.render(16000).subarray(SPC_CHANNELS));
+	emu.loadSpc(song);
+	emu.render(16000);
+	emu.muteVoices(0b1);
+	const muted = emu.snapshot();
+	check("a muted voice is silent", loud() === 0);
+	emu.loadSpc(song);
+	check("a load clears the mute", loud() > 0.02);
+	emu.restore(muted);
+	check("a snapshot brings its own mask back", loud() === 0);
+	emu.muteVoices(0);
+	const open = emu.snapshot();
+	emu.muteVoices(0b1);
+	emu.restore(open);
+	check("and an open one takes a mute away", loud() > 0.02);
+}
+
 section("echo only drops the dry mix and nothing else");
 {
 	const music = "#0 t60 o4 v220 q7F @0 l8 [c d e f g4 e4]4\n";
@@ -337,18 +358,18 @@ section("echo only drops the dry mix and nothing else");
 	const wet = compileToSpc(`#amk 4\n$EF $FF $50 $50 $F1 $04 $60 $00\n${music}`);
 
 	/**
-	 * Renders with `MVOL` held over frames `heldFrom` to `heldTo`, then reads APU RAM. Set after
+	 * Renders with only the echo heard over frames `heldFrom` to `heldTo`, then reads APU RAM. Set after
 	 * each block for the next, as the worklet sets it; the hold outlives the load, so it is set
 	 * for the first block before it.
 	 */
 	const render = (spc: Uint8Array, heldFrom: number, heldTo: number, mask = 0) => {
-		emu.holdMainVolume(heldFrom <= 0 && heldTo > 0);
+		emu.echoOnly(heldFrom <= 0 && heldTo > 0);
 		const pcm = renderMuted(spc, 0, 96000, (frame) => {
-			emu.holdMainVolume(frame + BLOCK >= heldFrom && frame + BLOCK < heldTo);
+			emu.echoOnly(frame + BLOCK >= heldFrom && frame + BLOCK < heldTo);
 			return mask;
 		});
 		const aram = emu.aram().slice();
-		emu.holdMainVolume(false);
+		emu.echoOnly(false);
 		return { pcm, aram };
 	};
 
@@ -386,17 +407,19 @@ section("echo only drops the dry mix and nothing else");
 		`${rms(tail(released.pcm)).toFixed(5)} vs ${rms(tail(dryOpen.pcm)).toFixed(5)}`,
 	);
 
-	// The voices are reported at the main volume the driver wrote, not the held 0.
-	emu.holdMainVolume(true);
+	// The main volume stays the driver's, and the voices go on being told as the dry mix would have them.
+	emu.echoOnly(true);
 	renderMuted(dry, 0, 32000, () => 0);
-	const volumes = new Int8Array(18);
-	emu.voiceVolumes(volumes);
+	const heard = new Int16Array(BLOCK * 8);
+	const mix = emu.renderVoices(BLOCK, heard, 0);
+	check("the voices are told all the same", peak(mix) === 0 && heard.some((value) => value !== 0));
 	const regs = emu.dspRegisters();
 	check(
-		"voiceVolumes reports the driver's MVOL under the hold",
-		volumes[16] === 0x7f && volumes[17] === 0x7f && regs[0x0c] === 0 && regs[0x1c] === 0,
-		`${volumes[16]},${volumes[17]} reported, ${regs[0x0c]},${regs[0x1c]} in the DSP`,
+		"MVOL stands as the driver wrote it",
+		regs[0x0c] === 0x7f && regs[0x1c] === 0x7f,
+		`${regs[0x0c]},${regs[0x1c]}`,
 	);
-	emu.holdMainVolume(false);
-	check("and releasing puts the DSP's back", regs[0x0c] === 0x7f && regs[0x1c] === 0x7f, `${regs[0x0c]},${regs[0x1c]}`);
+	emu.loadSpc(dry);
+	check("it holds across a load", peak(emu.render(32000)) === 0);
+	emu.echoOnly(false);
 }

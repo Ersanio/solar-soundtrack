@@ -2,14 +2,13 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { emptySample } from "@amk/spc/brr";
 import { createTickPhase, sawTick, seedTickPhase, TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { buildSpc } from "@amk/spc/export";
 import { READ_AHEAD_LENGTHS } from "@amk/spc/song-walk";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
 import { readAheadHangs, readAheadMisreads } from "../../web/src/app/state/read-ahead-hang";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { ARAM, BY_NAME, build, driver } from "./support";
 
 // ---------------------------------------------------------------------------
@@ -129,7 +128,7 @@ section("an $E5 depth the read-ahead reads as the next event is SST0604");
 section("the running driver stops ticking where the walk says it hangs");
 // ---------------------------------------------------------------------------
 {
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 
 	/** Ticks the driver plays in `seconds`, and in the last of them. */
 	const ticksPlayed = (body: string, seconds: number): { all: number; last: number } => {

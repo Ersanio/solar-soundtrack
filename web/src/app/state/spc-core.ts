@@ -2,8 +2,7 @@
  * One emulator per worker, brought up on demand.
  *
  * Every one of the app's workers wants the same thing — a `SpcCore` that outlives the
- * request that asked for it, because `instantiate` and the ARAM search inside it
- * are what cost, not the emulation. Module state is per worker instance, so each
+ * request that asked for it, since fetching and compiling the module is worth doing once. Module state is per worker instance, so each
  * worker importing this gets its own core and its own compiled module.
  *
  * The URL is passed in rather than resolved here: a relative `fetch` inside a
@@ -17,8 +16,7 @@ let core: Promise<SpcCore> | null = null;
 
 /**
  * The promise is what is kept, not the core: two requests arriving while the
- * module is still compiling have to be handed the same instance, and a
- * checkpoint taken on one emulator means nothing to another.
+ * module is still compiling are handed the same instance.
  */
 export function coreFor(wasmUrl: string): Promise<SpcCore> {
   core ??= fetch(wasmUrl)

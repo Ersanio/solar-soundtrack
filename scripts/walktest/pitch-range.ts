@@ -2,7 +2,6 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { emptySample } from "@amk/spc/brr";
 import { TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { buildSpc } from "@amk/spc/export";
@@ -13,7 +12,7 @@ import type { CompileResult } from "@amk/core/types";
 import { slideLines } from "../../web/src/app/output/command-inspector/note-command/slide-target";
 import { pitchEnvelopeCuts } from "../../web/src/app/state/pitch-envelope-cut";
 import { pitchRange } from "../../web/src/app/state/pitch-range";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { BY_NAME, build, driver } from "./support";
 
 const tables = readInstrumentTables(driver.programData, driver.manifest.programPos);
@@ -37,7 +36,7 @@ const spell = (found: { code: string; text: string }[]): string => found.map((f)
 
 /** The song loaded into a fresh emulator, ready to render. */
 function emulate(result: CompileResult): ReturnType<typeof instantiate> {
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 	const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
 	emu.loadSpc(
 		buildSpc({

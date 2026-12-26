@@ -45,7 +45,7 @@ interface AuditionHeader {
    * being resumed under another song.
    */
   song: number;
-  /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
+  /** Where `chip.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
 
@@ -65,8 +65,8 @@ export type NoteReply =
   | { token: number; ok: true; pcm: Int16Array; reachedTicks: number; heldTicks: number }
   | { token: number; ok: false; message: string };
 
-/** Each is the whole emulator, 16 MiB of it, so only a few are kept. */
-const MAX_CHECKPOINTS = 4;
+/** Each is the whole emulator, 67 KB of it. */
+const MAX_CHECKPOINTS = 64;
 
 /** A checkpoint, under the tick it was asked for — short of it where the song ended first. */
 interface Kept {
@@ -130,15 +130,14 @@ function step(): void {
     (tick) => !kept.some((entry) => entry.asked === tick && isWanted(entry, want)),
   );
   if (missing === undefined) {
-    // Everything asked for is here, so nothing else is needed to run on from.
-    kept = kept.filter((entry) => isWanted(entry, want));
     wanted = null;
     return;
   }
 
   // Unwanted ones are kept as long as the budget allows, being the nearest
-  // place to run on from when what is wanted has only just moved. The budget
-  // full means one of them is still here, the wanted set being held to it.
+  // place to run on from when what is wanted moves, or comes back. The budget
+  // full means one of them is still here, the wanted set being held to it, and
+  // the first found is the one made longest ago.
   const from = checkpointFor(missing, want.silenced, true);
   while (kept.length >= MAX_CHECKPOINTS) {
     const spare = kept.findIndex((entry) => entry.checkpoint !== from && !isWanted(entry, want));

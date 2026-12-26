@@ -1,8 +1,11 @@
 import { CAPTURE_FRAMES, type VoiceCapture } from '@amk/spc/protocol';
 
-import { SCOPE_FULL_SCALE, heardGain, triggerFrame } from '../../state/analysis/scope';
+import { SCOPE_FULL_SCALE, triggerFrame } from '../../state/analysis/scope';
 
 const VOICES = 8;
+
+/** A sample as a share of a scope's height. */
+const GAIN = 1 / 32768 / SCOPE_FULL_SCALE;
 
 /** Frames a scope shows: 16 ms, two cycles of anything from 125 Hz up. */
 export const SCOPE_SPAN = CAPTURE_FRAMES / 2;
@@ -10,7 +13,7 @@ export const SCOPE_SPAN = CAPTURE_FRAMES / 2;
 /**
  * One voice of a capture as an oscilloscope trace across a box, as heard and on the scopes' one
  * scale (`SCOPE_FULL_SCALE`), started on a rising zero crossing so a steady tone holds still.
- * A voice at volume 0 draws nothing. The caller sets the stroke.
+ * The caller sets the stroke.
  */
 export function strokeVoiceTrace(
   context: CanvasRenderingContext2D,
@@ -21,16 +24,13 @@ export function strokeVoiceTrace(
   width: number,
   height: number,
 ): void {
-  const gain = heardGain(capture.volumes, voice) / SCOPE_FULL_SCALE;
-  if (gain > 0) {
-    strokeSamples(context, capture.outx, VOICES, voice, gain, x, y, width, height);
-  }
+  strokeSamples(context, capture.heard, VOICES, voice, GAIN, x, y, width, height);
 }
 
 /**
  * The voices in `mask` added together as heard, drawn as one trace on the same scale as
  * {@link strokeVoiceTrace}: the dry mix of those channels, without the echo. `scratch` holds
- * {@link CAPTURE_FRAMES} samples and is overwritten. Draws nothing when none of them is heard.
+ * {@link CAPTURE_FRAMES} samples and is overwritten. Draws nothing for an empty mask.
  */
 export function strokeHeardSum(
   context: CanvasRenderingContext2D,
@@ -42,23 +42,22 @@ export function strokeHeardSum(
   width: number,
   height: number,
 ): void {
+  if (mask === 0) {
+    return;
+  }
+
   scratch.fill(0);
-  let heard = false;
   for (let voice = 0; voice < VOICES; voice++) {
-    const gain = mask & (1 << voice) ? heardGain(capture.volumes, voice) / SCOPE_FULL_SCALE : 0;
-    if (gain === 0) {
+    if ((mask & (1 << voice)) === 0) {
       continue;
     }
 
-    heard = true;
     for (let frame = 0; frame < CAPTURE_FRAMES; frame++) {
-      scratch[frame] += capture.outx[frame * VOICES + voice] * gain;
+      scratch[frame] += capture.heard[frame * VOICES + voice];
     }
   }
 
-  if (heard) {
-    strokeSamples(context, scratch, 1, 0, 1, x, y, width, height);
-  }
+  strokeSamples(context, scratch, 1, 0, GAIN, x, y, width, height);
 }
 
 function strokeSamples(

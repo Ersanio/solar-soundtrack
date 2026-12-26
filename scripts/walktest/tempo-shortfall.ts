@@ -2,7 +2,6 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { CompileResult } from "@amk/core/types";
 import { buildSpc } from "@amk/spc/export";
 import { emptySample } from "@amk/spc/brr";
@@ -10,7 +9,7 @@ import { instantiate } from "@amk/spc/wasm-host";
 import { secondsAtTick, songClock } from "../../web/src/app/state/song-clock";
 import { measureClock, tempoShortfall } from "../../web/src/app/state/measure-clock";
 import { driverTickSeconds } from "@amk/tokens/commands/units";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { build, BY_NAME, driver } from "./support";
 
 // ---------------------------------------------------------------------------
@@ -22,7 +21,7 @@ section("the driver does not always run the song as fast as it is written");
 	// asking for more ticks a second than it can manage gets fewer, and every
 	// seconds figure built on the tempo it *asked* for is wrong by the shortfall.
 	// `measure-clock.ts` plays the song to find out; this is what says it works.
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 
 	const spcOf = (result: CompileResult) =>
 		buildSpc({

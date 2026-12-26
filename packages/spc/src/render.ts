@@ -31,7 +31,11 @@ export const RENDER_TAIL_SILENCE_SECONDS = 0.5;
 /** And the longest it is let ring out, for a release or an echo that never quite stops. */
 export const RENDER_TAIL_MAX_SECONDS = 10;
 
-/** A frame no louder than this, on both sides, counts as silent in the tail. */
+/**
+ * A frame this near the one it is measured from, on both sides, counts as silent in the tail. Measured
+ * from a frame of the tail and not from 0, since an echo's rounding can leave a small steady level
+ * standing for good, which nobody hears.
+ */
 const SILENT_SAMPLE = 2;
 
 /** How often, in emulated frames, to report progress. */
@@ -142,14 +146,17 @@ export function renderSong(
 	const tailEnd = Math.min(cap, pcm.frames + RENDER_TAIL_MAX_SECONDS * SPC_SAMPLE_RATE);
 	const quietNeeded = RENDER_TAIL_SILENCE_SECONDS * SPC_SAMPLE_RATE;
 	let quiet = 0;
+	let [left, right] = [0, 0];
 	while (pcm.frames < tailEnd && quiet < quietNeeded) {
 		const block = core.renderView(Math.min(POLL_BLOCK_FRAMES, tailEnd - pcm.frames));
 		pcm.push(block);
 		for (let frame = 0; frame < block.length / SPC_CHANNELS; frame++) {
-			const loud =
-				Math.abs(block[frame * SPC_CHANNELS]) > SILENT_SAMPLE ||
-				Math.abs(block[frame * SPC_CHANNELS + 1]) > SILENT_SAMPLE;
-			quiet = loud ? 0 : quiet + 1;
+			const [l, r] = [block[frame * SPC_CHANNELS], block[frame * SPC_CHANNELS + 1]];
+			quiet++;
+			if (Math.abs(l - left) > SILENT_SAMPLE || Math.abs(r - right) > SILENT_SAMPLE) {
+				quiet = 0;
+				[left, right] = [l, r];
+			}
 		}
 	}
 

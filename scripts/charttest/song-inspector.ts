@@ -11,7 +11,6 @@ import {
 	CORRELATION_HOLD,
 	CORRELATION_SMOOTHING,
 	correlation,
-	heardGain,
 	stepCorrelation,
 	triggerFrame,
 } from "../../web/src/app/state/analysis/scope";
@@ -138,7 +137,7 @@ section("loudness as BS.1770 measures it, at the DSP's rate");
 	);
 }
 
-section("the scope holds a waveform still and draws it as heard");
+section("the scope holds a waveform still");
 {
 	// Two cycles of a 100-frame period, voice 2 of 8 interleaved.
 	const frames = 400;
@@ -155,17 +154,6 @@ section("the scope holds a waveform still and draws it as heard");
 	);
 	check("and leaves a whole span after it", start <= frames - 200, `frame ${start}`);
 	check("silence starts at the newest span", triggerFrame(new Int8Array(800), 100, 40) === 60);
-
-	const volumes = new Int8Array(18);
-	volumes[4] = 64;
-	volumes[5] = -64;
-	volumes[16] = 127;
-	volumes[17] = 127;
-	check(
-		"a surround voice is heard at its volume's magnitude",
-		Math.abs(heardGain(volumes, 2) - (64 * 127) / 128 ** 3) < 1e-12,
-	);
-	check("a muted voice not at all", heardGain(volumes, 0) === 0);
 
 	const mono = Int16Array.from({ length: 200 }, (_, n) => Math.round(1000 * Math.sin(n / 3)));
 	const surround = Int16Array.from({ length: 200 }, (_, n) => (n % 2 ? -mono[n - 1] : mono[n]));

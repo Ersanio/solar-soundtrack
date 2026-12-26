@@ -26,7 +26,7 @@ import { loadDriver } from "@amk/spc/driver";
 import { buildSpc } from "@amk/spc/export";
 import { CAPTURE_FRAMES, type FromWorklet, type ToWorklet } from "@amk/spc/protocol";
 
-import { SPC_ASSETS, check, section, stubFetch, summarise } from "./harness";
+import { CHIP_WASM, SPC_ASSETS, check, section, stubFetch, summarise } from "./harness";
 
 stubFetch();
 
@@ -176,7 +176,7 @@ const duet = compileToSpc("#amk 4\n#0 t40 o4 v220 q7F @0 l8 c d e f g4 e4 c4 r4\
 
 const bundlePath = join(SPC_ASSETS, "player", "spc-worklet.js");
 const bundle = readFileSync(bundlePath, "utf8");
-const wasm = new Uint8Array(readFileSync(join(SPC_ASSETS, "player", "spc.wasm")));
+const wasm = new Uint8Array(readFileSync(CHIP_WASM));
 
 section("the bundle survives a worklet scope");
 const { processor, port, sent } = loadProcessor(bundle, wasm);
@@ -327,7 +327,7 @@ const positions = (messages: FromWorklet[]) => messages.filter((m): m is Positio
  * Starts a section from a clean slate on the processor already built.
  *
  * A processor per section is tidier and does not survive: each one stands up its
- * own 16 MiB emulator inside the vm context, and half a dozen of those take the
+ * own emulator inside the vm context, and half a dozen of those take the
  * process down mid-run. `stop` plus a fresh `load` resets everything a test
  * looks at, so one emulator does for all of them.
  */
@@ -549,6 +549,57 @@ section("muting a channel without breaking stride");
 	);
 }
 
+section("a seek from a kept place is the seek from the top");
+{
+	/** Some twenty seconds with an echo, long enough for the audio thread to keep several places. */
+	const long = compileToSpc(
+		"#amk 4\n$EF $FF $40 $40 $F1 $05 $50 $00\n#0 t30 o4 v220 q7F @0 l8 [c d e f g4 e4]6\n#1 o3 v200 q7D @1 l4 [c e g e]6\n",
+	);
+	const heard = (from: Processor) => render(from, 300);
+	const same = (a: Float32Array, b: Float32Array) => a.every((value, n) => value === b[n]);
+	let epoch = 40;
+	const seekTo = (ticks: number) => port.onmessage!({ data: { type: "seek", ticks, epoch: ++epoch } });
+	const mute = (mask: number) => port.onmessage!({ data: { type: "mute", mask } });
+
+	/** What a processor that has only just been given the song plays from `ticks`. */
+	const fresh = (ticks: number, mask = 0) => {
+		mute(mask);
+		const samples = heard(restart({ spc: long, loopTicks: 0, atTicks: ticks }).processor);
+		mute(0);
+		return samples;
+	};
+
+	const targets = [0, 1, 200, 555, 900];
+	const expected = targets.map((ticks) => fresh(ticks));
+	const expectedMuted = fresh(555, 0b10);
+
+	const played = restart({ spc: long, loopTicks: 0 });
+	render(played.processor, 6500);
+	for (const [n, ticks] of targets.entries()) {
+		seekTo(ticks);
+		check(
+			`tick ${ticks}: the same samples after the song has played past it`,
+			same(heard(played.processor), expected[n]),
+		);
+	}
+
+	seekTo(900);
+	seekTo(200);
+	check("and after a seek ahead and back", same(heard(played.processor), expected[2]));
+	mute(0b10);
+	seekTo(555);
+	check(
+		"a mute forgets them, since the muted voice is in their echo",
+		same(heard(played.processor), expectedMuted) && !same(expectedMuted, expected[3]),
+	);
+	seekTo(200);
+	seekTo(555);
+	check("and the ones kept under it hold", same(heard(played.processor), expectedMuted));
+	mute(0);
+	seekTo(555);
+	check("as does taking it off again", same(heard(played.processor), expected[3]));
+}
+
 section("a voice capture is posted on request and changes nothing heard");
 {
 	type Voices = Extract<FromWorklet, { type: "voices" }>;
@@ -580,10 +631,10 @@ section("a voice capture is posted on request and changes nothing heard");
 	const last = posted.at(-1)!;
 	check(
 		"each carries a full window per voice",
-		last.outx.length === CAPTURE_FRAMES * 8 && last.mix.length === CAPTURE_FRAMES * 2,
-		`${last.outx.length} / ${last.mix.length}`,
+		last.heard.length === CAPTURE_FRAMES * 8 && last.mix.length === CAPTURE_FRAMES * 2,
+		`${last.heard.length} / ${last.mix.length}`,
 	);
-	const moved = (voice: number) => last.outx.some((value, n) => n % 8 === voice && value !== last.outx[voice]);
+	const moved = (voice: number) => last.heard.some((value, n) => n % 8 === voice && value !== last.heard[voice]);
 	check("the two voices the song plays move", moved(0) && moved(1));
 	check(
 		"the six it does not stay still",
@@ -603,10 +654,12 @@ section("a voice capture is posted on request and changes nothing heard");
 	port.onmessage!({ data: { type: "mute", mask: 0b10 } });
 	render(captured.processor, 40);
 	const muted = voices(captured.sent).at(-1)!;
+	const loudest = (voice: number) =>
+		muted.heard.reduce((most, value, n) => (n % 8 === voice ? Math.max(most, Math.abs(value)) : most), 0);
 	check(
-		"a muted voice is captured at volume 0",
-		muted.volumes[2] === 0 && muted.volumes[3] === 0 && muted.volumes[0] !== 0,
-		Array.from(muted.volumes).join(","),
+		"a muted voice is captured as silence, the other as it sounds",
+		loudest(1) === 0 && loudest(0) > 0,
+		`${loudest(0)}, ${loudest(1)}`,
 	);
 
 	port.onmessage!({ data: { type: "capture", on: false } });

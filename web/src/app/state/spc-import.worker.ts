@@ -5,8 +5,6 @@
  * song from, and a trace of the import held to it note by note.
  *
  * A trace of a long song is a second or two of emulation, so it runs here rather than on the page.
- * The core finds its own state on the first SPC it loads, which has to be one Solar built
- * (`traceSpc`), so every request carries one to prime it with.
  */
 
 import type { DspTrace, TraceComparison, TracePace } from '@amk/core/dsp-trace';
@@ -17,9 +15,7 @@ import { coreFor } from './spc-core';
 
 interface Common {
   token: number;
-  /** An SPC Solar built, loaded first on a fresh core so it can find itself in the heap. */
-  prime: Uint8Array;
-  /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
+  /** Where `chip.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
 
@@ -42,18 +38,11 @@ export type SpcImportReply =
   | { token: number; ok: true; kind: 'compare'; comparison: TraceComparison }
   | { token: number; ok: false; message: string };
 
-let primed = false;
-
 addEventListener('message', (event: MessageEvent<SpcImportRequest>) => {
   const request = event.data;
   const { token } = request;
   void coreFor(request.wasmUrl)
     .then((core) => {
-      if (!primed) {
-        core.loadSpc(request.prime);
-        primed = true;
-      }
-
       if (request.kind === 'trace') {
         const listen = (seconds: number): DspTrace =>
           traceSpc(core, request.spc, { maxFrames: traceFrames(seconds) });

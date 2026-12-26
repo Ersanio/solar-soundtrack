@@ -106,5 +106,10 @@ section("noise, and a mix driven into the rails");
 		"\n";
 	const hot = analyseSong(emu, compileToSpc(loud), passOf(loud), 0);
 	check("eight voices at full volume clip", hot.clipCount > 0, `${hot.clipCount} samples`);
-	check("and peak at full scale", hot.peakDb > -0.01, `${hot.peakDb.toFixed(2)} dBFS`);
+	// The chip cuts the voices to sixteen bits ahead of the main volume, whose $7F is a hair under 1.
+	check(
+		"and peak at the most the main volume lets through",
+		Math.abs(hot.peakDb - 20 * Math.log10(127 / 128)) < 0.01,
+		`${hot.peakDb.toFixed(2)} dBFS`,
+	);
 }

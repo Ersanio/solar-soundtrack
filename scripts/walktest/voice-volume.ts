@@ -2,14 +2,13 @@
 
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildSpc } from "@amk/spc/export";
 import { TICK_POLL_HZ } from "@amk/spc/driver-state";
 import { emptySample } from "@amk/spc/brr";
 import { instantiate, SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
 import { audibleVolume, sideVolumes } from "@amk/spc/volume";
 import { silentNotes } from "../../web/src/app/state/silent-notes";
-import { SPC_ASSETS, check, section } from "../harness";
+import { CHIP_WASM, check, section } from "../harness";
 import { build, BY_NAME, driver } from "./support";
 
 // ---------------------------------------------------------------------------
@@ -44,7 +43,7 @@ section("the note inspector's volume is the driver's VxVOL");
 	];
 	const { result, timeline } = build(`#amk 2\n#0 t200 @0 o4 ${notes.join(" r8 ")} r8\n`);
 
-	const emu = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
+	const emu = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 	const samples = (result.sampleList ?? []).map((name) => BY_NAME.get(name) ?? emptySample(name));
 	emu.loadSpc(
 		buildSpc({

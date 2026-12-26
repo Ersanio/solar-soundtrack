@@ -1,4 +1,4 @@
-/** `spcimporttest`: the DSP trace of a Solar-built SPC held to the walk — every key-on on its channel and tick, key-offs, samples by their bytes — which pins `SpcCore.voiceStates`' offsets into the vendored `spc.wasm`. */
+/** `spcimporttest`: the DSP trace of a Solar-built SPC held to the walk — every key-on on its channel and tick, key-offs, samples by their bytes. */
 
 import type { DspTrace, TraceNote } from "@amk/core/dsp-trace";
 import { cutShort, pitchLevels, planTrace } from "@amk/import/spc/trace-notes";
@@ -6,7 +6,6 @@ import { fitTempo, tickFrames, tickOf } from "@amk/import/spc/trace-tempo";
 import { writeTraceSong } from "@amk/import/spc/trace-write";
 import { TRACE_STEP, tickAtFrame, traceSpc } from "@amk/spc/dsp-trace";
 import { walkSong } from "@amk/spc/song-walk";
-import { VOICE_STATE_WORDS } from "@amk/spc/wasm-host";
 import { check, info, section } from "../harness";
 import { ARAM, build, core, random, read } from "./support";
 
@@ -58,7 +57,7 @@ section("observe: key-offs, samples and voice state");
 		notes.length === 4 && notes[3].frame < 32000 * 3,
 		`${notes.length}`,
 	);
-	// The env_mode offset: a key-off is the release phase the driver starts two ticks before a note's end.
+	// A key-off is the release the driver starts two ticks before a note's end.
 	check(
 		"every note is keyed off, before the next key-on",
 		notes.every((n, i) => n.keyedOff && n.end < (notes[i + 1]?.frame ?? Infinity)),
@@ -78,30 +77,23 @@ section("observe: key-offs, samples and voice state");
 	check("a key-on's pitch is set", (notes[0]?.pitch ?? 0) > 0 && notes[0]?.pitch !== notes[1]?.pitch);
 	check("DIR as the trace began", trace.directory === built.spc[0x1015d]);
 
-	// The voice state read directly: a sounding voice's envelope is up and its BRR block inside its sample.
+	// The voice read directly: a sounding voice's envelope is up and its BRR block inside its sample.
 	core.loadSpc(build("#amk 4\n#0 @0 o4 v255 c1^1\n").spc);
-	core.muteVoices(0);
 	core.renderView(32000 / 2);
-	const states = new Int32Array(8 * VOICE_STATE_WORDS);
-	core.voiceStates(states);
 	const aram = core.aram();
 	const dir = core.dspRegisters()[0x5d] << 8;
 	const start = aram[dir] | (aram[dir + 1] << 8);
-	const [delay, mode, envelope, brr] = states;
-	info(`  voice 0: kon_delay ${delay}, env_mode ${mode}, env ${envelope}, brr_addr $${brr.toString(16)}`);
-	check("kon_delay has run down", delay === 0);
-	check("env_mode is past the attack (decay or sustain)", mode === 2 || mode === 3, `${mode}`);
-	check("env is a level out of $7FF, and up", envelope > 0 && envelope <= 0x7ff, `${envelope}`);
+	const { phase, envelope, block, output } = core.voice(0);
+	info(`  voice 0: phase ${phase}, envelope ${envelope}, block $${block.toString(16)}, output ${output}`);
+	check("its phase is past the attack (decay or sustain)", phase === 2 || phase === 3, `${phase}`);
+	check("its envelope is a level out of $7FF, and up", envelope > 0 && envelope <= 0x7ff, `${envelope}`);
 	check(
-		"brr_addr is a block of the voice's sample",
-		brr >= start && brr < start + 0x4000 && (brr - start) % 9 === 0,
-		`$${brr.toString(16)} from $${start.toString(16)}`,
+		"its block is one of the voice's sample",
+		block >= start && block < start + 0x4000 && (block - start) % 9 === 0,
+		`$${block.toString(16)} from $${start.toString(16)}`,
 	);
-	check(
-		"a silent voice reads as released",
-		states[VOICE_STATE_WORDS + 1] === 0 && states[VOICE_STATE_WORDS] === 0,
-		`${states[VOICE_STATE_WORDS]} ${states[VOICE_STATE_WORDS + 1]}`,
-	);
+	check("a silent voice reads as released", core.voice(1).phase === 0 && core.voice(1).envelope === 0);
+	check("a trace leaves nothing writing the log", core.takeLog().length === 0);
 }
 
 section("observe: the tempo a trace fits");

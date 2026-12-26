@@ -2,43 +2,35 @@
  * An SPC played silently and watched at the DSP: every key-on, with the registers it sounded under,
  * and the pitch, volume and envelope steps inside each note, whatever engine is driving the chip.
  *
- * The emulator exports no hook on a DSP write, so the trace reads the DSP after every few frames:
- * its register file for what the engine wrote, and each voice's own state for what the chip did
- * with it (`SpcCore.voiceStates`). The `KON` register keeps only the last value written, so a voice
- * keyed on twice with the same byte would read as one note; the voice's key-on countdown is set
- * afresh by each key-on, and a reading every {@link TRACE_STEP} frames sees every one of them.
+ * The chip writes a log of what the engine does to it: each register write, and each key-on and
+ * key-off as the chip takes it, so a voice keyed on twice with the same `KON` byte is two notes. Only
+ * the envelopes, which move by themselves, are looked at, every {@link TRACE_STEP} frames.
  *
  * An engine can also strike a voice again with no key-on, by writing its envelope back up from where it
  * had fallen, which some do for drums. That is a note of its own here ({@link restrike}).
  *
  * Emulators of the 1990s kept the echo out of ARAM, and songs made on them can lay an echo buffer over
  * their own samples, which the chip fills with echo. Such a file is played with the buffer's writes held
- * off, as those emulators played it ({@link holdEcho}).
+ * off, as those emulators played it (`SpcCore.holdEcho`).
  */
 
 import type { DspTrace, TraceNote, TraceRegister, TraceSample } from "@amk/core/dsp-trace";
 import { decodeBrr, loopFrame } from "./brr";
+import { CYCLES_PER_SAMPLE, LOG_DSP_WRITE, LOG_END, LOG_KEY_OFF, LOG_KEY_ON } from "./chip/chip";
 import { createTickPhase, sawTick, seedTickPhase, tickVoice } from "./driver-state";
-import {
-	ARAM_SIZE,
-	SpcCoreError,
-	SPC_DSP_REGS_AT,
-	SPC_RAM_AT,
-	SPC_SAMPLE_RATE,
-	type SpcCore,
-	VOICE_STATE_WORDS,
-} from "./wasm-host";
+import { DspReg, SPC_DSP_REGS_AT, SPC_SAMPLE_RATE, SpcCoreError, type SpcCore } from "./wasm-host";
 
 /**
- * Frames between two readings. The key-on countdown runs five samples, so four is the most that
- * never misses one; it is also a twelfth of a millisecond, far finer than any engine's tick.
+ * Frames between two readings of the envelopes and of the driver's ticks: an eighth of a millisecond,
+ * far finer than any engine's tick.
  */
 export const TRACE_STEP = 4;
 
-/** The countdown the DSP sets on a key-on. */
-const KON_DELAY = 5;
-/** `env_mode`'s release phase, which a key-off starts. */
-const ENV_RELEASE = 0;
+/**
+ * Frames in which writes to a voice are one change: a pitch comes in two halves, a volume for each side
+ * and an envelope in three bytes.
+ */
+const TOGETHER = 8;
 
 const VOICES = 8;
 
@@ -56,8 +48,8 @@ const STRIKE_TIMES = 2;
 /** Frames after a strike in which the pitch and volume written are the strike's own: 2 ms. */
 const STRIKE_SET = 64;
 
-/** Registers a voice owns, at `$x0`-`$x9` of the register file. */
-const V = { volL: 0, volR: 1, pitchL: 2, pitchH: 3, srcn: 4, adsr1: 5, adsr2: 6, gain: 7, envx: 8 } as const;
+/** Registers a voice owns that are written, at `$x0`-`$x7` of the register file. */
+const V = { volL: 0, volR: 1, pitchL: 2, pitchH: 3, srcn: 4, adsr1: 5, adsr2: 6, gain: 7 } as const;
 
 /** The song-wide registers whose changes a trace keeps. */
 export const TRACED_REGISTERS: readonly number[] = [
@@ -83,11 +75,12 @@ export const TRACED_REGISTERS: readonly number[] = [
 ];
 
 const DIR = 0x5d;
-const FLG = 0x6c;
-const ESA = 0x6d;
-const EDL = 0x7d;
+const PMON = 0x2d;
+const FLG = DspReg.Flags;
 /** `FLG`'s bit that stops the DSP writing the echo buffer. */
 const ECHO_READ_ONLY = 0x20;
+/** And the one that silences every voice for as long as it stands. */
+const RESET = 0x80;
 
 export interface TraceOptions {
 	/** The most frames to play. */
@@ -107,42 +100,73 @@ function signed(byte: number): number {
 	return byte >= 0x80 ? byte - 0x100 : byte;
 }
 
-/**
- * Plays `spc` from its start and records what the DSP does.
- *
- * The core finds its own state in the heap on the first SPC it loads, by the AddmusicK driver's code
- * staying put (`wasm-host.ts`, `findAram`), so a core that will trace another game's SPC must first
- * have loaded one Solar built.
- */
-export function traceSpc(core: SpcCore, spc: Uint8Array, options: TraceOptions): DspTrace {
-	let trace: DspTrace | null = null;
-	try {
-		trace = tracePass(core, spc, options, false);
-	} catch (error) {
-		// The echo can lie over the engine's own code as well, which then runs off.
-		if (!(error instanceof SpcCoreError) || spc[SPC_DSP_REGS_AT + FLG] & ECHO_READ_ONLY) {
-			throw error;
-		}
+/** What a voice's registers, `base` up, say of its pitch, its volume and its envelope. */
+const pitchOf = (regs: Uint8Array, base: number) => ({
+	pitch: (regs[base + V.pitchL] | (regs[base + V.pitchH] << 8)) & 0x3fff,
+});
+const volumeOf = (regs: Uint8Array, base: number) => ({
+	left: signed(regs[base + V.volL]),
+	right: signed(regs[base + V.volR]),
+});
+const envelopeOf = (regs: Uint8Array, base: number) => ({
+	adsr1: regs[base + V.adsr1],
+	adsr2: regs[base + V.adsr2],
+	gain: regs[base + V.gain],
+});
+
+/** Where a change written at `frame` goes: the last of `points` is taken off, and its frame kept, where the write is still part of it. */
+function place<T extends { frame: number }>(points: T[], frame: number): { points: T[]; at: number } {
+	const last = points.at(-1);
+	if (last && frame - last.frame < TOGETHER) {
+		points.pop();
+		return { points, at: last.frame };
 	}
 
-	return trace ?? tracePass(core, spc, options, true)!;
+	return { points, at: frame };
 }
 
-/** The trace, or `null` where the song plays a sample its echo is written over and `held` is not set. */
+function keep<T>(points: T[], point: T, limit: number): void {
+	if (points.length < limit) {
+		points.push(point);
+	}
+}
+
+/** Plays `spc` from its start and records what the DSP does. */
+export function traceSpc(core: SpcCore, spc: Uint8Array, options: TraceOptions): DspTrace {
+	core.watch(true);
+	try {
+		let trace: DspTrace | null = null;
+		try {
+			trace = tracePass(core, spc, options, false);
+		} catch (error) {
+			// The echo can lie over the engine's own code as well, which then runs off.
+			if (!(error instanceof SpcCoreError) || spc[SPC_DSP_REGS_AT + FLG] & ECHO_READ_ONLY) {
+				throw error;
+			}
+		}
+
+		return trace ?? tracePass(core, spc, options, true)!;
+	} finally {
+		core.watch(false);
+		core.holdEcho(false);
+	}
+}
+
+/**
+ * The trace, or `null` where `held` is not set and the song's echo is written over a sample it plays or
+ * over the program.
+ */
 function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: boolean): DspTrace | null {
+	core.holdEcho(held);
 	core.loadSpc(spc);
-	core.muteVoices(0);
-	const regs = core.dspRegisters();
-	const registers = regs.slice();
-	const states = new Int32Array(VOICES * VOICE_STATE_WORDS);
-	const before = new Int32Array(VOICES * VOICE_STATE_WORDS);
-	core.voiceStates(before);
+	const registers = core.dspRegisters().slice();
+	/** The registers as written up to the log entry being read. */
+	const regs = registers.slice();
 
 	const notes: TraceNote[] = [];
 	const open: (TraceNote | null)[] = new Array<TraceNote | null>(VOICES).fill(null);
 	const changes: TraceRegister[] = [];
-	const last = new Uint8Array(0x80);
-	last.set(registers);
+	const last = registers.slice();
 	const limit = options.pointLimit ?? 4096;
 
 	const hashes = new Map<number, number>();
@@ -153,7 +177,8 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 	const tickFrames: number[] | null = options.ticks ? [] : null;
 	const phase = createTickPhase();
 	let latched = false;
-	const echo = held ? holdEcho(core, spc) : null;
+	/** The echo is written over a sample a note plays. */
+	let overwritten = false;
 
 	const close = (voice: number, frame: number, keyedOff: boolean): void => {
 		const note = open[voice];
@@ -164,72 +189,116 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 		}
 	};
 
+	const strike = (voice: number, frame: number, srcn: number): void => {
+		close(voice, frame, false);
+		const base = voice * 0x10;
+		const bit = 1 << voice;
+		const sample = sampleHash(core.aram(), regs[DIR], srcn, hashes);
+		if (!samples.has(sample)) {
+			samples.set(sample, { hash: sample, ...sampleAt(core.aram(), regs[DIR], srcn) });
+		}
+
+		const noise = (regs[DspReg.Noise] & bit) !== 0;
+		if (!held && !noise && echoOver(regs, srcn, samples.get(sample)!)) {
+			overwritten = true;
+		}
+
+		writes[voice].frame = -Infinity;
+		levels[voice] = 0;
+		const note: TraceNote = {
+			voice,
+			frame,
+			end: frame,
+			keyedOff: false,
+			srcn,
+			sample,
+			...pitchOf(regs, base),
+			...envelopeOf(regs, base),
+			...volumeOf(regs, base),
+			peak: 0,
+			noise,
+			echo: (regs[DspReg.EchoOn] & bit) !== 0,
+			pitchMod: (regs[PMON] & bit) !== 0,
+			pitches: [],
+			volumes: [],
+			envelopes: [],
+			levels: [],
+		};
+		notes.push(note);
+		open[voice] = note;
+	};
+
+	/** A write to one of `voice`'s registers, which stands in `regs`. */
+	const written = (voice: number, register: number, frame: number): void => {
+		const note = open[voice];
+		if (!note) {
+			return;
+		}
+
+		const base = voice * 0x10;
+		if (register <= V.volR) {
+			const now = volumeOf(regs, base);
+			const { points, at } = place(note.volumes, frame);
+			const standing = points.at(-1) ?? note;
+			if (now.left !== standing.left || now.right !== standing.right) {
+				keep(points, { frame: at, ...now }, limit);
+			}
+		} else if (register <= V.pitchH) {
+			const { pitch } = pitchOf(regs, base);
+			const { points, at } = place(note.pitches, frame);
+			if (pitch !== (points.at(-1)?.value ?? note.pitch)) {
+				keep(points, { frame: at, value: pitch }, limit);
+			}
+		} else if (register >= V.adsr1 && register <= V.gain) {
+			const now = envelopeOf(regs, base);
+			const { points, at } = place(note.envelopes, frame);
+			const standing = points.at(-1) ?? note;
+			if (now.adsr1 !== standing.adsr1 || now.adsr2 !== standing.adsr2 || now.gain !== standing.gain) {
+				keep(points, { frame: at, ...now }, limit);
+				// A strike under way keeps the write that began it.
+				if (frame - writes[voice].frame > STRIKE_RISE || levels[voice] <= writes[voice].level) {
+					writes[voice] = { frame: at, level: levels[voice], peak: note.peak };
+				}
+			}
+		}
+	};
+
 	let frame = 0;
 	while (frame < options.maxFrames) {
 		core.renderView(TRACE_STEP);
 		frame += TRACE_STEP;
-		echo?.hold();
-		core.voiceStates(states);
+		for (const { time, kind, address, value } of core.takeLog()) {
+			const at = Math.floor(time / CYCLES_PER_SAMPLE);
+			if (kind === LOG_KEY_ON) {
+				strike(address, at, value);
+			} else if (kind === LOG_KEY_OFF || kind === LOG_END) {
+				close(address, at, true);
+			} else if (kind === LOG_DSP_WRITE) {
+				regs[address] = value;
+				if ((address & 0x0f) <= V.gain) {
+					written(address >> 4, address & 0x0f, at);
+				}
+			}
+		}
 
+		if (overwritten || (!held && inEcho(regs, core))) {
+			return null;
+		}
+
+		const now = core.dspRegisters();
 		for (let voice = 0; voice < VOICES; voice++) {
-			const at = voice * VOICE_STATE_WORDS;
-			const delay = states[at];
-			const was = before[at];
-			const base = voice * 0x10;
-			const keyedOn = delay > 0 && (was === 0 || delay > was);
-			if (keyedOn) {
-				const onFrame = frame - (KON_DELAY - delay);
-				close(voice, onFrame, false);
-				const bit = 1 << voice;
-				const sample = sampleHash(core.aram(), regs[DIR], regs[base + V.srcn], hashes);
-				if (!samples.has(sample)) {
-					samples.set(sample, { hash: sample, ...sampleAt(core.aram(), regs[DIR], regs[base + V.srcn]) });
-				}
-
-				if (!held && (regs[0x3d] & bit) === 0 && echoOver(regs, regs[base + V.srcn], samples.get(sample)!)) {
-					return null;
-				}
-
-				writes[voice].frame = -Infinity;
-				levels[voice] = 0;
-				const note: TraceNote = {
-					voice,
-					frame: onFrame,
-					end: onFrame,
-					keyedOff: false,
-					srcn: regs[base + V.srcn],
-					sample,
-					pitch: (regs[base + V.pitchL] | (regs[base + V.pitchH] << 8)) & 0x3fff,
-					adsr1: regs[base + V.adsr1],
-					adsr2: regs[base + V.adsr2],
-					gain: regs[base + V.gain],
-					left: signed(regs[base + V.volL]),
-					right: signed(regs[base + V.volR]),
-					peak: regs[base + V.envx] & 0x7f,
-					noise: (regs[0x3d] & bit) !== 0,
-					echo: (regs[0x4d] & bit) !== 0,
-					pitchMod: (regs[0x2d] & bit) !== 0,
-					pitches: [],
-					volumes: [],
-					envelopes: [],
-					levels: [],
-				};
-				notes.push(note);
-				open[voice] = note;
-				continue;
-			}
-
 			let note = open[voice];
-			if (!note) {
+			// The chip still shows the note before for a frame or two after a key-on.
+			if (!note || frame - note.frame <= TRACE_STEP) {
 				continue;
 			}
 
-			if (states[at + 1] === ENV_RELEASE && delay === 0) {
+			if (regs[FLG] & RESET) {
 				close(voice, frame, true);
 				continue;
 			}
 
-			const level = regs[base + V.envx] & 0x7f;
+			const level = now[voice * 0x10 + DspReg.Envx] & 0x7f;
 			const write = writes[voice];
 			if (
 				frame - write.frame <= STRIKE_RISE &&
@@ -243,8 +312,6 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 				write.frame = -Infinity;
 			}
 
-			// Before this reading, which a write can already have raised.
-			const reached = note.peak;
 			note.peak = Math.max(note.peak, level);
 			const lastLevel = note.levels.length ? note.levels[note.levels.length - 1].value : 0;
 			if (Math.abs(level - lastLevel) >= Math.max(LEVEL_STEP, lastLevel * LEVEL_SHARE) && note.levels.length < limit) {
@@ -252,44 +319,14 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 			}
 
 			if (frame - note.frame <= SETTING_UP) {
-				note.echo = (regs[0x4d] & (1 << voice)) !== 0;
-			}
-
-			const envelope = note.envelopes.length ? note.envelopes[note.envelopes.length - 1] : note;
-			const adsr1 = regs[base + V.adsr1];
-			const adsr2 = regs[base + V.adsr2];
-			const gain = regs[base + V.gain];
-			if (
-				(adsr1 !== envelope.adsr1 || adsr2 !== envelope.adsr2 || gain !== envelope.gain) &&
-				note.envelopes.length < limit
-			) {
-				note.envelopes.push({ frame, adsr1, adsr2, gain });
-				// A strike under way keeps the write that began it.
-				if (frame - write.frame > STRIKE_RISE || levels[voice] <= write.level) {
-					writes[voice] = { frame, level: levels[voice], peak: reached };
-				}
+				note.echo = (regs[DspReg.EchoOn] & (1 << voice)) !== 0;
 			}
 
 			levels[voice] = level;
-
-			const pitch = (regs[base + V.pitchL] | (regs[base + V.pitchH] << 8)) & 0x3fff;
-			const lastPitch = note.pitches.length ? note.pitches[note.pitches.length - 1].value : note.pitch;
-			if (pitch !== lastPitch && note.pitches.length < limit) {
-				note.pitches.push({ frame, value: pitch });
-			}
-
-			const left = signed(regs[base + V.volL]);
-			const right = signed(regs[base + V.volR]);
-			const lastVolume = note.volumes.length ? note.volumes[note.volumes.length - 1] : note;
-			if ((left !== lastVolume.left || right !== lastVolume.right) && note.volumes.length < limit) {
-				note.volumes.push({ frame, left, right });
-			}
 		}
 
-		before.set(states);
-
 		for (const register of TRACED_REGISTERS) {
-			const value = echo && register === FLG ? echo.flags() : regs[register];
+			const value = regs[register];
 			if (value !== last[register]) {
 				last[register] = value;
 				changes.push({ frame, register, value });
@@ -333,7 +370,7 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 
 /** The bytes the DSP writes its echo to: four a frame, over and over, even at a delay of 0. */
 function echoBuffer(regs: Uint8Array): { start: number; length: number } {
-	return { start: regs[ESA] << 8, length: Math.max(4, (regs[EDL] & 0x0f) * 0x800) };
+	return { start: regs[DspReg.EchoStart] << 8, length: Math.max(4, (regs[DspReg.EchoDelay] & 0x0f) * 0x800) };
 }
 
 /** Whether the echo is being written over a sample, or over the directory entry that names it. */
@@ -348,40 +385,14 @@ function echoOver(regs: Uint8Array, srcn: number, sample: TraceSample): boolean 
 	return meets((regs[DIR] << 8) + srcn * 4, 4) || meets(sample.start, sample.data.length);
 }
 
-/**
- * Keeps the echo out of ARAM: the `FLG` bit that stops its writes is set again whenever the engine writes
- * the register, and the file's own bytes put back where it was written until then, and where the emulator
- * clears the buffer as it loads. An engine that sets the bit itself is not told
- * from this, so its echo reads as still running.
- */
-function holdEcho(core: SpcCore, spc: Uint8Array): { hold: () => void; flags: () => number } {
-	const regs = core.dspRegisters();
-	const aram = core.aram();
-	const image = spc.subarray(SPC_RAM_AT, SPC_RAM_AT + ARAM_SIZE);
-	const restore = (): void => {
-		const { start, length } = echoBuffer(regs);
-		aram.set(image.subarray(start, start + length), start);
-		regs[FLG] |= ECHO_READ_ONLY;
-	};
-
-	let written = regs[FLG];
-	if (!(written & ECHO_READ_ONLY)) {
-		restore();
+/** Whether the program runs where the echo is being written, which overwrites it bit by bit. */
+function inEcho(regs: Uint8Array, core: SpcCore): boolean {
+	if (regs[FLG] & ECHO_READ_ONLY) {
+		return false;
 	}
 
-	return {
-		hold: () => {
-			if (regs[FLG] === (written | ECHO_READ_ONLY)) {
-				return;
-			}
-
-			written = regs[FLG];
-			if (!(written & ECHO_READ_ONLY)) {
-				restore();
-			}
-		},
-		flags: () => written,
-	};
+	const { start, length } = echoBuffer(regs);
+	return ((core.programCounter() - start) & 0xffff) < length;
 }
 
 /** The least a pair of volumes leans to a side to say which, and how near its share is to the mirrored one's. */

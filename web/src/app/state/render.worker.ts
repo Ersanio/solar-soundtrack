@@ -18,7 +18,7 @@ export interface RenderRequest {
   loops: boolean;
   introTicks: number;
   loopTicks: number;
-  /** Where `spc.wasm` is served from, since a worker cannot read the page's. */
+  /** Where `chip.wasm` is served from, since a worker cannot read the page's. */
   wasmUrl: string;
 }
 

@@ -103,6 +103,15 @@ section("a song that does not loop plays once and rings out");
 	check("it ends in silence", peak(pcm.subarray(pcm.length - 0.25 * SPC_SAMPLE_RATE * SPC_CHANNELS)) < 0.001);
 }
 
+section("an echo that rounds to a steady level is over");
+{
+	// Its feedback leaves the buffer standing a few steps off 0, where it stays.
+	const source = "#amk 2\n?\n$EF $01 $30 $30 $F1 $04 $50 $00\n#0 t60 @0 o4 v220 l8 c d e f\n";
+	const pcm = renderSong(emu, compileToSpc(source), lengthOf(source));
+	const seconds = pcm.length / SPC_CHANNELS / SPC_SAMPLE_RATE;
+	check("the .wav does not run on over it", seconds > 1 && seconds < 6, `${seconds.toFixed(1)} s`);
+}
+
 section("the .wav is 16-bit stereo PCM at 32 kHz");
 {
 	const pcm = new Int16Array([1, -1, 32767, -32768]);

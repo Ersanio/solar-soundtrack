@@ -9,11 +9,12 @@
  * out every time it does.
  */
 
-import { DspReg, SPC_CHANNELS, SPC_SAMPLE_RATE, type SpcCore, instantiate } from "./wasm-host";
+import { type CoreSnapshot, DspReg, SPC_CHANNELS, SPC_SAMPLE_RATE, type SpcCore, instantiate } from "./wasm-host";
 import {
 	MAX_SEEK_SECONDS,
 	POLL_BLOCK_FRAMES,
 	SEEK_STALL_BLOCKS,
+	type TickPhase,
 	createTickPhase,
 	readDriverState,
 	sawTick,
@@ -40,6 +41,20 @@ const POSITION_INTERVAL = 0.1;
 const CAPTURE_INTERVAL = 1 / 40;
 
 const VOICES = 8;
+
+/** Emulated frames between two kept places, and the most of them: 67 KB each, so 17 MB. */
+const KEEP_INTERVAL = 2 * SPC_SAMPLE_RATE;
+const KEEP_MOST = 256;
+
+/** The song frozen at the end of a block, for a seek to run on from. */
+interface Kept {
+	readonly ticks: number;
+	readonly voice: number;
+	readonly tick: TickPhase;
+	/** Emulated frames since the load. */
+	readonly rendered: number;
+	readonly core: CoreSnapshot;
+}
 
 const FULL_SCALE = 32768;
 
@@ -78,6 +93,18 @@ class SpcProcessor extends AudioWorkletProcessor {
 	/** When the fade began, in output seconds. -1 until the end is reached. */
 	private fadeFrom = -1;
 
+	/** Emulated frames since the load. */
+	private rendered = 0;
+
+	/**
+	 * Places in the song's first pass, in order, which a seek runs on from. A muted voice is missing
+	 * in the echo a place holds, so all of them are dropped as the mask changes, and none is kept
+	 * until a load has started the song under the new one (`keeping`).
+	 */
+	private kept: Kept[] = [];
+	private keepInterval = KEEP_INTERVAL;
+	private keeping = false;
+
 	/** Output frames emitted since the song started, and so the wall clock. */
 	private frames = 0;
 	private postedAt = -1;
@@ -100,7 +127,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 
 	/** Whether the page wants {@link VoiceCapture}s, and the rings they are cut from. */
 	private capturing = false;
-	private readonly outxRing = new Int8Array(CAPTURE_FRAMES * VOICES);
+	private readonly heardRing = new Int16Array(CAPTURE_FRAMES * VOICES);
 	private readonly mixRing = new Int16Array(CAPTURE_FRAMES * SPC_CHANNELS);
 	/** The ring frame the next block lands on; a multiple of the block, so a block never wraps. */
 	private ringAt = 0;
@@ -132,6 +159,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 			switch (message.type) {
 				case "load":
 					this.spc = message.spc;
+					this.forget();
 					this.fadeSeconds = message.fadeSeconds;
 					this.songLoops = message.songLoops;
 					this.introTicks = message.introTicks;
@@ -157,6 +185,10 @@ class SpcProcessor extends AudioWorkletProcessor {
 
 					break;
 				case "mute":
+					if (message.mask !== this.muteMask) {
+						this.forget();
+					}
+
 					this.muteMask = message.mask;
 					// No song yet means nothing to mute; the next load applies it.
 					if (this.core && this.spc) {
@@ -166,7 +198,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 					break;
 				case "echoOnly":
 					// The host holds it across loads, so there is nothing to re-apply.
-					this.core?.holdMainVolume(message.on);
+					this.core?.echoOnly(message.on);
 					break;
 				case "capture":
 					this.capturing = message.on;
@@ -175,6 +207,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 				case "stop":
 					this.playing = false;
 					this.spc = null;
+					this.forget();
 					this.frames = 0;
 					this.postedAt = -1;
 					break;
@@ -184,15 +217,53 @@ class SpcProcessor extends AudioWorkletProcessor {
 		}
 	}
 
+	private forget(): void {
+		this.kept = [];
+		this.keepInterval = KEEP_INTERVAL;
+		this.keeping = false;
+	}
+
 	/**
-	 * Restarts the song and fast-forwards to `songTicks`.
+	 * Freezes the song here where the last kept place is far enough behind. Only in the first pass,
+	 * where every seek lands, and once a tick has been counted, since a run to the first is short.
+	 */
+	private keep(core: SpcCore): void {
+		const duration = this.durationTicks();
+		const last = this.kept.at(-1)?.rendered ?? 0;
+		if (
+			!this.keeping ||
+			this.ticks === 0 ||
+			(duration > 0 && this.ticks > duration) ||
+			this.rendered - last < this.keepInterval
+		) {
+			return;
+		}
+
+		this.kept.push({
+			ticks: this.ticks,
+			voice: this.voice,
+			tick: { ...this.tick },
+			rendered: this.rendered,
+			core: core.snapshot(),
+		});
+
+		if (this.kept.length > KEEP_MOST) {
+			this.kept = this.kept.filter((_, index) => index % 2 === 1);
+			this.keepInterval *= 2;
+		}
+	}
+
+	/**
+	 * Moves the song to `songTicks`: from the last kept place before it, or from the top where there
+	 * is none, and then silently on.
 	 *
-	 * The fast-forward is emulated a millisecond at a time rather than through
-	 * `_skipSPC`, because the tick count has to be carried across it: skipping
-	 * would leave the emulator somewhere in the song with no idea how many ticks
-	 * had gone by, and every reading after that would inherit the error. The
-	 * format gives no snapshot to jump to either way, so seeking far into a long
-	 * song blocks the audio thread for a moment.
+	 * The fast-forward is emulated a millisecond at a time because the tick count has to be carried
+	 * across it. A place the song has not been to yet costs the run up to it, on the audio thread, so
+	 * seeking far ahead in a long song blocks it for a moment; one it has been to costs at most
+	 * {@link KEEP_INTERVAL}.
+	 *
+	 * A kept place standing on the target itself is passed over. The run stops at the end of the
+	 * block that reached the tick, and only a run through that block ends exactly there.
 	 *
 	 * Stopping on the tick count rather than on a sample count is what makes a
 	 * seek land where it was asked to. A host can only guess how many seconds of
@@ -208,20 +279,29 @@ class SpcProcessor extends AudioWorkletProcessor {
 		}
 
 		const target = Math.max(0, songTicks);
-		core.loadSpc(spc);
+		const from = this.kept.filter(({ ticks }) => ticks < target).at(-1);
+		if (from) {
+			core.restore(from.core);
+			this.ticks = from.ticks;
+			this.voice = from.voice;
+			Object.assign(this.tick, from.tick);
+			this.rendered = from.rendered;
+		} else {
+			core.loadSpc(spc);
+			this.ticks = 0;
+			this.voice = -1;
+			this.rendered = 0;
+			this.keeping = true;
+		}
 
-		this.ticks = 0;
-		this.voice = -1;
-		// The reload clears the DSP's mutes along with everything else.
+		// A load clears the DSP's mutes along with everything else.
 		core.muteVoices(this.muteMask);
 
-		let rendered = 0;
 		let stalledFor = 0;
 		const cap = MAX_SEEK_SECONDS * SPC_SAMPLE_RATE;
-		while (this.ticks < target && rendered < cap && stalledFor < SEEK_STALL_BLOCKS) {
+		while (this.ticks < target && this.rendered < cap && stalledFor < SEEK_STALL_BLOCKS) {
 			const before = this.ticks;
 			core.renderView(POLL_BLOCK_FRAMES);
-			rendered += POLL_BLOCK_FRAMES;
 			this.afterBlock();
 			stalledFor = this.ticks > before ? 0 : stalledFor + 1;
 		}
@@ -229,13 +309,13 @@ class SpcProcessor extends AudioWorkletProcessor {
 		// What was actually rendered, not what was asked for. This is the wall
 		// clock the end-of-song fade runs on, and the request is in ticks, so the
 		// two are not the same number.
-		this.frames = Math.round((rendered / SPC_SAMPLE_RATE) * sampleRate);
+		this.frames = Math.round((this.rendered / SPC_SAMPLE_RATE) * sampleRate);
 		this.endsAtTicks = this.durationTicks();
 		this.fadeFrom = -1;
 		this.postedAt = -1;
 		// `frames` has just moved, backwards too, and the rings hold audio from before the jump.
 		this.capturePostedAt = -1;
-		this.outxRing.fill(0);
+		this.heardRing.fill(0);
 		this.mixRing.fill(0);
 		this.ringAt = 0;
 		this.primed = false;
@@ -258,6 +338,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 			return;
 		}
 
+		this.rendered += POLL_BLOCK_FRAMES;
 		const aram = this.core.aram();
 
 		// The song has not keyed on yet at load; latch the voice once it has.
@@ -268,6 +349,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 		}
 
 		this.ticks += sawTick(this.tick, aram);
+		this.keep(this.core);
 	}
 
 	/**
@@ -313,12 +395,12 @@ class SpcProcessor extends AudioWorkletProcessor {
 		return this.introTicks + ((this.ticks - this.introTicks) % this.loopTicks);
 	}
 
-	/** Posts the rings oldest frame first, with the volumes and samples standing now. */
+	/** Posts the rings oldest frame first, with the samples standing now. */
 	private postCapture(core: SpcCore): void {
-		const outx = new Int8Array(this.outxRing.length);
+		const heard = new Int16Array(this.heardRing.length);
 		const split = this.ringAt * VOICES;
-		outx.set(this.outxRing.subarray(split));
-		outx.set(this.outxRing.subarray(0, split), outx.length - split);
+		heard.set(this.heardRing.subarray(split));
+		heard.set(this.heardRing.subarray(0, split), heard.length - split);
 
 		const mix = new Int16Array(this.mixRing.length);
 		const mixSplit = this.ringAt * SPC_CHANNELS;
@@ -326,17 +408,13 @@ class SpcProcessor extends AudioWorkletProcessor {
 		mix.set(this.mixRing.subarray(0, mixSplit), mix.length - mixSplit);
 
 		const regs = core.dspRegisters();
-		const volumes = new Int8Array(VOICES * 2 + 2);
-		// The main volume pair too, as the song wrote it.
-		core.voiceVolumes(volumes);
-
 		const srcn = new Uint8Array(VOICES);
 		for (let voice = 0; voice < VOICES; voice++) {
 			srcn[voice] = regs[voice * 0x10 + DspReg.Srcn];
 		}
 
-		this.send({ type: "voices", epoch: this.epoch, outx, mix, volumes, srcn, noise: regs[DspReg.Noise] }, [
-			outx.buffer,
+		this.send({ type: "voices", epoch: this.epoch, heard, mix, srcn, noise: regs[DspReg.Noise] }, [
+			heard.buffer,
 			mix.buffer,
 		]);
 	}
@@ -345,7 +423,7 @@ class SpcProcessor extends AudioWorkletProcessor {
 	private pull(): void {
 		if (this.blockPos >= POLL_BLOCK_FRAMES) {
 			if (this.capturing) {
-				const view = this.core!.renderVoices(POLL_BLOCK_FRAMES, this.outxRing, this.ringAt * VOICES);
+				const view = this.core!.renderVoices(POLL_BLOCK_FRAMES, this.heardRing, this.ringAt * VOICES);
 				this.mixRing.set(view, this.ringAt * SPC_CHANNELS);
 				this.ringAt = (this.ringAt + POLL_BLOCK_FRAMES) % CAPTURE_FRAMES;
 				this.block.set(view);

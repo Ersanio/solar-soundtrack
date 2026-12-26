@@ -1,6 +1,6 @@
 /**
  * What the live oscilloscopes and the vectorscope compute from a capture: where to start drawing
- * so a waveform holds still, a voice as it is heard, and how alike the two sides of the mix are.
+ * so a waveform holds still, and how alike the two sides of the mix are.
  */
 
 /**
@@ -36,18 +36,6 @@ export function triggerFrame(
   }
 
   return last;
-}
-
-/**
- * A voice's `VxOUTX` byte scaled to what the mix hears of it, -1 to 1: the DSP multiplies the
- * voice by its volume over 128 on each side, then the whole mix by the main volume over 128. The
- * two sides are averaged by magnitude, since a surround voice is negated on one side only.
- */
-export function heardGain(volumes: ArrayLike<number>, voice: number): number {
-  const left = Math.abs(volumes[voice * 2]);
-  const right = Math.abs(volumes[voice * 2 + 1]);
-  const main = (Math.abs(volumes[16] ?? 127) + Math.abs(volumes[17] ?? 127)) / 2;
-  return (((left + right) / 2) * main) / (128 * 128 * 128);
 }
 
 /**

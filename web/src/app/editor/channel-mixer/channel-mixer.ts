@@ -48,7 +48,7 @@ const ON_CHANNEL = 'text-(--on-ch) font-semibold';
  *
  * Toggling is immediate and costs no gap in playback. It reaches the note
  * previewer too, which refuses to sound a channel these buttons have silenced.
- * Echo only drops the dry mix the same way (`SpcCore.holdMainVolume`), and is
+ * Echo only drops the dry mix the same way (`SpcCore.echoOnly`), and is
  * offered only on a song whose echo is heard (`SongTimeline.echoHeard`).
  *
  * Each strip wears its channel's own colour, so a note seen in the roll is

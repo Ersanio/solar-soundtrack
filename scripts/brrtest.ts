@@ -43,9 +43,11 @@ import {
 	validateSampleBank,
 } from "@amk/spc/brr";
 import { brrDataBytes, encodeBrr, encodeBrrWithHeadroom } from "@amk/spc/brr-encode";
+import { oldestWeights } from "@amk/spc/gauss";
+import { instantiate } from "@amk/spc/wasm-host";
 import { BANK_SLOT_COUNT, bankSlotName } from "@amk/core/hardcoded-tables";
 
-import { SPC_ASSETS, check, section, summarise } from "./harness";
+import { CHIP_WASM, SPC_ASSETS, check, section, summarise } from "./harness";
 
 /** Builds a one-block `.brr` file, loop header included. */
 function block(shift: number, filter: number, nibbles: number[], flags = 0): Uint8Array {
@@ -232,108 +234,117 @@ section("filters 1-3 match their published coefficients");
 	check("the three filters produce different output", !a.every((v, i) => v === b[i]) && !b.every((v, i) => v === c[i]));
 }
 
-section("it matches snes_spc's decode_brr exactly");
+section("it follows the documented rules, worked out by hand");
 {
-	// A second, independent transcription of `SPC_DSP::decode_brr` — written in
-	// the C++'s own shape, sign-extending through a 16-bit word and keeping the
-	// filter as `header & 0x0C`. Deliberately not the same expression of it as
-	// `brr.ts`, so a typo in one does not reproduce in the other.
-	const reference = (data: Uint8Array): Int16Array => {
-		const blocks = Math.floor(data.length / BRR_BLOCK_BYTES);
-		const out = new Int16Array(blocks * BRR_BLOCK_SAMPLES);
-		let prev1 = 0;
-		let prev2 = 0;
-		let at = 0;
-
-		for (let b = 0; b < blocks; b++) {
-			const base = b * BRR_BLOCK_BYTES;
-			const header = data[base];
-			for (let i = 0; i < BRR_BLOCK_SAMPLES; i++) {
-				const byte = data[base + 1 + (i >> 1)];
-				const nyb = i & 1 ? byte & 0x0f : byte >> 4;
-				// (int16_t) nybbles >> 12
-				let s = (((nyb << 12) << 16) >> 16) >> 12;
-
-				const shift = header >> 4;
-				s = (s << shift) >> 1;
-				if (shift >= 0xd) {
-					s = (s >> 25) << 11;
-				}
-
-				const filter = header & 0x0c;
-				const p1 = prev1;
-				const p2 = prev2 >> 1;
-				if (filter >= 8) {
-					s += p1;
-					s -= p2;
-					if (filter === 8) {
-						s += p2 >> 4;
-						s += (p1 * -3) >> 6;
-					} else {
-						s += (p1 * -13) >> 7;
-						s += (p2 * 3) >> 4;
-					}
-				} else if (filter) {
-					s += p1 >> 1;
-					s += -p1 >> 5;
-				}
-
-				// CLAMP16 then (int16_t)(s * 2)
-				if (s > 0x7fff) {
-					s = 0x7fff;
-				} else if (s < -0x8000) {
-					s = -0x8000;
-				}
-
-				const value = ((s * 2) << 16) >> 16;
-
-				prev2 = prev1;
-				prev1 = value;
-				out[at++] = value;
-			}
-		}
-
-		return out;
+	// The rules are fullsnes' "SNES APU DSP BRR
+	// Samples" and Anomie's "BRR DECODING".
+	const rawBlock = (header: number, ...nibbles: number[]): number[] => {
+		const all = [...nibbles, ...new Array<number>(16 - nibbles.length).fill(0)];
+		return [header, ...Array.from({ length: 8 }, (_, i) => ((all[i * 2] & 15) << 4) | (all[i * 2 + 1] & 15))];
 	};
 
-	// Deterministic pseudo-random blocks, so a failure is reproducible.
+	const decoded = (...blocks: number[][]): Int16Array =>
+		decodeBrr(parseBrr("t.brr", Uint8Array.from([0, 0, ...blocks.flat()])));
+	const opens = (name: string, heard: Int16Array, want: number[]): void =>
+		check(
+			name,
+			want.every((value, i) => heard[i] === value),
+			`${heard.slice(0, want.length).join(",")}`,
+		);
+
+	opens(
+		"filter 0: (value << shift) >> 1, given back at twice that",
+		decoded(rawBlock(0xc0, 7, -8, 1, -1)),
+		[28672, -32768, 4096, -4096, 0],
+	);
+	opens("shift 0 drops the lowest bit", decoded(rawBlock(0x00, 1, 2, 3, -1)), [0, 2, 2, -2]);
+	for (const shift of [13, 14, 15]) {
+		opens(
+			`shift ${shift}: 0, or -2048 for every negative value`,
+			decoded(rawBlock(shift << 4, 7, -1, -8, 0)),
+			[0, -4096, -4096, 0],
+		);
+	}
+
+	// 1024; 1024 - 64 = 960; 960 - 60 = 900; 900 + (-900 >> 4 = -57) = 843.
+	opens("filter 1: 15/16 of the one before", decoded(rawBlock(0xa4, 2)), [2048, 1920, 1800, 1686]);
+	// 1024; 2048 - 96 = 1952; 3904 + (-5856 >> 5 = -183) - 1024 + 64 = 2761.
+	opens("filter 2: 61/32 of it less 15/16 of the one before that", decoded(rawBlock(0xa8, 2)), [2048, 3904, 5522]);
+	// 1024; 2048 - 208 = 1840; 3680 + (-23920 >> 6 = -374) - 1024 + 192 = 2474.
+	opens("filter 3: 115/64 less 13/16", decoded(rawBlock(0xac, 2)), [2048, 3680, 4948]);
+	const loud = decoded(rawBlock(0xc0, ...new Array<number>(16).fill(7)), rawBlock(0xc4, 7, 7, 7));
+	check(
+		"a sum past sixteen bits is cut and loses its highest bit, so it changes its sign",
+		loud[16] === (((14336 + 14336 - 896) << 17) >> 17) * 2 && loud[16] < 0,
+		`${loud[16]}`,
+	);
+}
+
+section("it decodes what the emulated chip decodes");
+{
+	// The chip itself, played at the sample's own rate. Its interpolation at that rate is three fixed weights,
+	// so what it plays is worked out from the decoded samples and held to its own voice.
+	const chip = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
+	/** The voice's output under a full envelope, frame by frame, with `data` in ARAM looping whole. */
+	const played = (data: Uint8Array, frames: number): number[] => {
+		const spc = new Uint8Array(0x10200);
+		const aram = spc.subarray(0x100, 0x10100);
+		const dsp = spc.subarray(0x10100, 0x10180);
+		aram.set([0x00, 0x21, 0x00, 0x21], 0x2000);
+		aram.set(data, 0x2100);
+		// `bra` to itself: the chip plays on what the registers hold.
+		aram.set([0x2f, 0xfe], 0x0200);
+		dsp.set([0x7f, 0x7f, 0x00, 0x10, 0x00, 0x00, 0x00, 0x7f], 0);
+		dsp[0x0c] = dsp[0x1c] = 0x7f;
+		dsp[0x4c] = 1;
+		dsp[0x5d] = 0x20;
+		dsp[0x6c] = 0x20;
+		[spc[0x25], spc[0x26], spc[0x2b]] = [0x00, 0x02, 0xef];
+		chip.loadSpc(spc);
+		return Array.from({ length: frames }, () => {
+			chip.renderView(1);
+			return chip.voice(0).output;
+		});
+	};
+
 	let seed = 0x1337;
 	const next = (): number => {
 		seed = (seed * 1103515245 + 12345) & 0x7fffffff;
 		return seed >>> 16;
 	};
 
-	let mismatches = 0;
-	let detail = "";
-	for (let trial = 0; trial < 400 && mismatches === 0; trial++) {
-		// Six blocks, so the filter history carries across block boundaries.
-		const raw = new Uint8Array(2 + BRR_BLOCK_BYTES * 6);
-		for (let b = 0; b < 6; b++) {
-			const at = 2 + b * BRR_BLOCK_BYTES;
-			// Every shift 0-15 and every filter 0-3 gets exercised across trials.
-			raw[at] = (((trial + b) % 16) << 4) | (((trial + b) % 4) << 2);
-			for (let k = 1; k < BRR_BLOCK_BYTES; k++) {
-				raw[at + k] = next() & 0xff;
-			}
+	const [a, b, c] = oldestWeights(0);
+	const wrap = (value: number): number => (value << 16) >> 16;
+	let apart = "";
+	for (let trial = 0; trial < 64 && apart === ""; trial++) {
+		const data = new Uint8Array(BRR_BLOCK_BYTES * 6);
+		for (let k = 0; k < 6; k++) {
+			// Every shift and every filter comes up; the first block has no history to predict from.
+			const [shift, filter] = [(trial + k) % 13, k === 0 ? 0 : (trial + k) % 4];
+			data.set([(shift << 4) | (filter << 2), ...Array.from({ length: 8 }, () => next() & 0xff)], k * BRR_BLOCK_BYTES);
 		}
 
-		const mine = decodeBrr(parseBrr("t.brr", raw));
-		const theirs = reference(raw.subarray(2));
-		for (let i = 0; i < mine.length; i++) {
-			if (mine[i] !== theirs[i]) {
-				mismatches++;
-				detail = `trial ${trial}, sample ${i}: got ${mine[i]}, snes_spc gives ${theirs[i]}`;
-				break;
-			}
+		data[5 * BRR_BLOCK_BYTES] |= 0x03;
+		const pcm = decodeBrr({ sampleName: "", data, loopOffset: 0 });
+		// Samples in the chip's fifteen bits, the envelope ahead of them at $7F0 of $800.
+		const want = Array.from({ length: 80 }, (_, i) => {
+			const [x, y, z] = [pcm[i], pcm[i + 1], pcm[i + 2]];
+			const sum = wrap(((a * x) >> 11) + ((b * y) >> 11) + ((c * z) >> 11)) & ~1;
+			return ((sum * 0x7f0) >> 11) & ~1;
+		});
+		const heard = played(data, 120);
+		const fits = heard.some(
+			(_, at) => at + 80 <= heard.length && want.every((value, i) => Math.abs(heard[at + i] - value) <= 2),
+		);
+		if (!fits) {
+			apart = `trial ${trial}: ${want.slice(0, 8).join(",")} is nowhere in ${heard.slice(0, 24).join(",")}`;
 		}
 	}
 
-	check("400 randomised multi-block samples decode identically", mismatches === 0, detail);
+	check("64 random samples of six blocks, every shift and filter among them", apart === "", apart);
 
-	// Several of the reference's shift forms are only equivalent to the ratios
-	// they document because the stored history is always even. It is even
-	// because each entry is `(int16_t)(s * 2)` and wrapping preserves parity —
-	// but that is exactly the kind of invariant that quietly stops holding.
+	// The chip keeps fifteen bits of a sample, so what is given back is always even, which the encoder
+	// relies on where it halves its history.
 	let allEven = true;
 	for (let shift = 0; shift < 16 && allEven; shift++) {
 		for (let filter = 0; filter < 4 && allEven; filter++) {
@@ -351,7 +362,7 @@ section("it matches snes_spc's decode_brr exactly");
 		}
 	}
 
-	check("every decoded sample is even, as the filter forms assume", allEven);
+	check("every decoded sample is even", allEven);
 }
 
 section("the twenty bundled samples decode");
@@ -626,12 +637,11 @@ section("the encoder decodes back to what it was given");
 
 section("the encoder leaves the interpolator headroom");
 {
-	// The three weight sets of SPC_DSP.cpp's gauss table whose sum passes 2048 (offsets 0, 1 and 9).
-	const WEIGHTS = [
-		[370, 1305, 374],
-		[366, 1305, 378],
-		[336, 1303, 410],
-	];
+	// The three places at which the oldest samples' weights sum past 2048, and there are no others.
+	const WEIGHTS = Array.from({ length: 256 }, (_, place) => oldestWeights(place)).filter(
+		([a, b, c]) => a + b + c > 2048,
+	);
+	check("three places can wrap", WEIGHTS.length === 3, `${WEIGHTS.length}`);
 	const wraps = (decoded: Int16Array): boolean =>
 		decoded.some((_, i) =>
 			i + 2 < decoded.length

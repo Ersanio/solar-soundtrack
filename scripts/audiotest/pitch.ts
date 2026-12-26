@@ -12,11 +12,12 @@ section("the DSP plays the pitch the driver's arithmetic says it will");
 {
 	const tables = readInstrumentTables(driver.programData, driver.manifest.programPos);
 
-	/** A whole note held under `head`, measured past its attack. */
-	const heard = (head: string, note: string, preamble = ""): number => {
-		emu.loadSpc(compileToSpc(`#amk 2\n${preamble}#0 t60 v200 ${head} ${note}1\n`));
+	/** A long note held under `head`, measured past its attack over `seconds`: a low one crosses zero too seldom for half of one. */
+	const heard = (head: string, note: string, preamble = "", seconds = 0.5): number => {
+		const length = seconds > 0.5 ? "1^1^1" : "1";
+		emu.loadSpc(compileToSpc(`#amk 2\n${preamble}#0 t60 v200 ${head} ${note}${length}\n`));
 		emu.render(12000);
-		return crossingRate(emu.render(16000), 0, 0.5);
+		return crossingRate(emu.render(32000 * seconds), 0, seconds);
 	};
 
 	/** What `pitch.ts` gives the DSP for a key from o1 c under instrument `n`, `transpose` semitones up. */
@@ -53,8 +54,8 @@ section("the DSP plays the pitch the driver's arithmetic says it will");
 	check("@0's highest true note is o6 e", highestTrue(6, 0, 0) === 64, `${highestTrue(6, 0, 0)}`);
 
 	// `@8` multiplies by 30, which wraps from o4 c+.
-	const ref8 = heard("@8", "o3 c");
-	const wraps8 = heard("@8", "o4 c+") / ref8;
+	const ref8 = heard("@8", "o3 c", "", 4);
+	const wraps8 = heard("@8", "o4 c+", "", 4) / ref8;
 	const want8 = register(8, 37).register / register(8, 24).register;
 	check(
 		"@8 wraps from o4 c+",

@@ -66,7 +66,7 @@ export class WavExport {
         introTicks: stats.introTicks,
         loopTicks: stats.loopTicks,
         // Resolved here for the reason `ClockMeasurer` gives.
-        wasmUrl: new URL('player/spc.wasm', document.baseURI).href,
+        wasmUrl: new URL('player/chip.wasm', document.baseURI).href,
       } satisfies RenderRequest,
       [spc.buffer],
     );

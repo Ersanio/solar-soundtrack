@@ -14,6 +14,9 @@ import { basename, join } from "node:path";
  */
 export const SPC_ASSETS = join(import.meta.dirname, "..", "packages", "spc", "assets");
 
+/** The sound chip's emulator, which `instantiate` takes compiled. */
+export const CHIP_WASM = join(SPC_ASSETS, "player", "chip.wasm");
+
 /** The harness's own name, off the bundle it runs from: `.selftest/pianorolltest.mjs` is `pianorolltest`. */
 const HARNESS = basename(process.argv[1] ?? "harness").replace(/\.[cm]?js$/, "");
 

@@ -3,7 +3,6 @@
 import { EMPTY_SAMPLE_NAME } from "@amk/core/hardcoded-tables";
 import "../localize";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { compiler } from "@amk/compiler";
 import type { CompileResult, Diagnostic } from "@amk/core/types";
 import { type SpcImport, type StockSampleSet, readSpc } from "@amk/import/spc";
@@ -22,7 +21,7 @@ import { pitchEnvelopeCuts } from "../../web/src/app/state/pitch-envelope-cut";
 import { pitchRange } from "../../web/src/app/state/pitch-range";
 import { repeatSettings, repeatTempo } from "../../web/src/app/state/repeat-carry";
 import { silentNotes } from "../../web/src/app/state/silent-notes";
-import { SPC_ASSETS, stubFetch } from "../harness";
+import { CHIP_WASM, stubFetch } from "../harness";
 
 stubFetch();
 
@@ -159,13 +158,8 @@ export function random(seed: number): () => number {
 	};
 }
 
-/**
- * The one emulator core. It finds its own state in the heap on the first SPC it loads, by the
- * AddmusicK driver's code staying put, so it loads one Solar built before any section traces
- * another engine's.
- */
-export const core: SpcCore = instantiate(new WebAssembly.Module(readFileSync(join(SPC_ASSETS, "player", "spc.wasm"))));
-core.loadSpc(build("#amk 4\n#0 r4\n").spc);
+/** The one emulator core. */
+export const core: SpcCore = instantiate(new WebAssembly.Module(readFileSync(CHIP_WASM)));
 
 /** A small valid BRR: `blocks` blocks of a square wave, the last ending and looping to the first. */
 export function squareBrr(name: string, blocks = 4, level = 0x7): BrrSample {

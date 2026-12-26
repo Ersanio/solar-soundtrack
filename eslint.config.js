@@ -8,6 +8,8 @@ const eslintConfigPrettier = require('eslint-config-prettier');
 /** Everything in `packages/spc/src` that `@amk/tokens` may not reach for. */
 const SPC_BEYOND_THE_MATHS = [
   '@amk/spc/brr',
+  '@amk/spc/brr-maths',
+  '@amk/spc/chip/*',
   '@amk/spc/driver',
   '@amk/spc/driver-state',
   '@amk/spc/dsp-compare',

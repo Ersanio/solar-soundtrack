@@ -668,14 +668,8 @@ export class SpcImportDialog {
     this.modal().open();
   }
 
-  /** An SPC Solar built, which the worker's fresh core is located on before it plays another engine's. */
-  private primeSpc(): Uint8Array | null {
-    const compiled = this.store.compileText('#amk 4\n#0 r4\n');
-    return compiled ? this.store.spcFor(compiled.result) : null;
-  }
-
   private traceOriginal(read: SpcImport): void {
-    this.tracer ??= new SpcTracer(() => this.primeSpc());
+    this.tracer ??= new SpcTracer();
     this.tracing.set(true);
     this.tracer
       .trace(read.file.bytes, traceSeconds(read.file))

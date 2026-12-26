@@ -11,20 +11,15 @@ interface Pending {
 /** Distributes the request's `Omit` over the union, so each kind keeps its own fields. */
 type Ask = SpcImportRequest extends infer R
   ? R extends SpcImportRequest
-    ? Omit<R, 'token' | 'prime' | 'wasmUrl'>
+    ? Omit<R, 'token' | 'wasmUrl'>
     : never
   : never;
 
-/**
- * One worker for as long as the dialog is open, made at the first request. `prime` is an SPC Solar
- * built, which a fresh core has to load before any other (`traceSpc`).
- */
+/** One worker for as long as the dialog is open, made at the first request. */
 export class SpcTracer {
   private worker: Worker | null = null;
   private token = 0;
   private readonly pending = new Map<number, Pending>();
-
-  constructor(private readonly prime: () => Uint8Array | null) {}
 
   trace(spc: Uint8Array, seconds: number): Promise<DspTrace> {
     return this.ask({ kind: 'trace', spc, seconds }).then((reply) => {
@@ -64,11 +59,6 @@ export class SpcTracer {
   }
 
   private ask(request: Ask): Promise<SpcImportReply> {
-    const prime = this.prime();
-    if (!prime) {
-      return Promise.reject(new Error('The driver has not loaded.'));
-    }
-
     const token = ++this.token;
     const worker = (this.worker ??= this.start());
     return new Promise<SpcImportReply>((resolve, reject) => {
@@ -76,9 +66,8 @@ export class SpcTracer {
       worker.postMessage({
         ...request,
         token,
-        prime,
         // Resolved here: a relative fetch in the worker resolves against its own bundled URL.
-        wasmUrl: new URL('player/spc.wasm', document.baseURI).href,
+        wasmUrl: new URL('player/chip.wasm', document.baseURI).href,
       });
     });
   }
