@@ -655,6 +655,7 @@
     "import.spc.column.sample": "Sample",
     "import.spc.column.srcn": "SRCN",
     "import.spc.column.tick": "Tick",
+    "import.spc.coming-soon": "A more accurate SPC importer is coming soon. If you're working on a serious port intended for public submission, you might want to hold off on importing SPCs for now.",
     "import.spc.compare-failed": "The import could not be compared with the SPC.",
     "import.spc.comparing": "Comparing…",
     "import.spc.confidence.exact": "Exact match for the bundled driver",

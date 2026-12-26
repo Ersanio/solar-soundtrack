@@ -138,7 +138,13 @@
   }
 
   @if (preview(); as player) {
-    <div class="flex flex-col gap-1" modalTop>
+    <div class="flex flex-col gap-2" modalTop>
+      <p
+        i18n="@@import.spc.coming-soon"
+        class="border-warn/40 bg-warn/10 text-warn rounded-md border px-3 py-2 text-xs leading-relaxed"
+      >
+        import.spc.coming-soon
+      </p>
       <amk-import-player [player]="player" [ready]="canImport()" />
       @if (previewError(); as problem) {
         <p class="text-danger text-xs">{{ problem }}</p>

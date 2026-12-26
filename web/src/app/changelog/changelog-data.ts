@@ -11,7 +11,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '26 December 2026',
     items: [
-      'New in-browser SPC player with more accurate sound output. Songs sound clearer and more crisp as a result',
+      'New in-browser SPC player with improved sound output. Songs sound clearer and more crisp as a result',
       'Redesigned import windows for MIDI, tracker, SPC and sample files',
       'Redesigned inspector for notes, loops and commands',
       'Redesigned command palette, added a favorite function',
