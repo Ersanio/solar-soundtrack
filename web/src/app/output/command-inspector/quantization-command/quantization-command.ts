@@ -1,12 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 
 import { argEditable, spliceArg } from '@amk/tokens/edits';
-import {
-  NOTE_DURATIONS,
-  NSPC_VELOCITY_OFFSET,
-  VELOCITY_VALUES,
-  WAIT_TIME,
-} from '@amk/core/hardcoded-tables';
+import { NOTE_DURATIONS, NSPC_VELOCITY_OFFSET, VELOCITY_VALUES } from '@amk/core/hardcoded-tables';
 import type { Command } from '@amk/tokens';
 import { argLockedBecause } from '../commands/context';
 import { Slider } from '../../../shared/slider/slider';
@@ -97,12 +92,8 @@ export class QuantizationCommand {
     const ratio = this.store.tempoRatio();
     const piece = Math.floor(0x60 / ratio);
     const long = Math.floor(0x80 / ratio);
-    return $localize`:@@inspector.quantization.of-a-note-sounds-of:inspector.quantization.of-a-note-sounds-of ${piece}:piece: ${long}:long: ${WAIT_TIME}:wait:`;
+    return $localize`:@@inspector.quantization.of-a-note-sounds-of:inspector.quantization.of-a-note-sounds-of ${piece}:piece: ${long}:long:`;
   });
-
-  protected readonly text = {
-    gate: $localize`:@@inspector.quantization.note-length.note:inspector.quantization.note-length.note`,
-  };
 
   protected readonly velocityLabel = computed(() => dollarHex(this.velocityByte()));
 

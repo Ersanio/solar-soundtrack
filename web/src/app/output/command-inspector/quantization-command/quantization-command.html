@@ -9,7 +9,7 @@
     [value]="gateIndex()"
     [max]="7"
     [valueLabel]="gateLabel()"
-    [note]="lockedBecause() ?? text.gate"
+    [note]="lockedBecause() ?? gateNote()"
     [disabled]="!editable()"
     (preview)="preview('gate', $event)"
     (commit)="setGate($event)"
@@ -26,6 +26,4 @@
     (preview)="preview('velocity', $event)"
     (commit)="setVelocity($event)"
   />
-
-  <p class="text-ink-muted text-[11px] leading-snug">{{ gateNote() }}</p>
 }
