@@ -12,6 +12,14 @@ function triangle(phase: number): number {
 }
 
 /**
+ * How far a tremolo of this depth dips a note at the bottom of its triangle, in decibels. A note
+ * lands a little off it, since the driver rounds the dip to a whole step of that note's velocity.
+ */
+export function tremoloDepthDb(depth: number): number {
+  return -40 * Math.log10(1 - ((0xff * depth) >> 8) / 0x100);
+}
+
+/**
  * The deepest the tremolo takes the volume over the ticks this pass gives it: each step takes
  * `⌊⌊t × depth / 256⌋ × velocity / 256⌋` off the velocity (`main.asm:3450-3462`), and the
  * velocity is squared on its way to the voice (`L_124D`), so the dip in decibels is doubled.

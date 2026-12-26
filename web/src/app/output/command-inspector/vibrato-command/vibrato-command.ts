@@ -10,6 +10,8 @@ import { EditorStore } from '../../../state/editor-store';
 import { tempoBefore } from '@amk/tokens/dialect';
 import { dragPreview } from '../commands/preview';
 import { ticksLabel } from '@amk/tokens/commands/units';
+import { SEMITONE, vibratoSwing } from '@amk/spc/pitch';
+import { tremoloDepthDb } from '../note-command/tremolo-dip';
 import { VibratoGraph } from '../vibrato-graph/vibrato-graph';
 
 /**
@@ -102,6 +104,23 @@ export class VibratoCommand {
       ? null
       : $localize`:@@inspector.vibrato.higher-is-faster-one-cycle:inspector.vibrato.higher-is-faster-one-cycle ${Math.round(256 / this.shownRate())}:amount:`,
   );
+
+  /** How far the pitch swings either way, or how far a tremolo dips the volume, which it never raises. */
+  protected readonly depthNote = computed(() => {
+    const depth = this.shownDepth();
+    if (this.isTremolo()) {
+      const db = tremoloDepthDb(depth).toFixed(1);
+      // `$FF` stops at the bottom of its first dip (`main.asm:2798-2803`).
+      return depth === 0xff
+        ? $localize`:@@inspector.vibrato.depth.dips-and-holds:inspector.vibrato.depth.dips-and-holds ${db}:db:`
+        : $localize`:@@inspector.vibrato.depth.dips:inspector.vibrato.depth.dips ${db}:db:`;
+    }
+
+    const semitones = Number((vibratoSwing(depth) / SEMITONE).toFixed(2));
+    return semitones === 1
+      ? $localize`:@@inspector.vibrato.depth.semitones.one:inspector.vibrato.depth.semitones.one ${semitones}:semitones:`
+      : $localize`:@@inspector.vibrato.depth.semitones.other:inspector.vibrato.depth.semitones.other ${semitones}:semitones:`;
+  });
 
   protected readonly formNote = computed(() =>
     this.hasDelay()

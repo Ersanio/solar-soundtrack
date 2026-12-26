@@ -40,7 +40,7 @@
     label="inspector.vibrato.depth.label"
     [value]="depth()"
     [max]="255"
-    [note]="lockedBecause(depthIndex())"
+    [note]="lockedBecause(depthIndex()) ?? depthNote()"
     [disabled]="!editable(depthIndex())"
     (preview)="preview(depthIndex(), $event)"
     (commit)="setArg(depthIndex(), $event)"
