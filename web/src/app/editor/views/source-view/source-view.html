@@ -20,6 +20,11 @@
   <span class="text-ink-muted font-mono text-xs" [class.ml-auto]="loopRefusal() === null">
     {{ store.caretLabel() }}
   </span>
+  <!-- The dialect the song compiles as, with a question mark where the song names none. -->
+  <span
+    class="bg-accent/20 text-accent shrink-0 rounded px-1.5 py-px font-mono text-[11px] font-semibold"
+    >{{ store.dialect() }}{{ store.dialectAssumed() ? ' ?' : '' }}</span
+  >
 </amk-toolbar>
 
 <!-- Above the editor rather than beside it: what it writes lands at the caret, or

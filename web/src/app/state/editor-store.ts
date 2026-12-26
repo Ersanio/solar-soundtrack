@@ -21,7 +21,7 @@ import { echoHazards } from '@amk/tokens/echo-hazards';
 import { commandHazards } from '@amk/tokens/command-hazards';
 import { remoteHazards } from '@amk/tokens/remote-hazards';
 import { arpeggioCounts } from '@amk/tokens/arpeggio-count';
-import { songTarget } from '@amk/tokens/dialect';
+import { hasDialectMarker, songTarget } from '@amk/tokens/dialect';
 import { commandsInForceOf } from './commands-in-force';
 import { type TimelineCommand, commandTimeline } from './command-timeline';
 import { type SongClock, songClock } from './song-clock';
@@ -435,6 +435,23 @@ export class EditorStore {
     const { line, column } = caretPosition(this.source(), this.caret());
     return $localize`:@@status.ln-col:status.ln-col ${line}:line: ${column}:column:`;
   });
+
+  /** `#amk 4`, `#am4`, `#amm` — the dialect the song compiles as, as it is written. */
+  readonly dialect = computed(() => {
+    const target = songTarget(this.tokens());
+    if (target.program === 1) {
+      return '#am4';
+    }
+
+    return target.program === 2 ? '#amm' : `#amk ${target.amkVersion}`;
+  });
+
+  /**
+   * Whether that dialect is a guess. A song with no marker at all is an error in
+   * AddmusicK (AMK0002) but scans as `#amk 4`, so saying which of the two this
+   * is keeps it from looking like a fact.
+   */
+  readonly dialectAssumed = computed(() => !hasDialectMarker(this.tokens(), this.source()));
 
   /**
    * The source scanned into tokens and commands.

@@ -16,7 +16,7 @@ import {
 import { VCMD } from '@amk/core/hardcoded-tables';
 import type { Command } from '@amk/tokens';
 import { loopAt } from '@amk/tokens/commands/loops';
-import { channelsBeginAt, hasDialectMarker, songTarget } from '@amk/tokens/dialect';
+import { channelsBeginAt, songTarget } from '@amk/tokens/dialect';
 import { insertAt, padAround } from '@amk/tokens/edits';
 import { IconChevronDown } from '../../shared/icons/icon-chevron-down';
 import { EditorRequests, type MidNote } from '../../state/editor-requests';
@@ -360,25 +360,6 @@ export class CommandPalette {
     };
   });
 
-  /** `#amk 4`, `#am4`, `#amm` — what the gating below is answering for. */
-  protected readonly dialect = computed(() => {
-    const target = this.target();
-    if (target.program === 1) {
-      return '#am4';
-    }
-
-    return target.program === 2 ? '#amm' : `#amk ${target.amkVersion}`;
-  });
-
-  /**
-   * Whether that dialect was declared or assumed. A song with no marker at all
-   * is an error in AddmusicK (AMK0002) but scans as `#amk 4`, so saying which
-   * of the two this is keeps the chip from looking like a fact.
-   */
-  protected readonly assumed = computed(
-    () => !hasDialectMarker(this.store.tokens(), this.store.source()),
-  );
-
   /**
    * The button the pointer or keyboard focus is on, by key, which the line under
    * the bar reads out as it stands after each edit. A native `title` takes
@@ -459,9 +440,9 @@ export class CommandPalette {
 
   /** The dialect the buttons answer for, and that it is a guess where the song names none. */
   protected readonly dialectText = computed(() =>
-    this.assumed()
-      ? $localize`:@@palette.dialect.assumed:palette.dialect.assumed ${this.dialect()}:dialect:`
-      : $localize`:@@palette.dialect.declared:palette.dialect.declared ${this.dialect()}:dialect:`,
+    this.store.dialectAssumed()
+      ? $localize`:@@palette.dialect.assumed:palette.dialect.assumed ${this.store.dialect()}:dialect:`
+      : $localize`:@@palette.dialect.declared:palette.dialect.declared ${this.store.dialect()}:dialect:`,
   );
 
   protected readonly entryClass = ENTRY_CLASS;
