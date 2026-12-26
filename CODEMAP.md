@@ -1492,7 +1492,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `note.worker.ts` — Runs {@link auditionNote} and {@link auditionRegion} off the page.
 - `pitch-envelope-cut.ts` — `SST0811` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
 - `pitch-range.ts` — `SST0800`-`SST0802` and `SST0803` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
-- `playback.ts` (300+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
+- `playback.ts` (500+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
 - `quoted-samples.ts` — The sample names a song writes in quotes, in its `#samples` and `#instruments` blocks.
 - `read-ahead-hang.ts` — `SST0603` and `SST0604` — an `$E5` whose depth sends the driver's key-off read-ahead round the same byte forever, which freezes the song, or to the wrong answer about a tie.
 - `render.worker.ts` — Runs {@link renderSong} off the page, and hands back the `.wav`.

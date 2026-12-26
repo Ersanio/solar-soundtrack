@@ -3,6 +3,7 @@
 import { DestroyRef, Service, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import type { CompileResult, NoteAddress, Span } from '@amk/core/types';
+import { playsSame } from '@amk/spc/export';
 import { SpcPlayer, type SongTiming } from '@amk/spc/player';
 import type { DriverState } from '@amk/spc/driver-state';
 import { errorMessage, formatTime, minuteDigits } from '../util/format';
@@ -45,7 +46,7 @@ export class Playback {
    * it follows the song itself. `null` while nothing is playing.
    */
   readonly driver = signal<DriverState | null>(null);
-  /** Reload the running song in place whenever it recompiles. */
+  /** Reload the running song in place whenever an edit changes how it plays. */
   readonly hotReload = signal(true);
   readonly loop = signal(false);
 
@@ -65,6 +66,9 @@ export class Playback {
    * number of songs while an older one goes on playing.
    */
   private readonly loaded = signal<{ map: readonly NoteAddress[]; text: string } | null>(null);
+
+  /** The song the player was last given, which a recompiled one is held against. */
+  private held: { spc: Uint8Array; timing: SongTiming } | null = null;
 
   readonly isPlaying = computed(() => this.state() === 'playing');
   readonly isIdle = computed(() => this.state() === 'idle');
@@ -184,6 +188,7 @@ export class Playback {
 
     // Hot Reload: swap the running song for the newly compiled one and
     // fast-forward back to where it was, so editing does not restart playback.
+    // An edit that leaves the song's bytes alone leaves the player alone too.
     effect(() => {
       const result = this.editor.result();
       untracked(() => {
@@ -269,14 +274,45 @@ export class Playback {
     }
 
     const spc = this.editor.assembleSpc();
+    if (!spc) {
+      return;
+    }
+
+    // A comment or a tag moves the text and not the song, and a load cuts every
+    // ringing note and echo. The spans have still moved, so the map is replaced.
+    if (this.isHeld(spc, this.timing())) {
+      this.loaded.set(this.captureLoaded());
+      return;
+    }
+
     // Resume inside the song rather than at the raw clock, so reloading after a
     // long looping session does not re-emulate every pass to get back. The
     // playhead is already folded into one pass and already in ticks, so nothing
     // is converted and nothing is lost.
-    if (spc) {
-      this.player.play(spc, this.player.getSongTicks(), this.timing());
-      this.loaded.set(this.captureLoaded());
-    }
+    this.load(spc, this.player.getSongTicks());
+  }
+
+  /** Hands the player the song just assembled, from a tick. */
+  private load(spc: Uint8Array, fromTick: number): void {
+    const timing = this.timing();
+    this.player.play(spc, fromTick, timing);
+    this.held = { spc, timing };
+    this.loaded.set(this.captureLoaded());
+  }
+
+  /**
+   * Whether the player already holds this song. The fade is not compared: it is
+   * sized by the measured clock, which moves without the song changing.
+   */
+  private isHeld(spc: Uint8Array, timing: SongTiming): boolean {
+    const held = this.held;
+    return (
+      held !== null &&
+      held.timing.introTicks === timing.introTicks &&
+      held.timing.loopTicks === timing.loopTicks &&
+      held.timing.songLoops === timing.songLoops &&
+      playsSame(held.spc, spc)
+    );
   }
 
   /** What {@link loaded} should hold for the compilation just handed to the player. */
@@ -355,8 +391,7 @@ export class Playback {
     // the song out from under a position set against the previous one.
     const from = clamp(this.songTicks().ticks, 0, this.durationTicks());
     this.returnTick = from;
-    this.player.play(spc, from, this.timing());
-    this.loaded.set(this.captureLoaded());
+    this.load(spc, from);
     this.state.set('playing');
   }
 
@@ -393,6 +428,7 @@ export class Playback {
     });
     this.scrubbing.set(null);
     this.driver.set(null);
+    this.held = null;
     this.loaded.set(null);
     this.tap.clear();
   }

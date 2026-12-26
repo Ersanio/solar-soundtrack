@@ -15,7 +15,7 @@ import { compiler } from "@amk/compiler";
 import { EMPTY_SAMPLE_NAME } from "@amk/core/hardcoded-tables";
 import { emptySample } from "@amk/spc/brr";
 import { encodePathSegment, loadDriver } from "@amk/spc/driver";
-import { buildSpc } from "@amk/spc/export";
+import { buildSpc, playsSame } from "@amk/spc/export";
 import { computeBudget } from "@amk/spc/layout";
 
 import { SPC_ASSETS, check, info, section, stubFetch, summarise } from "./harness";
@@ -226,6 +226,38 @@ section("file structure");
 	check("date", text(0x9e, 10) === "07/28/2026", text(0x9e, 10));
 	check("length is ASCII digits", /^\d{3}$/.test(text(0xa9, 3)), text(0xa9, 3));
 	check("fade is 10000", text(0xac, 5) === "10000", text(0xac, 5));
+}
+
+section("two files that play the same");
+{
+	const assemble = (source: string, samples = driver.samples) => {
+		const result = compiler.compile({ source, aramAddress: driver.manifest.localPos });
+		check("the edited song compiles", result.ok, result.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "));
+		return buildSpc({
+			songData: result.data!,
+			driver,
+			samples,
+			tags: result.stats!.tags,
+			seconds: result.stats!.tagSeconds,
+			echoBufferSize: result.stats!.echoBufferSize,
+			date: new Date(2026, 6, 29),
+		}).spc;
+	};
+
+	const retagged = assemble(
+		SONG.replace('"Export Test"', '"Another Title"')
+			.replace('"solar soundtrack"', '"someone else"\n    #length "1:23"')
+			.replace("#0 t40", "; a comment\n#0 t40"),
+	);
+	const header = (file: Uint8Array) => Buffer.from(file.subarray(0, 0x100)).toString("latin1");
+	check("a comment, the tags and the date change the header", header(retagged) !== header(spc));
+	check("and not how the song plays", playsSame(spc, retagged));
+	check("a note does", !playsSame(spc, assemble(SONG.replace("c d e f", "c d e g"))));
+
+	const [first, ...rest] = driver.samples;
+	const data = first.data.slice();
+	data[1] ^= 0x10;
+	check("a sample does", !playsSame(spc, assemble(SONG, [{ ...first, data }, ...rest])));
 }
 
 section("ARAM contents");

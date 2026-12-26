@@ -4,6 +4,13 @@ I will continue to maintain this tool for the foreseeable future, and will fix a
 
 # Changelog
 
+## 26 December 2026
+
+- Redesigned import windows for MIDI, tracker, SPC and sample files
+- Redesigned inspector for notes, loops and commands
+- Redesigned command palette, added a favorite function
+- Editing comments or non-song data no longer triggers a song hot reload
+
 ## 21 December 2026
 
 - Add docs link for Solar Soundtrack (finally)
@@ -28,7 +35,7 @@ I will continue to maintain this tool for the foreseeable future, and will fix a
 - Import samples through .spc, .mod, .s3m, .xm, .it, .umx, .bnk and .wav files
 - Pin custom samples so they cannot be cleared when resetting the list
 - Custom samples are calculated in the ARAM budget when loaded through #samples, even if they are not played by any instrument
-- The command palette is shown in all three editor types
+- The command palette is shown in all three editor types, with a Commands button to hide it
 - The command palette is removed from the note inspector
 - Note inspector shows the pitch a pitch bend slides to
 - Note inspector shows the pitches an arpeggio plays

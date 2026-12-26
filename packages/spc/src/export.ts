@@ -162,6 +162,24 @@ export function buildSpc(request: SpcExportRequest): SpcExportResult {
 	return { spc, layout };
 }
 
+/**
+ * Whether two files {@link buildSpc} made play the same: the same ARAM and DSP, whatever their
+ * headers say. The header holds the tags, the date and registers that are the same for every song.
+ */
+export function playsSame(a: Uint8Array, b: Uint8Array): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+
+	for (let at = ARAM_BASE; at < a.length; at++) {
+		if (a[at] !== b[at]) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 /** Suggested filename for a compiled song. */
 export function spcFilename(tags: SongTags): string {
 	const base = (tags.title ?? "song").trim() || "song";

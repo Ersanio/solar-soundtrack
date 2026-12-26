@@ -112,6 +112,12 @@ is the tick play started from or the last `seek`, in any state, and `rest()` put
 for a song that runs out as well as for Stop. Stop on a stopped song is the way back to tick 0; only
 the transport's button asks for it, so `stopAll` stays guarded on the song not being idle.
 
+**Hot Reload hands the player a song only when it plays differently from the one it holds**
+(`Playback.isHeld`, `playsSame` in `@amk/spc/export`): a load restarts the emulator, which cuts every
+ringing note and echo. A comment or an `#spc` tag still compiles, since every span after it moves,
+and `loaded` takes the new map either way. The comparison is with what the player was given and not
+with the last compile, so an edit made while paused or with Hot Reload off is not lost.
+
 Two things stay in seconds because they genuinely are wall-clock, not because they were missed: the
 fade past the end of the song — the driver has stopped reading music data by then, so there are no
 ticks left to count — and the frame timing inside the piano roll, which is about the display's
