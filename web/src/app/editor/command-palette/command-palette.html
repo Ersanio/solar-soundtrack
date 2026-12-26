@@ -87,8 +87,8 @@
           >palette.goes.round</span
         >
       }
-      @if (!unavailable()) {
-        <span class="before:mx-1.5 before:content-['·']">{{ dialectText() }}</span>
+      @if (!unavailable() && assumedText(); as assumed) {
+        <span class="before:mx-1.5 before:content-['·']">{{ assumed }}</span>
       }
     </p>
   }

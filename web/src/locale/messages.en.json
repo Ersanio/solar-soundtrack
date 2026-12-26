@@ -1378,7 +1378,6 @@
     "palette.cycles-quickly-through-a-set": "Cycles quickly through a set of notes.",
     "palette.default-length-in-ticks": "default length, in ticks",
     "palette.dialect.assumed": "The song names no version, so it is read as {$dialect}",
-    "palette.dialect.declared": "The song is {$dialect}",
     "palette.driver-settings": "driver settings",
     "palette.drives-the-notes-loudness-directly": "Drives the note's loudness directly instead, holding or sliding it to a level.",
     "palette.drops-everything-after-it-by": "Drops everything after it by one octave. Compile-time command.",

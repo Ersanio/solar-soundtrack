@@ -438,11 +438,11 @@ export class CommandPalette {
    */
   protected readonly wraps = computed(() => this.midNote() === null && isWrap(this.wrap().loop));
 
-  /** The dialect the buttons answer for, and that it is a guess where the song names none. */
-  protected readonly dialectText = computed(() =>
+  /** That the dialect the buttons answer for is a guess, or `null` where the song names one. */
+  protected readonly assumedText = computed(() =>
     this.store.dialectAssumed()
       ? $localize`:@@palette.dialect.assumed:palette.dialect.assumed ${this.store.dialect()}:dialect:`
-      : $localize`:@@palette.dialect.declared:palette.dialect.declared ${this.store.dialect()}:dialect:`,
+      : null,
   );
 
   protected readonly entryClass = ENTRY_CLASS;
