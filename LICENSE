@@ -26,14 +26,6 @@ SOFTWARE.
 This license covers the code in this repository. Third-party material bundled
 keeps its own terms:
 
-  packages/spc/assets/player/chip.wasm
-  packages/spc/src/chip/
-  packages/spc/src/brr-maths.ts
-  packages/spc/src/gauss.ts
-      The emulated sound chip and its source, and two files of its maths, by the
-      same author. Their licence has not been decided yet, so the license above
-      does not cover them; see packages/spc/assets/player/LICENSE.
-
   packages/spc/assets/driver/
       The assembled SPC700 driver (main.bin), the SPC and DSP register bases,
       and the #default BRR sample set are produced by AddmusicK, whose sample

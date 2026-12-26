@@ -1,7 +1,6 @@
 The emulated sound chip of the SNES: SPC700, timers, ports, RAM and S-DSP.
 
   chip.wasm   built from packages/spc/src/chip/native
-  LICENSE     not decided yet; see there
 
 Version 1.2. It was written from descriptions of the hardware (Anomie's S-DSP
 document, fullsnes), and plays what bsnes' SPC core plays, sample for sample.
