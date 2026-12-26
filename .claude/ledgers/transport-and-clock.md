@@ -74,3 +74,6 @@ considered there and moved away from, with the reason. The rule carries one inde
   for one instance. All of it was tied to one binary, its DSP was the library's fast one, which leaves
   out the clicks of an overflowing sample, and it was under the LGPL. `chip.wasm` has an interface for
   each and costs about twice the time.
+- **A filter that softens the chip's output** — `spc.wasm` had one behind its DSP, some 3 dB down at
+  10 kHz, which is no part of the chip. One of our own could have kept that sound. The user compared
+  AddmusicK's own songs and others both ways and chose the output as the chip gives it.

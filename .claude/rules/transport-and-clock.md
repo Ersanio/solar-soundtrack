@@ -165,6 +165,7 @@ A new entry goes there, with its line here, in the same change.
 - **Muting by taking the track volume** — `applyChannelMutes`, `$0241`, `$E8`, `L_1075`, `$0211`,
   `parseLoopStart`, `restoreTrackVolume`, `muteVoices`, `unmuteOnNextWrite`
 - **An emulator reached into through its heap** — `spc.wasm`, `findAram`, `findDsp`, `voice_t`
+- **A filter that softens the chip's output** — `chip.wasm`, `spc.wasm`
 - **A 1024-frame render block in the worklet**
 - **The mixer's mutes, solo and output level living on `Playback`** — `Mixer`, `volume`,
   `EditorStore`, `Audition`, `GainNode`, `AudioContext`
