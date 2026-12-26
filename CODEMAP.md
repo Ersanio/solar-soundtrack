@@ -251,13 +251,15 @@ something in the directory, which load by themselves when such a file is opened.
 - `adsr.ts` — The DSP's volume envelope: what an instrument's ADSR, GAIN and tuning bytes do.
 - `arpeggio.ts` (300+ lines) — `HandleArpeggio` over the whole song: the pitch offsets each `$FB` steps a note through, tick by tick.
 - `brr-encode.ts` — PCM encoded as a `.brr` file: the 2-byte loop offset, then 9-byte blocks.
-- `brr.ts` (300+ lines) — BRR — the SNES's ADPCM sample format.
+- `brr-maths.ts` — What the sound chip makes of a BRR block, bit for bit: the filters' prediction, the sum in its fifteen bits, and whole blocks decoded.
+- `brr.ts` — BRR — the SNES's ADPCM sample format.
 - `driver-state.ts` (300+ lines) — Our SPC driver's I/O through the emulator's ARAM.
 - `driver.ts` — Loads the prebuilt AddmusicK driver bundle: the SPC700 program, the SPC/DSP base images, and the `#default` BRR sample group in both its regular and optimized copies.
 - `dsp-compare.ts` (500+ lines) — Two traces of the same music held to each other note by note: an SPC as it came and the song imported from it, played on the AddmusicK driver.
 - `dsp-trace.ts` (500+ lines) — An SPC played silently and watched at the DSP: every key-on, with the registers it sounded under, and the pitch, volume and envelope steps inside each note, whatever engine is driving the chip.
 - `export.ts` — Assembles a playable .spc file from compiled song data plus the prebuilt driver bundle.
 - `fir.ts` (500+ lines) — The DSP's echo FIR filter: what eight signed bytes actually do to a sound.
+- `gauss.ts` — The sound chip's interpolation weights: how it mixes the four samples around the place it plays.
 - `instruments.ts` — The driver's own instrument and percussion tables: what `@n` actually selects.
 - `layout.ts` — ARAM layout and budgeting.
 - `note-audition.ts` (750+ lines) — Playing one note as it would sound at a point in the song, or one stretch of the song as it stands.
@@ -272,8 +274,14 @@ something in the directory, which load by themselves when such a file is opened.
   - `KEY_COUNT`:136 `vcmdLength`:156 `READ_AHEAD_LENGTHS`:191 `readAhead`:216 `remoteReach`:409 `walkSong`:455
   - `echoHeardIn`:1669 `listOf`:1687 `unreachableChannels`:1704
 - `volume.ts` — The driver's voice volume: the `VxVOL` pair a note is written at on each side, and the quietest volume that still writes one.
-- `wasm-host.ts` (750+ lines) — Host for `assets/player/spc.wasm` — Blargg's snes_spc, Emscripten-built.
-- `worklet.ts` (300+ lines) — The SPC700 renderer, running on the audio thread.
+- `wasm-host.ts` (300+ lines) — The emulated sound chip as the rest of Solar uses it: an `.spc` loaded, rendered in blocks of frames, read, muted and frozen.
+- `worklet.ts` (500+ lines) — The SPC700 renderer, running on the audio thread.
+
+## packages/spc/src/chip
+
+- `chip.ts` — The sound chip of the SNES (SPC700 processor, timers, ports, 64 KB of RAM and the S-DSP) as the rest of the program sees it.
+- `own-chip.ts` (300+ lines) — Our own sound chip behind the interface `SoundChip`.
+- `spc-image.ts` — The chip's part of a `.spc` file, read.
 
 ## scripts
 
@@ -282,6 +290,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `adsrtest.ts` (500+ lines) — The envelope maths behind the instrument and `$ED` views.
 - `affected.mjs` — Runs the checks that cover the files changed since the last commit, and nothing else.
 - `brrtest.ts` (500+ lines) — Checks the BRR container handling and the decoder.
+- `build-chip.mjs` — Builds the sound chip, packages/spc/assets/player/chip.wasm, from the C files in packages/spc/src/chip/native.
 - `check.mjs` — The merge gate behind `npm run check`: formatting, the code map, the citations, three typechecks, every harness, and the English, as separate steps reported in one table.
 - `citations.mjs` — Checks that every line citation into this repository's own files still points at lines that exist.
 - `codemap.mjs` (300+ lines) — Keeps CODEMAP.md, an index of every source file and what it is for, in step with the code.
@@ -316,7 +325,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples.ts` — `audiotest`: sample sets through the emulator: `#samples`, a custom instrument, `optimizeSampleUsage` and a `.bnk` bank.
 - `sound.ts` — `audiotest`: the emulator boots, a compiled song makes sound, silence is silent, notes differ audibly, and fast-forward lands somewhere different.
 - `support.ts` — What the `audiotest` sections share: the driver, the one emulator instance, `compileToSpc`, `renderMuted`, and the level and pitch measures.
-- `voices.ts` — `audiotest`: reading each voice off the DSP — rendering a frame at a time produces the same bytes a block does, `VxOUTX` follows the voices the song plays, and a mute reads as volume 0.
+- `voices.ts` — `audiotest`: each voice as the mix hears it — asking for the voices changes no byte of the song, they follow the music, a lone one is the mix, a mute reads as silence, and a sum the chip cuts is told.
 
 ## scripts/charttest
 
@@ -534,7 +543,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `engine.ts` — `spcimporttest`: what other engines do that AddmusicK's does not — a directory loaded as the song plays, a held voice struck again by its envelope, a song too long for ARAM as it was heard.
 - `fixtures.ts` — `spcimporttest`: real `.spc` files from the folder `SOLAR_SPC_FIXTURES` names, which stays outside the repository since the files are copyrighted; skipped when it is unset.
 - `main.ts` — SPC import: `@amk/import/spc` reading an `.spc`, recognising its sound program, decoding an AddmusicK song back to the text that made it, and rebuilding any other from a trace of the DSP.
-- `observe.ts` (300+ lines) — `spcimporttest`: the DSP trace of a Solar-built SPC held to the walk — every key-on on its channel and tick, key-offs, samples by their bytes — which pins `SpcCore.voiceStates`' offsets into the vendored `spc.wasm`.
+- `observe.ts` (300+ lines) — `spcimporttest`: the DSP trace of a Solar-built SPC held to the walk — every key-on on its channel and tick, key-offs, samples by their bytes.
 - `reader.ts` — `spcimporttest`: an `.spc` file read into its registers, ARAM, DSP and tags — text and binary ID666, an xid6 chunk — and the files it refuses.
 - `recognise.ts` — `spcimporttest`: which sound program an SPC carries — AddmusicK 1.0.11 exactly, patched, an older build, SMW's own driver or nothing — and AddmusicK's command lengths held to the bundled `main.bin`.
 - `rhythm.ts` (300+ lines) — `spcimporttest`: a rebuilt song read back as a porter would write it — its beat through late and dropped ticks, plain lengths under a gate, the stock instruments by number, notes by the pitch heard — and a file saved with its sides changed over.
@@ -1520,7 +1529,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `fft.ts` — A radix-2 FFT over a Hann window, for the spectrogram: one size, its tables built once, and the power of each bin out.
 - `loudness.ts` — Loudness as ITU-R BS.1770-4 measures it — K-weighting, 400 ms momentary blocks, the gated integrated figure — at whatever rate the samples arrive at.
-- `scope.ts` — What the live oscilloscopes and the vectorscope compute from a capture: where to start drawing so a waveform holds still, a voice as it is heard, and how alike the two sides of the mix are.
+- `scope.ts` — What the live oscilloscopes and the vectorscope compute from a capture: where to start drawing so a waveform holds still, and how alike the two sides of the mix are.
 - `song-analysis.ts` (300+ lines) — One pass of the song, played silently and read voice by voice: what the Song Inspector's timelines, spectrogram, tiles and sample table draw.
 - `spectrum-bands.ts` — The frequency axis every spectrum in the Song Inspector shares: one fixed range for every song, so two songs can be read against each other.
 

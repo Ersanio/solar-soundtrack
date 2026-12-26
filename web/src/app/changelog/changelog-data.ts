@@ -15,6 +15,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       'Redesigned inspector for notes, loops and commands',
       'Redesigned command palette, added a favorite function',
       'Editing comments or non-song data no longer triggers a song hot reload',
+      'More accurate sound emulation, instant jumps back in a song',
     ],
   },
   {

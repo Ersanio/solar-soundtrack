@@ -14,8 +14,8 @@ docs/book/book/
 packages/spc/assets/player/spc-worklet.js
 web/src/app/git-info.generated.ts
 
-# Vendored: Blargg's snes_spc, built elsewhere. `web/public/` holds a mirror of
-# both directories, written by `npm run sync-spc-assets`.
+# Binaries and their notices. `web/public/` holds a mirror of both directories,
+# written by `npm run sync-spc-assets`.
 packages/spc/assets/player/
 web/public/driver/
 web/public/player/

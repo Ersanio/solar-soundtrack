@@ -24,16 +24,17 @@ SOFTWARE.
 ---
 
 This license covers the code in this repository. Third-party material bundled
-under src/public/ keeps its own terms:
+keeps its own terms:
 
-  src/public/player/spc.wasm
-      The SPC700 emulator core from @smwcentral/spc-player, vendored unmodified
-      and licensed under the GNU LGPL 2.1. Built on Blargg's snes_spc and
-      maintained by Telinc1 for SMW Central. Its license text sits beside it at
-      src/public/player/LICENSE; see src/public/player/README.txt for the
-      provenance and update procedure.
+  packages/spc/assets/player/chip.wasm
+  packages/spc/src/chip/
+  packages/spc/src/brr-maths.ts
+  packages/spc/src/gauss.ts
+      The emulated sound chip and its source, and two files of its maths, by the
+      same author. Their licence has not been decided yet, so the license above
+      does not cover them; see packages/spc/assets/player/LICENSE.
 
-  src/public/driver/
+  packages/spc/assets/driver/
       The assembled SPC700 driver (main.bin), the SPC and DSP register bases,
       and the #default BRR sample set are produced by AddmusicK, whose sample
       set in turn originates from Super Mario World. They are redistributed

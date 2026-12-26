@@ -22,12 +22,12 @@ asks for its own source only while it is open, so neither costs anything behind 
 
 **The Song Inspector is played, not predicted.** `state/analysis/song-analysis.ts` plays one pass
 silently on `analysis.worker.ts`, in the mould of the clock measurement, and reads every voice off
-the DSP as it goes. The DSP stores each voice's `VxOUTX` — its waveform after the envelope and
-before volume — on every sample, so rendering **a frame at a time** (`SpcCore.renderVoices`) turns
-a register into a signal. That is the same bytes a block render makes; `audiotest` (`voices.ts`)
-pins it, audio and APU RAM both, so the transport is free to capture while it plays. A voice as
-heard is `OUTX × VxVOL/128 × MVOL/128` (`scope.ts`, `heardGain`), which the mix agrees with to the
-sample on a lone voice.
+the chip as it goes (`SpcCore.renderVoices`): each voice **as the mix hears it**, after its volume and
+the main volume, one sixteen-bit value a frame, which a lone voice's mix agrees with. The output is the
+same bytes a plain render makes; `audiotest` (`voices.ts`)
+pins it, audio and APU RAM both, so the transport is free to capture while it plays. A frame is clipped
+where the voices together pass sixteen bits, which the chip cuts ahead of the main volume, or where the
+output with the echo in it is at full scale; echo only leaves the first out.
 
 **Audio Visualization reads the transport.** The spectrum is an `AnalyserNode` `SpcPlayer` hangs
 beside its gain, so it reads the song and not the listening level. The scopes and the vectorscope
@@ -35,7 +35,7 @@ read `VoiceCapture`s the worklet posts about forty times a second, and only whil
 `Playback.watchVoices` — the live meters while the tab is open, and the top bar's scope while the
 window is wide enough to show it. That one adds the heard channels together as heard into one
 trace (`strokeHeardSum`), on the scale the eight boxes use, and opens this tab. A capture is the last 32 ms of
-every voice's `OUTX`, the mix and the volumes; `LiveTap` holds the newest and the canvases pull from
+every voice as heard and of the mix; `LiveTap` holds the newest and the canvases pull from
 it on the frame clock.
 
 ## Rules
@@ -79,6 +79,7 @@ entry goes there, with its line here, in the same change.
 
 - **A whole-song chart that fills in live as the song plays** — `SongAnalyzer`, `LiveTap`
 - **Per-channel levels from envelope and volume alone** — `VxENVX`, `renderVoices`
+- **A voice read off `VxOUTX` and scaled by its volume** — `heardGain`, `renderVoices`
 - **A spectrum that stops at 3 kHz** — `THIRD_OCTAVES`, `HIGH_HZ`
 - **Overlaid lines for the channel and sample levels** — `areaPath`, `columnMax`
 - **Muting by subtracting a channel from one analysis** — `analyseSong`, `mask`

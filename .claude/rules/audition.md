@@ -156,8 +156,8 @@ standing at that tick ring out and key off where they were written to, and nothi
 
 ## Checkpoints, and a key held on a MIDI keyboard
 
-**A checkpoint is the fast-forward already made.** `SpcCore.snapshot` copies the emulator's whole
-wasm memory — every byte of its state is in it — and `restore` puts it back. `prepareCheckpoint`
+**A checkpoint is the fast-forward already made.** `SpcCore.snapshot` is the emulator's whole
+state, 67 KB with the mixer's mask, and `restore` puts it back. `prepareCheckpoint`
 runs the song to a tick and freezes it there with the count's own state (`Seek`); `auditionNote`
 handed one from before its tick restores it and runs on through the same blocks a run from the top
 would render, so the PCM is byte for byte the same, which `audiotest` pins. It is used only where
@@ -166,16 +166,15 @@ fetched in the block that reached the tick is read off that block, and a checkpo
 tick has none.
 
 `Audition.prepare` is how a caller asks for them ahead of the notes, and it names the whole set
-every time: `note.worker.ts` keeps the ones it was last asked for, of the song it was last asked
-about, at most four at 16 MiB each. The rest are let go once those are made and not before, since
+every time: `note.worker.ts` makes those, of the song it was last asked about, and keeps up to 64.
+Ones no longer asked for go first, the oldest ahead, and only once the budget is full, since
 one the set has just moved off is the nearest place to run on from. A prepare only records what is
 wanted; they are made on a timer, one per task and the lowest first, so a burst of them is one run
 to wherever the last pointed, each runs on from the one below it, and a note asked for meanwhile
 waits behind at most one. `roll-checkpoints.ts` is the one caller (`piano-roll-architecture.md`).
 The page numbers each SPC image it builds (`song`), since a frozen emulator says nothing about
 which song it holds.
-`spc-core.ts` hands every request the one core, by keeping the promise: a checkpoint taken on one
-instance means nothing to another.
+`spc-core.ts` hands every request the one core, by keeping the promise.
 
 **The image carries every sample the song names.** `EditorStore.auditionSpc` builds it from
 `stats.sampleNames`, not the optimized `sampleList`: optimization blanks the sample of every

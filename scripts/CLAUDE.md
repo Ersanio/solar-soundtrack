@@ -38,7 +38,7 @@ harness. In one line each:
 - `walktest` — The song-data walker, `@amk/spc/song-walk`, which is the only thing the piano roll draws from — and a walker that mis-frames one command draws a plausible roll that is quietly wrong, with no visual tell.
 - `brrtest` — BRR container handling and the decoder.
 - `tokentest` — The MML scanner, and the command model on it.
-- `firtest` — The echo FIR maths, anchored on the two filters in the SNES manual that AddmusicK ships as `EchoFilter0`/`EchoFilter1`, and on bsnes's own DSP behaviour.
+- `firtest` — The echo FIR maths, anchored on the two filters in the SNES manual that AddmusicK ships as `EchoFilter0`/`EchoFilter1`, and on Anomie's description of the echo stage.
 - `instrtest` — The driver's instrument and percussion tables.
 - `adsrtest` — The envelope maths.
 - `palettetest` — The command palette's catalogue, and it is the one harness whose oracle is the compiler rather than a table of expected bytes.

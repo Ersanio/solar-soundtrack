@@ -100,8 +100,12 @@ and moved away from, with the reason. The rule carries one index line per entry.
   fault in the reader to be mended there, not a reason to offer the approximation.
 - **`KON` read to find key-ons** — the register holds the last byte an engine wrote, so a voice keyed
   on twice with the same byte reads as one note, and clearing it to see the next would be writing to the
-  emulator. Each voice's key-on countdown, which the DSP sets afresh on every key-on and counts down over
-  five samples, is read every four frames (`voiceStates`, `TRACE_STEP`) and misses none.
+  emulator. The chip logs each key-on as it takes it (`takeLog`).
+- **Key-ons read off each voice's countdown** — with an emulator that logs nothing, `kon_delay` was read
+  out of its private struct every four frames, and register writes found by comparing. It also had to
+  find itself on an SPC Solar built before it played another engine's (`primeSpc`).
+- **What is written shortly after a key-on taken for the note's own** — for a pitch or a volume within
+  8 or 16 frames it changed no score of the 41 SPCs it was tried on, and within 112 it cost Mega Man 7 more than a point.
 - **An SPC decoded with `song-walk`'s command lengths** — it would add an import edge to the walk, and its
   lengths are 1.0.11's: a patched build or an older tool whose table differs would be read wrong from the
   first such command on. The decoder reads the SPC's own `CommandLengthTable`, found by signature.

@@ -80,7 +80,7 @@ measures run at 1.86x where its whole pass is 2.15x, so even sampling the start 
 actually arrived. It produces a `SongClock` — the same shape `songClock` predicts — and everything
 downstream reads one through the other without knowing which it has.
 
-That costs about 90 ms for a half-minute pass and several hundred for a long one, which is a stutter
+That costs some 200 ms for a half-minute pass and a second or more for a long one, which is a stutter
 on the main thread and a dropout on the audio thread. So `clock.worker.ts` runs it, and
 `ClockMeasurer` asks **a second after typing stops** rather than on every compile — a typing burst
 would throw every answer away, and a second of quiet is far less than it takes to reach for the
@@ -130,13 +130,17 @@ That is a wall clock going in and a tick coming out, once per frame, and still n
 nothing looks a second up in the clock's table, and a key's tick is the pointer carried to the
 moment the key was pressed.
 
-**Echo only moves nothing either.** The mixer's toggle holds the DSP's `MVOL` at 0
-(`SpcCore.holdMainVolume`, `packages/spc/CLAUDE.md`): the driver never sees it, so the tick
+**Echo only moves nothing either.** The mixer's toggle leaves the dry mix out inside the chip
+(`SpcCore.echoOnly`, `packages/spc/CLAUDE.md`): the driver never sees it, so the tick
 rate and the clock measurement are what they are without it, and the worklet, the previewer and
-the Song Inspector's analysis all hold it the way they hold the mute mask.
+the Song Inspector's analysis all set it the way they set the mute mask.
 
-**Audio Visualization reads the worklet without moving it.** A `capture` renders the same bytes a
-frame at a time and posts each voice's waveform; the tick count still runs once a 32-frame block, so
+**A seek runs on from the nearest place the song has been to** (`Kept`, `worklet.ts`), and still stops
+on the driver's own tick count, on the sample a run from the top stops on. A change of the mute mask
+drops the places, so the first seek after one runs from the top.
+
+**Audio Visualization reads the worklet without moving it.** A `capture` renders the same bytes
+and posts each voice's waveform; the tick count still runs once a 32-frame block, so
 nothing about the playhead changes with it on, and a seek starts the captures afresh
 (`worklettest`). The Song Inspector's timeline is a tick
 axis like the roll's and runs its playhead on the same `rollClock`
@@ -157,8 +161,10 @@ A new entry goes there, with its line here, in the same change.
   `tempoShortfall`, `Measurement.leadSeconds`, `clock.seconds`
 - **Re-deriving the roll's playhead from the newest anchor each frame** — `roll-clock-step.ts`
 - **Muting by writing the driver's `$5E`** — `muteVoices`
+- **Every seek run from the top of the song** — `Kept`, `KEEP_INTERVAL`
 - **Muting by taking the track volume** — `applyChannelMutes`, `$0241`, `$E8`, `L_1075`, `$0211`,
   `parseLoopStart`, `restoreTrackVolume`, `muteVoices`, `unmuteOnNextWrite`
+- **An emulator reached into through its heap** — `spc.wasm`, `findAram`, `findDsp`, `voice_t`
 - **A 1024-frame render block in the worklet**
 - **The mixer's mutes, solo and output level living on `Playback`** — `Mixer`, `volume`,
   `EditorStore`, `Audition`, `GainNode`, `AudioContext`

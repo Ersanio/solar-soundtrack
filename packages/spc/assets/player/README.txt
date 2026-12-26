@@ -1,23 +1,19 @@
-SPC700 emulator core — vendored, unmodified.
+The emulated sound chip of the SNES: SPC700, timers, ports, RAM and S-DSP.
 
-  spc.wasm    from @smwcentral/spc-player 2.0.2
-  LICENSE     GNU LGPL 2.1
+  chip.wasm   built from packages/spc/src/chip/native
+  LICENSE     not decided yet; see there
 
-Upstream: https://codeberg.org/Telinc1/smwcentral-spc-player
-Built on Blargg's snes_spc; maintained by Telinc1 for SMW Central.
+Version 1.2. It was written from descriptions of the hardware (Anomie's S-DSP
+document, fullsnes), and plays what bsnes' SPC core plays, sample for sample.
+It imports nothing.
 
-Only the binary is vendored. Its JavaScript is ours: the upstream bundle is
-half emulator and half playlist widget, and the widget half had to be kept
-alive with hidden markup and a global `Module` just to reach the emulator. The
-wasm needs none of that — it imports eight functions, exports ten, and touches
-no DOM. See src/spc/wasm-host.ts for the host and the name mapping, and
-src/spc/worklet.ts for the renderer that drives it on the audio thread.
+packages/spc/src/chip/ holds the C source and the TypeScript that moves data in
+and out of it, and packages/spc/src/wasm-host.ts is what the rest of Solar
+calls. A change to the chip is made in the C source, and chip.wasm built from it
+in the same change. Nobody who makes one reads the source of another emulator.
+
+To build it: node scripts/build-chip.mjs <path of clang>, version 15 or later
+with the wasm32 target and wasm-ld, as every LLVM package has them.
 
 spc-worklet.js is generated here by `npm run build:worklet` (which `npm start`
 and `npm run build` run for you) and is not checked in.
-
-To update the core: npm install @smwcentral/spc-player@latest, then copy
-node_modules/@smwcentral/spc-player/dist/spc.wasm and LICENSE here. Export and
-import names are minified and pinned to this build, so re-read them out of the
-new dist/spc.js and update src/spc/wasm-host.ts to match — it throws on an
-unexpected export rather than mis-calling one.

@@ -202,14 +202,14 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   end of ARAM and the import no longer fits.
 - **BRR is copied, never re-encoded.** A directory entry equal to a `#default` or `#optimized` sample is
   that sample by name; any other is `<file stem> <SRCN>.brr`, added to the library on Import.
-- **The trace watches each voice's key-on countdown** (`SpcCore.voiceStates`, snes_spc's `voice_t`), read
-  every four frames, not `KON`, which keeps the last byte written. The emulator is read, not written.
-  The core finds itself on the first SPC it loads, which must be one Solar built, so the worker primes
-  it before it plays another engine's.
+- **The trace reads the chip's log** (`SpcCore.watch`, `takeLog`): each register write, key-on, key-off and
+  sample's end as the chip takes it, and not `KON`, which keeps the last byte written. Writes within
+  `TOGETHER` frames are one change. A few scores move by whole points with a sample's difference (Mega Man
+  X 3's between 92 and 97), so a change here is judged by all the SPCs.
 - **An SPC may lay its echo over its own samples** (`holdEcho`, `echoOver`). Emulators of the 1990s kept the echo out of
-  ARAM, and ports made on them have buffers of up to 30 KB that the chip, and snes_spc as it loads the file, wipe the
-  directory, the samples or the code with. A trace that strikes such a sample, or that the emulator stops, is played again with
-  `FLG`'s bit 5 held and the file's own bytes put back. This is the one place a trace writes to the emulator.
+  ARAM, and ports made on them have buffers of up to 30 KB that the chip writes over the
+  directory, the samples or the code. A trace that strikes such a sample, whose program runs into the buffer, or that
+  stops, is played again with the echo's writes held off (`SpcCore.holdEcho`), `FLG` still reading as the engine wrote it.
 - **A file with no program counter is refused** (`not-running`, in `readSpc`), and one the emulator stops on is said to be
   unplayable: neither leaves anything to hear. The `$1A $1A` after the signature is not asked for, since some writers leave it out.
 - **A rebuilt song's samples are the ones it was heard on** (`DspTrace.samples`, `withHeard`). An engine may load
@@ -377,7 +377,9 @@ entry goes there, with its line here, in the same change.
 - **A warning that names its part or sample, in one list with the rest** — `partNote`, `sampleNote`, `partsNote`
 - **A module's or an SPC's channels as a table** — `KeepGrid`
 - **The drum map opened by a toggle in each drum part** — `showDrums`, `openDrums`
-- **`KON` read to find key-ons** — `voiceStates`, `TRACE_STEP`
+- **`KON` read to find key-ons** — `takeLog`
+- **Key-ons read off each voice's countdown** — `voiceStates`, `kon_delay`, `primeSpc`
+- **What is written shortly after a key-on taken for the note's own** — `TOGETHER`, `traceSpc`
 - **An SPC decoded with `song-walk`'s command lengths** — `commandLength`, `CommandLengthTable`
 - **Every decoded dialect written as `#amk 4`** — `MARKERS`, `$FA $7F`
 - **A rebuilt song placed on a fitted tick that the driver cannot play** — `fitTempo`, `tickFrames`

@@ -11,9 +11,12 @@ considered there and moved away from, with the reason. The rule carries one inde
   (`LiveTap`).
 - **Per-channel levels from envelope and volume alone** — `VxENVX × VxVOL` is how loud a voice is
   _set_, not how loud it sounds: one sample is normalised to full scale and another peaks at a
-  quarter, and a rest after the release reads the same as a note. Reading `VxOUTX` a frame at a time
-  (`renderVoices`) costs about a sixth more emulation and is the voice's own signal, the envelope and
-  the sample both in it.
+  quarter, and a rest after the release reads the same as a note. The voice's own signal has
+  the envelope and the sample both in it (`renderVoices`).
+- **A voice read off `VxOUTX` and scaled by its volume** — the register holds the top eight bits, so
+  a quiet voice was a staircase, it had to be read after every single frame, and the volume standing at
+  the end of a block scaled all of it (`heardGain`). The chip gives the voice in sixteen bits after its
+  volume, a block at a time.
 - **A spectrum that stops at 3 kHz** — the DSP mixes at 32 kHz and its output reaches 16 kHz; a
   hi-hat, a cymbal or the noise channel lives above 3 kHz, and a meter that stopped there would show
   them as silence. The range is fixed for every song so two can be compared (`THIRD_OCTAVES`,

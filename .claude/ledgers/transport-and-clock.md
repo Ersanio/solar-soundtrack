@@ -64,3 +64,13 @@ considered there and moved away from, with the reason. The rule carries one inde
   `$44` at the top of the pass and `$49` most of a pass later, so a poll can land between the two and
   only `$44` still names the count. `walktest` prices a song of one-tick ties at tempo — the counter
   read it 8.5% slow, and a song of nothing but one-tick notes three times slow.
+- **Every seek run from the top of the song** — going back a bar near the end of a long song blocked
+  the audio thread for the whole song before it. The worklet keeps a place every two seconds (`Kept`)
+  and runs on from the last before the target. Not kept across a mute, whose voice is missing in the
+  echo a place holds, and not past the first pass, where no seek lands.
+- **An emulator reached into through its heap** — a build of snes_spc that exported little more than
+  load and play. APU RAM was found by searching its 16 MB for the song's image, the DSP's struct by the
+  pointer beside it, a mute was a write to a private field, and a snapshot a copy of all 16 MB, good
+  for one instance. All of it was tied to one binary, its DSP was the library's fast one, which leaves
+  out the clicks of an overflowing sample, and it was under the LGPL. `chip.wasm` has an interface for
+  each and costs about twice the time.
