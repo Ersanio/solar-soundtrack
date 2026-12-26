@@ -6,7 +6,7 @@ I will continue to maintain this tool for the foreseeable future, and will fix a
 
 ## 26 December 2026
 
-- New in-browser SPC player with more accurate sound output. Songs sound "clearer" as a result
+- New in-browser SPC player with more accurate sound output. Songs sound clearer and more crisp as a result
 - Redesigned import windows for MIDI, tracker, SPC and sample files
 - Redesigned inspector for notes, loops and commands
 - Redesigned command palette, added a favorite function
