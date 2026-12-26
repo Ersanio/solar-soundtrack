@@ -115,16 +115,15 @@ section("gain readings");
 	check("an all-zero filter silences the echo", firPeakGain([0, 0, 0, 0, 0, 0, 0, 0]) === 0);
 }
 
-section("against bsnes's SPC_DSP.cpp, the emulator's own echo stage");
+section("against the echo stage as Anomie's S-DSP document describes it");
 {
-	// bsnes SPC_DSP.cpp:621,629 — a buffer sample is halved on the way in and the
+	// "FFCx" — a buffer sample is halved on the way in and the
 	// product shifted down six, so a tap is worth c/128 and unity is Σc = 128.
 	// A single $80 tap is therefore exactly −1, and $7F exactly 127/128.
 	check("Σc = 128 is unity", Math.abs(firDcGain([0x40, 0x40, 0, 0, 0, 0, 0, 0]) - 1) < 1e-12);
 	check("a lone $80 tap inverts at unity", Math.abs(firDcGain([-128, 0, 0, 0, 0, 0, 0, 0]) + 1) < 1e-12);
 
-	// bsnes SPC_DSP.cpp:621 pairs coefficient i with history entry i+1, and :629/:635
-	// make entry 8 the newest — so the impulse response runs C7…C0, the reverse
+	// C7 multiplies the newest sample and C0 the oldest — so the impulse response runs C7…C0, the reverse
 	// of register order. Magnitude is blind to that, which is the only reason
 	// the plot can be drawn without settling it.
 	const reversed = [...CLASSIC].reverse();
@@ -149,7 +148,7 @@ section("against bsnes's SPC_DSP.cpp, the emulator's own echo stage");
 	);
 }
 
-section("intermediate overflow — bsnes SPC_DSP.cpp:668-678");
+section("intermediate overflow in the taps' sum");
 {
 	// Taps 0-6 are summed and truncated to int16 (which wraps), and only then
 	// is tap 7 added and the total clamped. So the budget is over seven taps,
@@ -162,7 +161,7 @@ section("intermediate overflow — bsnes SPC_DSP.cpp:668-678");
 	check("nor does it wrap at $7F", !firHeadroom([0, 0, 0, 0, 0, 0, 0, 127]).lastTapWraps);
 
 	// −16384 × −128 >> 6 is +32768, one past int16, both in the sum and in
-	// tap 7's own `(int16_t) CALC_FIR(7, 0)` (:671).
+	// tap 7's own product.
 	check("tap 7 at $80 wraps on its own", firHeadroom([0, 0, 0, 0, 0, 0, 0, -128]).lastTapWraps);
 	check("but not into the sum of the rest", !firHeadroom([0, 0, 0, 0, 0, 0, 0, -128]).mayWrap);
 	check("a lone $80 among taps 0-6 wraps at a sum of 128", firHeadroom([-128, 0, 0, 0, 0, 0, 0, 0]).mayWrap);
@@ -569,7 +568,7 @@ section("a $F5 a later $F1 loads over is SST0633");
 
 section("a $F5 the DSP's own sums can wrap on is SST0632");
 {
-	// `SPC_DSP.cpp:668-678`: taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
+	// Anomie's S-DSP document, "FFCx": taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
 	const hot = headroom(`#amk 2\n\n#0 ${HOT}\nc4\n`);
 	check(
 		"a sum past SMW's own 135 is a warning on the command",

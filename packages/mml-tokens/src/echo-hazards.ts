@@ -23,7 +23,7 @@ const CODE_BUILT_IN = "SST0631";
 /** A `$F5` whose coefficients can wrap the DSP's own arithmetic. */
 const CODE_HEADROOM = "SST0632";
 
-/** The index of the tap `CALC_FIR` adds after the wrap (`SPC_DSP.cpp:671`). */
+/** The index of the tap the DSP adds after the wrap (Anomie's S-DSP document, "FFCx"). */
 const LAST_TAP = FIR_TAPS - 1;
 
 /**

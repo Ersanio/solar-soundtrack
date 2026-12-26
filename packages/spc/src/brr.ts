@@ -1,13 +1,13 @@
 /**
  * BRR — the SNES's ADPCM sample format.
  *
- * The decoder is a transcription of `SPC_DSP::decode_brr` from Blargg's snes_spc,
- * which is what `assets/player/spc.wasm` is - so matching it means the waveform
- * drawn in the sample browser is the one the player will produce.
+ * The decoder is `brr-maths.ts`, which does what the emulated chip does, so the
+ * waveform drawn in the sample browser is the one the player will produce.
  */
 
 import { word } from "@amk/core/bytes";
 import { hex } from "@amk/core/hex";
+import { decodeInto } from "./brr-maths";
 
 /** Frames per BRR block. */
 export const BRR_BLOCK_SAMPLES = 16;
@@ -206,83 +206,14 @@ export function usedBankSlots(slots: readonly BrrSample[]): number {
 	return slots.reduce((count, slot) => (slot.data.length > 0 ? count + 1 : count), 0);
 }
 
-/** Clamp to signed 16 bits */
-function clamp16(value: number): number {
-	if (value > 0x7fff) {
-		return 0x7fff;
-	}
-
-	if (value < -0x8000) {
-		return -0x8000;
-	}
-
-	return value;
-}
-
 /**
  * Decodes a sample to PCM, one pass, ignoring the loop and end flags.
  * Returns 16-bit samples at the DSP's native 32000 Hz. Pitch is not applied —
  * this is the sample as stored, not as any instrument would play it.
  */
 export function decodeBrr(sample: BrrSample): Int16Array {
-	const blocks = blockCount(sample);
-	const out = new Int16Array(blocks * BRR_BLOCK_SAMPLES);
-	const data = sample.data;
-
-	// The two most recent outputs, newest first.
-	let previous1 = 0;
-	let previous2 = 0;
-	let at = 0;
-
-	for (let block = 0; block < blocks; block++) {
-		const base = block * BRR_BLOCK_BYTES;
-		const header = data[base];
-		const shift = header >> 4;
-		// Left in place rather than shifted down to 0-3, so the comparisons below
-		// read the same as the reference's.
-		const filter = header & 0x0c;
-
-		for (let index = 0; index < BRR_BLOCK_SAMPLES; index++) {
-			const byte = data[base + 1 + (index >> 1)];
-			// High nibble first, sign-extended to -8..+7.
-			const raw = index & 1 ? byte & 0x0f : byte >> 4;
-			let s = raw >= 8 ? raw - 16 : raw;
-
-			s = (s << shift) >> 1;
-			// Shifts of 13-15 are invalid; the hardware collapses them to -0x800
-			// for a negative nibble and 0 otherwise.
-			if (shift >= 0xd) {
-				s = (s >> 25) << 11;
-			}
-
-			const p1 = previous1;
-			const p2 = previous2 >> 1;
-
-			if (filter >= 8) {
-				s += p1;
-				s -= p2;
-				if (filter === 8) {
-					// p1 * 0.953125 - p2 * 0.46875
-					s += p2 >> 4;
-					s += (p1 * -3) >> 6;
-				} else {
-					// p1 * 0.8984375 - p2 * 0.40625
-					s += (p1 * -13) >> 7;
-					s += (p2 * 3) >> 4;
-				}
-			} else if (filter) {
-				// p1 * 0.46875
-				s += p1 >> 1;
-				s += -p1 >> 5;
-			}
-
-			const value = ((clamp16(s) * 2) << 16) >> 16;
-			previous2 = previous1;
-			previous1 = value;
-			out[at++] = value;
-		}
-	}
-
+	const out = new Int16Array(blockCount(sample) * BRR_BLOCK_SAMPLES);
+	decodeInto(sample.data, out);
 	return out;
 }
 

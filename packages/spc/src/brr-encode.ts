@@ -2,47 +2,18 @@
  * PCM encoded as a `.brr` file: the 2-byte loop offset, then 9-byte blocks.
  *
  * Each block is chosen greedily, every filter at every usable shift tried and the one whose decode
- * lands nearest the input kept. Each candidate is decoded with `brr.ts`'s own arithmetic, which is
- * the DSP's (`SPC_DSP::decode_brr`), so the error measured is the error the player will make. The
+ * lands nearest the input kept. Each candidate is decoded with the chip's own arithmetic
+ * (`brr-maths.ts`), so the error measured is the error the player will make. The
  * first block and the loop block take filter 0: the first has no history to predict from, and the
  * loop block is reached from the sample's end, whose history differs from the block before it.
  */
 
 import { BRR_BLOCK_BYTES, BRR_BLOCK_SAMPLES, decodeBrr } from "./brr";
+import { add, predict } from "./brr-maths";
+import { oldestWeights } from "./gauss";
 
 /** Shifts 13-15 are invalid (`decodeBrr`), so 12 is the coarsest a block may use. */
 const MAX_SHIFT = 12;
-
-/** The filter's contribution to a sample, from the two outputs before it — `decodeBrr`'s arithmetic, before the nibble is added. */
-function predict(filter: number, previous1: number, previous2: number): number {
-	const p1 = previous1;
-	const p2 = previous2 >> 1;
-	if (filter === 0) {
-		return 0;
-	}
-
-	if (filter === 1) {
-		return (p1 >> 1) + (-p1 >> 5);
-	}
-
-	let s = p1 - p2;
-	if (filter === 2) {
-		s += p2 >> 4;
-		s += (p1 * -3) >> 6;
-	} else {
-		s += (p1 * -13) >> 7;
-		s += (p2 * 3) >> 4;
-	}
-
-	return s;
-}
-
-/** What the DSP outputs for nibble `n` (-8..7) over a prediction: clamped to 16 bits, doubled and wrapped as `decodeBrr` does. */
-function output(n: number, shift: number, prediction: number): number {
-	let s = ((n << shift) >> 1) + prediction;
-	s = s > 0x7fff ? 0x7fff : s < -0x8000 ? -0x8000 : s;
-	return ((s * 2) << 16) >> 16;
-}
 
 interface Block {
 	header: number;
@@ -67,7 +38,7 @@ function tryBlock(
 	let p2 = previous2;
 	for (let i = 0; i < BRR_BLOCK_SAMPLES; i++) {
 		const target = pcm[at + i];
-		const prediction = predict(filter, p1, p2);
+		const prediction = predict(filter, p1 >> 1, p2 >> 1);
 		// The nibble whose shifted value lands nearest, then its neighbours, since the halving and the clamp bend it.
 		const guess = Math.round(((target / 2 - prediction) * 2) / (1 << shift));
 		let best = 0;
@@ -75,7 +46,7 @@ function tryBlock(
 		let bestError = Infinity;
 		for (const n of [guess - 1, guess, guess + 1]) {
 			const nibble = n < -8 ? -8 : n > 7 ? 7 : n;
-			const value = output(nibble, shift, prediction);
+			const value = add(nibble, shift, prediction) * 2;
 			const off = (value - target) * (value - target);
 			if (off < bestError) {
 				bestError = off;
@@ -169,16 +140,12 @@ export function encodeBrr(pcm: Int16Array, loopStart: number | null): Uint8Array
 }
 
 /**
- * The DSP's interpolation weights for its three oldest samples at the three positions where they sum
- * past 2048 (`SPC_DSP.cpp`'s `gauss` table at :102, offsets 0, 1 and 9). `interpolate` adds those
- * three terms and wraps the sum to 16 bits before the newest sample's (`out = (int16_t) out`), so
- * only there can three loud samples of one sign wrap round and click.
+ * The DSP's interpolation weights for its three oldest samples at the three places where they sum past
+ * 2048. The chip adds those three terms in sixteen bits, which wrap, ahead of the newest sample's
+ * (fullsnes, "4-Point Gaussian Interpolation"), so only there can three loud samples of one sign wrap
+ * round and click.
  */
-const OVERFLOWING_WEIGHTS: readonly (readonly [number, number, number])[] = [
-	[370, 1305, 374],
-	[366, 1305, 378],
-	[336, 1303, 410],
-];
+const OVERFLOWING_WEIGHTS = [0, 1, 9].map(oldestWeights);
 
 /** `samples` as the voice plays them through, the loop's first two after the end. */
 function heardThrough(samples: Int16Array, loopStart: number | null): Int16Array {

@@ -77,7 +77,13 @@ export interface EnvelopePoint {
 	level: number;
 }
 
-/** The envelope as a point list, for plotting, based on BSNES' source */
+/**
+ * A falling level after one step of the chip's exponential fall: down by its 256th part, and by 1 at least
+ * (Anomie's S-DSP document, "ENVELOPES"; fullsnes, "SNES APU DSP ADSR/Gain Envelope").
+ */
+const fallen = (level: number): number => level - (((level - 1) >> 8) + 1);
+
+/** The envelope as a point list, for plotting. */
 export function envelopeAdsr(envelope: Envelope): EnvelopePoint[] {
 	const { attack, decay, sustain, release } = envelope;
 	const points: EnvelopePoint[] = [];
@@ -87,7 +93,7 @@ export function envelopeAdsr(envelope: Envelope): EnvelopePoint[] {
 	const push = () => points.push({ t: t / DSP_RATE, level: env / ENVELOPE_MAX });
 	push();
 
-	// SPC_DSP.cpp:259-260 — the step is the rate index's, not the nibble's.
+	// Anomie, "ENVELOPES" — the step is the rate index's, not the nibble's.
 	const attackRate = (attack & 0x0f) * 2 + 1;
 	const attackStep = attackRate < 31 ? 0x20 : 0x400;
 	while (env < ENVELOPE_MAX) {
@@ -98,16 +104,14 @@ export function envelopeAdsr(envelope: Envelope): EnvelopePoint[] {
 
 	while (env >> 8 > sustain) {
 		t += CLOCKS[decay * 2 + 0x10];
-		env--;
-		env -= env >> 8;
+		env = fallen(env);
 		push();
 	}
 
 	if (release !== 0) {
 		while (env > 0) {
 			t += CLOCKS[release];
-			env--;
-			env -= env >> 8;
+			env = fallen(env);
 			push();
 		}
 	}
@@ -150,8 +154,7 @@ export function envelopeGain(gain: number): EnvelopePoint[] {
 				env -= 0x20;
 				break;
 			case "expDecrease":
-				env--;
-				env -= env >> 8;
+				env = fallen(env);
 				break;
 			case "linearIncrease":
 				env += 0x20;

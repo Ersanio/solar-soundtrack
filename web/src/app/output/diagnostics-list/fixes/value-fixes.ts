@@ -31,7 +31,7 @@ const LAST_WRITTEN_INSTRUMENT = 18;
 /** The four bits `ModifyEchoDelay` keeps (`main.asm:2606`). */
 const ECHO_DELAY_MASK = 0x0f;
 
-/** The last tap, whose product wraps at `$80` (`SPC_DSP.cpp:671`), and the step that does not. */
+/** The last tap, whose product wraps at `$80` (Anomie's S-DSP document, "FFCx"), and the step that does not. */
 const LAST_TAP = FIR_TAPS - 1;
 const WRAPPING_TAP = 0x80;
 const SAFE_TAP = 0x81;

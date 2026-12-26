@@ -3,8 +3,8 @@
  *
  * Analysis this project adds rather than a port — `Music.cpp` has no `$F5` code at
  * all, and the readme documents the arguments as "Coefficient 1 … Coefficient 8"
- * with no ranges and no defaults. Everything here is checked against the echo
- * stage of bsnes's DSP core (`AddmusicKsrc/SPC_DSP.cpp:610-700`).
+ * with no ranges and no defaults. Everything here is checked against the
+ * description of the echo in Anomie's S-DSP document ("VOLUME CONTROL & ECHO", "FFCx").
  *
  * The one fact to carry into every function below: **the filter sits inside the
  * feedback loop**, so repeat *k* of the echo has gain `|H|^k` and a filter above
@@ -293,20 +293,19 @@ export interface FirHeadroom {
 	lastTapWraps: boolean;
 }
 
-/** The extremes of a history sample: the buffer's signed 16 bits, halved (`SPC_DSP.cpp:629`). */
+/** The extremes of a history sample: the buffer's signed 16 bits, halved (Anomie, "FFCx"). */
 const HISTORY_MIN = -16384;
 const HISTORY_MAX = 16383;
 
-/** One tap's contribution, as `CALC_FIR` computes it (`SPC_DSP.cpp:621`). */
+/** One tap's contribution: the product, shifted down six bits (Anomie, "FFCx"). */
 const tapProduct = (sample: number, tap: number): number => (sample * tap) >> 6;
 
 /**
  * Whether the filter can overflow the DSP's own arithmetic.
  *
  * The last tap is treated differently from the rest, and the difference is
- * audible. bsnes's `SPC_DSP.cpp:668-678` sums taps 0 to 6, truncates that
- * running total to 16 bits — `l = (int16_t) l`, which *wraps* rather than
- * saturating — and only then adds tap 7 and clamps. So a filter whose first
+ * audible. The chip sums taps 0 to 6 in 16 bits, which *wrap* rather than
+ * saturate, and only then adds tap 7 and clamps (Anomie, "FFCx"). So a filter whose first
  * seven coefficients are large enough turns a loud echo into a crackle, as the
  * sum wraps from positive to negative, rather than into the soft clipping you
  * would expect.
@@ -315,8 +314,7 @@ const tapProduct = (sample: number, tap: number): number => (sample * tap) >> 6;
  * whichever extreme drives the total furthest. A negative tap on −16384 gives
  * exactly `256|c|` and a positive one on 16383 a little less, so `Σ|c₀…c₆| ≤ 128`
  * is safe unless every non-zero tap is negative: a lone `$80` reaches +32768
- * and wraps. Tap 7's product is truncated too (`(int16_t) CALC_FIR(7, 0)`,
- * :671) and wraps the same way at `$80`, before the clamp can catch it.
+ * and wraps. Tap 7's product has 16 bits too and wraps the same way at `$80`, before the clamp can catch it.
  *
  * This is a warning, not an error, and the reason is instructive: AddmusicK's
  * own `EchoFilter0` — Super Mario World's echo, straight from the SNES manual —

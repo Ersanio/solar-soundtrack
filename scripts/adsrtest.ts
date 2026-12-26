@@ -10,8 +10,8 @@
  *
  * The second anchor is that two sources reconcile. AddmusicK's readme ships a
  * closed-form ADSR calculator (`hex_command_reference.html:7-95`) with two magic
- * tables in it; bsnes steps the envelope one sample at a time
- * (`AddmusicKsrc/SPC_DSP.cpp:246-306`). The magic tables turn out to be exactly
+ * tables in it; the chip steps the envelope (Anomie's S-DSP document,
+ * "ENVELOPES"; fullsnes, "SNES APU DSP ADSR/Gain Envelope"). The magic tables turn out to be exactly
  * the step counts of the stepping, which is asserted here rather than assumed.
  *
  *   npm run adsrtest
@@ -68,8 +68,11 @@ section("CLOCKS, checked against the published noise ladder");
 	check("the fastest clock is the sample rate", noiseHz(0x1f) === 32000);
 }
 
-section("the readme's magic tables are bsnes's step counts");
+section("the readme's magic tables are the chip's step counts");
 {
+	/** One step down: by the level's 256th part, and by 1 at least. */
+	const fallen = (level: number): number => level - (((level - 1) >> 8) + 1);
+
 	// `hex_command_reference.html:69` and `:79`. These are the numbers the closed forms scale by, and
 	// they are asserted here to be the number of DSP steps the fall really takes.
 	const DECAY_STEPS = [440, 312, 227, 163, 112, 69, 32, 0];
@@ -78,12 +81,11 @@ section("the readme's magic tables are bsnes's step counts");
 	let decay = true;
 	let release = true;
 	for (let sustain = 0; sustain < 8; sustain++) {
-		// SPC_DSP.cpp:251-252 — decay runs until `env >> 8` reaches the sustain level.
+		// Decay runs until `env >> 8` reaches the sustain level.
 		let env = ENVELOPE_MAX;
 		let steps = 0;
 		while (env >> 8 > sustain) {
-			env--;
-			env -= env >> 8;
+			env = fallen(env);
 			steps++;
 		}
 
@@ -96,8 +98,7 @@ section("the readme's magic tables are bsnes's step counts");
 		env = (sustain + 1) * 0x100 - 1;
 		steps = 0;
 		while (env > 0) {
-			env--;
-			env -= env >> 8;
+			env = fallen(env);
 			steps++;
 		}
 
@@ -126,8 +127,8 @@ section("phase durations");
 
 	// The divergence, pinned. The readme compares the attack *nibble* to 0x1F
 	// (readme:64), which a 4-bit field cannot equal, so its own fast attack is
-	// timed as though it were slow. bsnes tests the rate index instead
-	// (SPC_DSP.cpp:259-260), and rate 31 climbs in steps of 0x400.
+	// timed as though it were slow. The chip goes by the rate index instead
+	// (Anomie, "ENVELOPES"), and rate 31 climbs in steps of 0x400.
 	check(
 		"attack 15 follows the DSP, not the readme",
 		attackSeconds(15) < readmeAttack(15),

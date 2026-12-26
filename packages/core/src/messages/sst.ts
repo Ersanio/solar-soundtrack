@@ -101,7 +101,7 @@ export const SST = {
 	"0631": (feedback: string, filter: number) => $localize`:@@sst.0631:sst.0631 ${feedback}:feedback: ${filter}:filter:`,
 	"0631.filter-zero": (feedback: string) =>
 		$localize`:@@sst.0631.filter-zero:sst.0631.filter-zero ${feedback}:feedback:`,
-	// SPC_DSP.cpp:668-678: taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
+	// Anomie's S-DSP document, "FFCx": taps 0-6 are summed into 16 bits that wrap, and tap 7's product wraps at $80.
 	"0632.sum": (sum: number) => $localize`:@@sst.0632.sum:sst.0632.sum ${sum}:sum:`,
 	"0632.negative": () => $localize`:@@sst.0632.negative:sst.0632.negative`,
 	"0632.last": () => $localize`:@@sst.0632.last:sst.0632.last`,

@@ -11,7 +11,7 @@ const PITCH_TABLE: readonly number[] = [
 /** A semitone in the 256ths `$10/$11` hold a pitch in. */
 export const SEMITONE = 0x100;
 
-/** The DSP reads fourteen bits of `VxPITCH` (`SPC_DSP.cpp:436`), so a value from here up wraps round. */
+/** The DSP reads fourteen bits of `VxPITCH` (Anomie's S-DSP document, "PITCH ADJUSTMENTS"), so a value from here up wraps round. */
 export const DSP_PITCH_LIMIT = 0x4000;
 
 /** o8 c, the first note number `SetPitch` cannot place: its octave counter starts past 6. */
