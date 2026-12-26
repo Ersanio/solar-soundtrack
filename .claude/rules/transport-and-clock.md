@@ -139,6 +139,10 @@ the Song Inspector's analysis all set it the way they set the mute mask.
 on the driver's own tick count, on the sample a run from the top stops on. A change of the mute mask
 drops the places, so the first seek after one runs from the top.
 
+**The player's context runs at 32 kHz** (`CONTEXT_OPTIONS`, `player.ts`), the chip's own rate, so the
+worklet hands out every frame as it is and the browser takes them to the sound card's rate. The
+worklet's own resampler stands for a context at any other rate; its straight line costs treble.
+
 **Audio Visualization reads the worklet without moving it.** A `capture` renders the same bytes
 and posts each voice's waveform; the tick count still runs once a 32-frame block, so
 nothing about the playhead changes with it on, and a seek starts the captures afresh

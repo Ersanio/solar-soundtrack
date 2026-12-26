@@ -25,6 +25,7 @@ import { compiler } from "@amk/compiler";
 import { loadDriver } from "@amk/spc/driver";
 import { buildSpc } from "@amk/spc/export";
 import { CAPTURE_FRAMES, type FromWorklet, type ToWorklet } from "@amk/spc/protocol";
+import { SPC_SAMPLE_RATE, instantiate } from "@amk/spc/wasm-host";
 
 import { CHIP_WASM, SPC_ASSETS, check, section, stubFetch, summarise } from "./harness";
 
@@ -70,12 +71,12 @@ let shared: {
  * context starts with only the ECMAScript intrinsics — crucially it has no Node
  * globals — so anything the bundle needs has to be listed here explicitly.
  */
-function setupScope(bundle: string, wasm: Uint8Array): NonNullable<typeof shared> {
+function setupScope(bundle: string, wasm: Uint8Array, sampleRate = SAMPLE_RATE): NonNullable<typeof shared> {
 	let registered: (new (options: unknown) => Processor) | null = null;
 
 	const scope = createContext({
 		console,
-		sampleRate: SAMPLE_RATE,
+		sampleRate,
 		currentTime: 0,
 		currentFrame: 0,
 		AudioWorkletProcessor: class {
@@ -667,6 +668,22 @@ section("a voice capture is posted on request and changes nothing heard");
 	const before = voices(captured.sent).length;
 	render(captured.processor, 100);
 	check("switching it off stops the posts", voices(captured.sent).length === before);
+}
+
+section("at the chip's own rate, which the page asks for, nothing is resampled");
+{
+	const own = setupScope(bundle, wasm, SPC_SAMPLE_RATE);
+	const ownPort: Port = { onmessage: null, postMessage: () => {}, close: () => {} };
+	nextPort = ownPort;
+	const ownProcessor = new own.registered({ processorOptions: { module: own.module } });
+	ownPort.onmessage!(load({ spc: duet, loopTicks: 0 }));
+	const out = render(ownProcessor, 500);
+
+	const core = instantiate(new WebAssembly.Module(wasm.slice()));
+	core.loadSpc(duet);
+	const chip = core.render(500 * QUANTUM);
+	const off = out.findIndex((value, n) => value !== Math.fround(chip[n] / 32768));
+	check("what goes out is the chip's own samples", off < 0 && peak(out) > 0.02, `first differs at ${off}`);
 }
 
 summarise();

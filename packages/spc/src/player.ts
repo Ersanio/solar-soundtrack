@@ -8,6 +8,7 @@
  * context clock — which stays accurate across pause and seek.
  */
 
+import { SAMPLE_RATE } from "./chip/chip";
 import {
 	SPC_PROCESSOR,
 	type FromWorklet,
@@ -56,8 +57,15 @@ const ID666_FADE = 0xac; // 5 digits, milliseconds
 const MAX_VOLUME = 5;
 
 /**
- * The analyser's window: 8192 frames at 48 kHz is 5.9 Hz a bin, fine enough to
- * resolve the bottom third-octave band, 28 Hz wide at 31.5 Hz.
+ * The context runs at the chip's own rate, so the browser takes the song to the sound card's. Left at
+ * the card's (`{}`), the worklet does that itself by a straight line between two frames
+ * (`worklet.ts`, `step`), which plays the same but costs treble, some 2.6 dB at 10 kHz.
+ */
+const CONTEXT_OPTIONS: AudioContextOptions = { sampleRate: SAMPLE_RATE };
+
+/**
+ * The analyser's window: 8192 frames at 32 kHz is 3.9 Hz a bin, fine enough to
+ * resolve the bottom third-octave band, 7 Hz wide at 31.5 Hz.
  */
 const ANALYSER_FFT = 8192;
 
@@ -151,7 +159,7 @@ export class SpcPlayer {
 			throw new PlayerError($localize`:@@error.player.this-browser-has-no-web:error.player.this-browser-has-no-web`);
 		}
 
-		const context = new AudioContext();
+		const context = new AudioContext(CONTEXT_OPTIONS);
 		try {
 			const [module] = await Promise.all([this.compile(), this.addModule(context)]);
 

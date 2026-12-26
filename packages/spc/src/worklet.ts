@@ -111,7 +111,11 @@ class SpcProcessor extends AudioWorkletProcessor {
 	/** Stamped on every position, so the page can discard ones a seek overtook. */
 	private epoch = 0;
 
-	/** Resampler: 32 kHz source, `sampleRate` sink, linear between two frames. */
+	/**
+	 * Resampler: 32 kHz source, `sampleRate` sink, linear between two frames. The page opens its
+	 * context at 32 kHz (`player.ts`, `CONTEXT_OPTIONS`), where the step is 1 and every frame goes
+	 * out as it is.
+	 */
 	private readonly step = SPC_SAMPLE_RATE / sampleRate;
 	private phase = 0;
 	private primed = false;

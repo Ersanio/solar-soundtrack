@@ -21,4 +21,5 @@ loop from the notes it is drawn over. And that a **voice capture** is posted onl
 about forty times a second, a full window per voice with the played voices moving and the rest
 still, captures still arriving after a seek backwards, a mute captured as silence — and that with it on the output is the same sample for sample
 and the tick stream the same tick for tick. And that a **seek from a kept place** plays the same samples as one from a fresh
-load: back, ahead and back, after a mute, under it and after it is taken off.
+load: back, ahead and back, after a mute, under it and after it is taken off. And that at the 32 kHz the page asks for, what goes out is the
+chip's own samples, bit for bit.
