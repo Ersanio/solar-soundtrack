@@ -45,6 +45,20 @@
               />
             }
 
+            @case ('hex') {
+              <amk-number-field
+                hex
+                [label]="row.descriptor.name"
+                [value]="row.value"
+                [min]="row.min"
+                [max]="row.max"
+                [disabled]="!row.editable"
+                [note]="row.note"
+                (preview)="preview(row, $event)"
+                (commit)="commit(row, $event)"
+              />
+            }
+
             @case ('select') {
               <amk-enum-select
                 [label]="row.descriptor.name"

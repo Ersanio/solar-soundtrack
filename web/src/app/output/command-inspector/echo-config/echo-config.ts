@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import { type FirTaps, echoStability } from '@amk/spc/fir';
 import type { Command } from '@amk/tokens';
+import { feedbackLabel } from '@amk/tokens/commands/units';
 import { builtInTaps } from '@amk/tokens/echo-hazards';
 import { Slider } from '../../../shared/slider/slider';
 import { Toggle } from '../../../shared/toggle/toggle';
@@ -76,6 +77,8 @@ export class EchoConfig {
    * building up or dying away as you move rather than after you let go.
    */
   protected readonly feedback = computed(() => this.bytes.shownAt(1));
+
+  protected readonly feedbackNote = computed(() => feedbackLabel(this.feedback()));
 
   /**
    * The filter this command implies, so it shows the same picture the FIR

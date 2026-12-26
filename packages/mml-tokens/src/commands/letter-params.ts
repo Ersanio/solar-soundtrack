@@ -1,10 +1,11 @@
 /** `LETTER_PARAMS`: the arguments of every letter command (`t`, `v`, `l`, `o`, `@`, `p` and the rest), as the inspector edits them. */
 
+import { toSigned } from "@amk/core/bytes";
 import { TICKS_PER_WHOLE } from "@amk/core/hardcoded-tables";
 import { noiseHz } from "@amk/spc/adsr";
 import { isFade } from "../tokens";
 import { DURATION, type Resolver, TEMPO_FADE_DURATION, fixed, s8, ticks, u8 } from "./param";
-import { noteLengthName, percentOf255, tempoLabel, tickCount } from "./units";
+import { noteLengthName, percentOf255, semitonesLabel, tempoLabel, tickCount } from "./units";
 
 /** See `MAX_TEMPO` in `hex-params.ts`: the driver stores one more than you write. */
 const MAX_TEMPO = 254;
@@ -106,17 +107,13 @@ export const LETTER_PARAMS: Readonly<Record<string, Resolver>> = {
 			describe: tempoLabel,
 		});
 
-		const ceiling = $localize`:@@inspector.param.stops-at-254-the-driver:inspector.param.stops-at-254-the-driver`;
 		if (isFade(command.kind, command.args.length, command.target)) {
-			return {
-				params: [TEMPO_FADE_DURATION, target],
-				note: $localize`:@@inspector.param.tempo-fade-note:inspector.param.tempo-fade-note ${ceiling}:ceiling:`,
-			};
+			return { params: [TEMPO_FADE_DURATION, target] };
 		}
 
 		return {
 			params: [target],
-			note: command.args.length >= 2 ? `${NOT_A_FADE} ${ceiling}` : ceiling,
+			note: command.args.length >= 2 ? NOT_A_FADE : undefined,
 		};
 	},
 	v: fadeable($localize`:@@inspector.param.volume:inspector.param.volume`, percentOf255),
@@ -128,7 +125,9 @@ export const LETTER_PARAMS: Readonly<Record<string, Resolver>> = {
 	o: fixed([u8($localize`:@@inspector.param.octave:inspector.param.octave`, "index", { min: 0, max: 6 })]),
 	"@": fixed([u8($localize`:@@inspector.param.instrument:inspector.param.instrument`, "index")]),
 	h: fixed([
-		s8($localize`:@@inspector.param.transpose:inspector.param.transpose`, "semitones", { min: -128, max: 127 }),
+		s8($localize`:@@inspector.param.transpose:inspector.param.transpose`, "semitones", {
+			describe: (value) => semitonesLabel(toSigned(value)),
+		}),
 	]),
 	n: fixed(
 		[

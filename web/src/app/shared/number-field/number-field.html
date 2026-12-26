@@ -9,13 +9,13 @@
     <span class="text-ink-muted shrink-0 font-mono text-[11px] tabular-nums">{{ text }}</span>
   }
   <input
-    type="number"
     class="bg-inset border-edge text-ink h-7 w-20 shrink-0 rounded-md border px-1.5 text-right font-mono text-xs tabular-nums disabled:cursor-not-allowed disabled:opacity-40"
+    [type]="hex() ? 'text' : 'number'"
     [min]="min()"
     [max]="max()"
     [step]="step()"
     [disabled]="disabled()"
-    [value]="value()"
+    [value]="shown()"
     (input)="onPreview($event)"
     (change)="onCommit($event)"
   />

@@ -261,3 +261,6 @@ considered there and moved away from, with the reason. The rule carries one inde
   sunk tray under the plates and plates in `--color-control` were each built and turned down by the author. It is one dark
   bar of flat labels, in which a category gives way to its commands. All went with the segments: the bar shows one
   category's commands, and finding a command across them is what the search is for.
+- **`$EE` as a signed slider** — it ran -128 to 127, as the transposes do, so `$FF` stood just left of the middle as -1. The
+  driver copies the byte into the pitch's fraction, `$02B0+x`, and leaves the note number over it alone (`main.asm:434-435`),
+  so `$FF` plays nearly a semitone higher and nothing written there lowers a note. It runs 0 to 255.

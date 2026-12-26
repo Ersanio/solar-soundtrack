@@ -6,6 +6,8 @@ import { fadeTicksLabel, tempoFadeLabel, ticksLabel } from "./units";
 export interface EnumOption {
 	value: number;
 	label: string;
+	/** What picking it does, in a sentence. */
+	note?: string;
 }
 
 /** How the byte becomes the number a control edits. The write path needs only this. */
@@ -28,13 +30,10 @@ export type Role =
 	| "opaque";
 
 /** Which control to draw. Defaults fall out of the codec and range when unset. */
-export type Control = "slider" | "number" | "select" | "toggles" | "readonly";
+export type Control = "slider" | "number" | "hex" | "select" | "toggles" | "readonly";
 
 /** One named choice for a {@link Control} of `'select'`. */
-export interface ParamChoice {
-	value: number;
-	label: string;
-}
+export type ParamChoice = EnumOption;
 
 /** What a descriptor needs to know that is not in the command itself. */
 export interface ParamContext {
@@ -91,13 +90,21 @@ export function s8(name: string, role: Role, extra: Partial<ParamDescriptor> = {
 	return { name, codec: "s8", role, min: -128, max: 127, ...extra };
 }
 
-/** A byte that picks a mode, drawn as a select and never dragged. */
+/** A byte that picks a mode, drawn as a select and never dragged, and read out as its choice's own note. */
 export function choice(
 	name: string,
 	choices: readonly ParamChoice[],
 	extra: Partial<ParamDescriptor> = {},
 ): ParamDescriptor {
-	return { name, codec: "u8", role: "index", control: "select", choices, ...extra };
+	return {
+		name,
+		codec: "u8",
+		role: "index",
+		control: "select",
+		choices,
+		describe: (value) => choices.find((option) => option.value === value)?.note ?? null,
+		...extra,
+	};
 }
 
 /** A duration in driver ticks, read out as ticks, note length and seconds. */

@@ -1,4 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, booleanAttribute, computed, input, output } from '@angular/core';
+
+import { dollarHex } from '../../util/format';
 
 /**
  * A number input that commits a value only once it is one.
@@ -14,6 +16,8 @@ import { Component, input, output } from '@angular/core';
  * The right control for anything that decides how the *rest* of a command is
  * read — an arpeggio's count, an `#am4` `$ED` sub-byte — where a slider would
  * drag the document through every destructive value between here and there.
+ *
+ * With `hex` it is a byte written as the song writes it, `$0C`, typed with or without the `$`.
  *
  * ```html
  * <amk-number-field label="Feedback" [value]="feedback()" [min]="-128" [max]="127"
@@ -31,12 +35,15 @@ export class NumberField {
   readonly min = input(0);
   readonly max = input(255);
   readonly step = input(1);
+  readonly hex = input(false, { transform: booleanAttribute });
   readonly disabled = input(false);
   readonly valueLabel = input<string | null>(null);
   readonly note = input<string | null>(null);
 
   readonly preview = output<number>();
   readonly commit = output<number>();
+
+  protected readonly shown = computed(() => this.format(this.value()));
 
   /**
    * What the field is showing, per keystroke.
@@ -48,7 +55,7 @@ export class NumberField {
    * caret and fight them for the keyboard.
    */
   protected onPreview(event: Event): void {
-    const parsed = Number.parseFloat((event.target as HTMLInputElement).value);
+    const parsed = this.parse((event.target as HTMLInputElement).value);
     if (!Number.isNaN(parsed)) {
       this.preview.emit(this.clamp(parsed));
     }
@@ -56,19 +63,17 @@ export class NumberField {
 
   protected onCommit(event: Event): void {
     const field = event.target as HTMLInputElement;
-    const parsed = Number.parseFloat(field.value);
+    const parsed = this.parse(field.value);
     if (Number.isNaN(parsed)) {
       // Put the standing value back, so the field never sits showing text that
       // does not describe the document.
-      field.value = String(this.value());
+      field.value = this.shown();
       this.preview.emit(this.value());
       return;
     }
 
     const clamped = this.clamp(parsed);
-    if (clamped !== parsed) {
-      field.value = String(clamped);
-    }
+    field.value = this.format(clamped);
 
     // Emitted even when nothing was committed, and that is the point: a field
     // typed to 50, put back to 40 and blurred writes nothing, so a listener
@@ -79,6 +84,20 @@ export class NumberField {
     if (clamped !== this.value()) {
       this.commit.emit(clamped);
     }
+  }
+
+  private format(value: number): string {
+    return this.hex() ? dollarHex(value) : String(value);
+  }
+
+  /** `NaN` for text that is not a number, which for `hex` is anything but one or two digits. */
+  private parse(text: string): number {
+    if (!this.hex()) {
+      return Number.parseFloat(text);
+    }
+
+    const digits = /^\s*\$?([0-9a-f]{1,2})\s*$/i.exec(text)?.[1];
+    return digits === undefined ? Number.NaN : Number.parseInt(digits, 16);
   }
 
   private clamp(value: number): number {

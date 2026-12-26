@@ -148,4 +148,5 @@ A new entry goes there, with its line here, in the same change.
 - **Every command a button of its own, in one unbroken strip** — `joined`, `JOINED`, `amk-button-group`, `WIDE`
 - **A line under the strip asking for a hover, and the dialect as an amber chip** — `readout`, `landingText`, `assumedText`
 - **A command the note already sets greyed out** — `definedEntries`, `DEFINED_CLASS`, `press`
+- **`$EE` as a signed slider** — `FineTune`, `semitonesLabel`, `$02B0`
 - **The categories as segments over rows of plates, with an All** — `amk-toggle`, `plate`, `well`, `palette-motion.ts`

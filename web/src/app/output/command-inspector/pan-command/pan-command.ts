@@ -98,12 +98,6 @@ export class PanCommand {
       : null,
   );
 
-  protected readonly note = computed(() =>
-    this.packed()
-      ? $localize`:@@inspector.pan.one-byte-the-low-five:inspector.pan.one-byte-the-low-five`
-      : $localize`:@@inspector.pan.both-extra-arguments-are-written:inspector.pan.both-extra-arguments-are-written`,
-  );
-
   // --- editing ---------------------------------------------------------------
 
   protected readonly panEditable = computed(() => argEditable(this.command(), 0));

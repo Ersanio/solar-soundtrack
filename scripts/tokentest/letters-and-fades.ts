@@ -297,3 +297,61 @@ section("a fade over 0 ticks reads as the 0 it is, and $EA's 0 as no fade-in");
 
 	check("and a 0 in the source still reads as the 0 it is", durationRow("t0,200", "t0")?.value === 0);
 }
+
+section("tempo has no note, and a transposition reads as semitones");
+{
+	const resolve = (body: string, header = "#amk 4") => {
+		const source = `${header}\n#0 ${body}\n`;
+		const command = commandAt(tokenize(source).commands, source.indexOf(body));
+		return command === null ? null : resolveCommand(command, { tempo: null, samples: [] });
+	};
+
+	for (const body of ["t144", "t96,144", "$E2 $90", "$E3 $60 $90"]) {
+		const resolved = resolve(body);
+		check(`${body} has no note`, resolved !== null && resolved.note === null, resolved?.note ?? "no command");
+	}
+
+	for (const [body, row, expected] of [
+		["h5", 0, "5 semitones higher"],
+		["h-1", 0, "1 semitone lower"],
+		["$E4 $01", 0, "1 semitone higher"],
+		["$E4 $FD", 0, "3 semitones lower"],
+		["$E4 $00", 0, "not transposed"],
+		["$FA $02 $F4", 1, "12 semitones lower"],
+		// `main.asm:434-435` — the byte is the pitch's fraction, so its high half raises too.
+		["$EE $40", 0, "0.25 semitones higher"],
+		["$EE $C0", 0, "0.75 semitones higher"],
+		["$F1 $04 $00 $01", 1, "no feedback: the echo plays once"],
+		["$F1 $04 $40 $01", 1, "each repeat is 50% as loud as the last"],
+		["$F1 $04 $C0 $01", 1, "each repeat is 50% as loud as the last, and phase-inverted"],
+	] as const) {
+		const note = resolve(body)?.rows[row]?.note;
+		check(`${body} reads as "${expected}"`, note === expected, note ?? "no row");
+	}
+
+	check(
+		"$EE's slider starts at 0",
+		resolve("$EE $C0")?.rows[0]?.min === 0 && resolve("$EE $C0")?.rows[0]?.value === 0xc0,
+	);
+
+	for (const body of ["$F4 $01", "$FA $00 $00"]) {
+		const choices = resolve(body)?.rows[0]?.choices ?? [];
+		const silent = choices.filter((option) => !option.note).map((option) => option.label);
+		check(
+			`every ${body.slice(0, 3)} sub-command says what it does`,
+			choices.length > 0 && silent.length === 0,
+			silent.join(),
+		);
+	}
+
+	for (const [body, header] of [
+		["$F6 $0C $7F", "#amk 4"],
+		["$F9 $12 $34", "#amk 4"],
+		["$ED $80 $0C $7F", "#am4"],
+	] as const) {
+		const controls = resolve(body, header)
+			?.rows.slice(-2)
+			.map((row) => row.control);
+		check(`${body} is typed in hex`, controls?.join() === "hex,hex", controls?.join() ?? "no command");
+	}
+}

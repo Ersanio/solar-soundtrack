@@ -2,6 +2,7 @@
 
 import { EMPTY_SAMPLE_NAME, VCMD } from "@amk/core/hardcoded-tables";
 import { noiseHz } from "@amk/spc/adsr";
+import { toSigned } from "@amk/core/bytes";
 import { dollarHex, hex2 } from "@amk/core/hex";
 import {
 	DURATION,
@@ -18,7 +19,7 @@ import {
 	u8,
 } from "./param";
 import { REMOTE_EVENTS } from "./remote";
-import { noteName, panLabel, percentOf255, tempoLabel } from "./units";
+import { feedbackLabel, noteName, panLabel, percentOf255, semitonesLabel, tempoLabel } from "./units";
 
 /**
  * The highest tempo that is not a freeze.
@@ -61,6 +62,12 @@ const ECHO_VOLUME = (side: string): ParamDescriptor =>
 				: null,
 	});
 
+/** `$E4`, `$FA $02` and `#am4`'s `$ED $81`, which all shift the notes played under them. */
+const TRANSPOSE = s8($localize`:@@inspector.param.semitones:inspector.param.semitones`, "semitones", {
+	describe: (value) => semitonesLabel(toSigned(value)),
+});
+
+/** The pitch envelopes' third byte. */
 const SEMITONES = s8($localize`:@@inspector.param.semitones:inspector.param.semitones`, "semitones", {
 	describe: (value) =>
 		value >= 0x80
@@ -73,29 +80,47 @@ const F4_SUBCOMMANDS = [
 	{
 		value: 0x00,
 		label: $localize`:@@inspector.param.f4.00-yoshi-drums-on-channel:inspector.param.f4.00-yoshi-drums-on-channel`,
+		note: $localize`:@@inspector.param.f4.note.00:inspector.param.f4.note.00`,
 	},
-	{ value: 0x01, label: $localize`:@@inspector.param.f4.01-legato-toggle:inspector.param.f4.01-legato-toggle` },
+	{
+		value: 0x01,
+		label: $localize`:@@inspector.param.f4.01-legato-toggle:inspector.param.f4.01-legato-toggle`,
+		note: $localize`:@@inspector.param.f4.note.01:inspector.param.f4.note.01`,
+	},
 	{
 		value: 0x02,
 		label: $localize`:@@inspector.param.f4.02-light-staccato-toggle:inspector.param.f4.02-light-staccato-toggle`,
+		note: $localize`:@@inspector.param.f4.note.02:inspector.param.f4.note.02`,
 	},
 	{
 		value: 0x03,
 		label: $localize`:@@inspector.param.f4.03-echo-toggle-for-this:inspector.param.f4.03-echo-toggle-for-this`,
+		note: $localize`:@@inspector.param.f4.note.03:inspector.param.f4.note.03`,
 	},
-	{ value: 0x05, label: $localize`:@@inspector.param.f4.05-snes-sync:inspector.param.f4.05-snes-sync` },
+	{
+		value: 0x05,
+		label: $localize`:@@inspector.param.f4.05-snes-sync:inspector.param.f4.05-snes-sync`,
+		note: $localize`:@@inspector.param.f4.note.05:inspector.param.f4.note.05`,
+	},
 	{
 		value: 0x06,
 		label: $localize`:@@inspector.param.f4.06-yoshi-drums-on-this:inspector.param.f4.06-yoshi-drums-on-this`,
+		note: $localize`:@@inspector.param.f4.note.06:inspector.param.f4.note.06`,
 	},
-	{ value: 0x07, label: $localize`:@@inspector.param.f4.07-tempo-hike-off:inspector.param.f4.07-tempo-hike-off` },
+	{
+		value: 0x07,
+		label: $localize`:@@inspector.param.f4.07-tempo-hike-off:inspector.param.f4.07-tempo-hike-off`,
+		note: $localize`:@@inspector.param.f4.note.07:inspector.param.f4.note.07`,
+	},
 	{
 		value: 0x08,
 		label: $localize`:@@inspector.param.f4.08-switch-velocity-table:inspector.param.f4.08-switch-velocity-table`,
+		note: $localize`:@@inspector.param.f4.note.08:inspector.param.f4.note.08`,
 	},
 	{
 		value: 0x09,
 		label: $localize`:@@inspector.param.f4.09-restore-instrument:inspector.param.f4.09-restore-instrument`,
+		note: $localize`:@@inspector.param.f4.note.09:inspector.param.f4.note.09`,
 	},
 ] as const;
 
@@ -103,19 +128,45 @@ const F4_SUBCOMMANDS = [
  * `$FA`'s sub-commands. `$05` is an error at `#amk 2`+ (`parser.ts:parseHexCommand`).
  */
 const FA_SUBCOMMANDS = [
-	{ value: 0x00, label: $localize`:@@inspector.param.fa.00-pitch-modulation:inspector.param.fa.00-pitch-modulation` },
-	{ value: 0x01, label: $localize`:@@inspector.param.fa.01-gain:inspector.param.fa.01-gain` },
-	{ value: 0x02, label: $localize`:@@inspector.param.fa.02-semitone-tune:inspector.param.fa.02-semitone-tune` },
-	{ value: 0x03, label: $localize`:@@inspector.param.fa.03-amplify:inspector.param.fa.03-amplify` },
+	{
+		value: 0x00,
+		label: $localize`:@@inspector.param.fa.00-pitch-modulation:inspector.param.fa.00-pitch-modulation`,
+		note: $localize`:@@inspector.param.fa.note.00:inspector.param.fa.note.00`,
+	},
+	{
+		value: 0x01,
+		label: $localize`:@@inspector.param.fa.01-gain:inspector.param.fa.01-gain`,
+		note: $localize`:@@inspector.param.fa.note.01:inspector.param.fa.note.01`,
+	},
+	{
+		value: 0x02,
+		label: $localize`:@@inspector.param.fa.02-semitone-tune:inspector.param.fa.02-semitone-tune`,
+		note: $localize`:@@inspector.param.fa.note.02:inspector.param.fa.note.02`,
+	},
+	{
+		value: 0x03,
+		label: $localize`:@@inspector.param.fa.03-amplify:inspector.param.fa.03-amplify`,
+		note: $localize`:@@inspector.param.fa.note.03:inspector.param.fa.note.03`,
+	},
 	{
 		value: 0x04,
 		label: $localize`:@@inspector.param.fa.04-echo-buffer-reserve:inspector.param.fa.04-echo-buffer-reserve`,
+		note: $localize`:@@inspector.param.fa.note.04:inspector.param.fa.note.04`,
 	},
-	{ value: 0x06, label: $localize`:@@inspector.param.fa.06-velocity-table:inspector.param.fa.06-velocity-table` },
-	{ value: 0x7f, label: $localize`:@@inspector.param.fa.7f-hot-patch-preset:inspector.param.fa.7f-hot-patch-preset` },
+	{
+		value: 0x06,
+		label: $localize`:@@inspector.param.fa.06-velocity-table:inspector.param.fa.06-velocity-table`,
+		note: $localize`:@@inspector.param.fa.note.06:inspector.param.fa.note.06`,
+	},
+	{
+		value: 0x7f,
+		label: $localize`:@@inspector.param.fa.7f-hot-patch-preset:inspector.param.fa.7f-hot-patch-preset`,
+		note: $localize`:@@inspector.param.fa.note.7f:inspector.param.fa.note.7f`,
+	},
 	{
 		value: 0xfe,
 		label: $localize`:@@inspector.param.fa.fe-hot-patch-toggle-bits:inspector.param.fa.fe-hot-patch-toggle-bits`,
+		note: $localize`:@@inspector.param.fa.note.fe:inspector.param.fa.note.fe`,
 	},
 ] as const;
 
@@ -246,8 +297,8 @@ const envelope: Resolver = (command) => {
 			return {
 				params: [
 					form,
-					u8($localize`:@@inspector.param.dsp-register:inspector.param.dsp-register`, "address"),
-					u8($localize`:@@inspector.param.value:inspector.param.value`, "opaque"),
+					u8($localize`:@@inspector.param.dsp-register:inspector.param.dsp-register`, "address", { control: "hex" }),
+					u8($localize`:@@inspector.param.value:inspector.param.value`, "opaque", { control: "hex" }),
 				],
 				note: $localize`:@@inspector.param.addmusic-4-05-wrote-dsp:inspector.param.addmusic-4-05-wrote-dsp`,
 			};
@@ -255,7 +306,7 @@ const envelope: Resolver = (command) => {
 
 		if (sub === 0x81) {
 			return {
-				params: [form, s8($localize`:@@inspector.param.semitones:inspector.param.semitones`, "semitones")],
+				params: [form, TRANSPOSE],
 				note: $localize`:@@inspector.param.addmusic-4-05s-tune-command:inspector.param.addmusic-4-05s-tune-command`,
 			};
 		}
@@ -357,7 +408,7 @@ const misc: Resolver = (command) => {
 		case 0x01:
 			return { params: [selector, u8("GAIN", "rate")] };
 		case 0x02:
-			return { params: [selector, s8($localize`:@@inspector.param.semitones:inspector.param.semitones`, "semitones")] };
+			return { params: [selector, TRANSPOSE] };
 		case 0x03:
 			return {
 				params: [
@@ -512,26 +563,20 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		DURATION,
 		u8($localize`:@@inspector.param.global-volume:inspector.param.global-volume`, "level", { describe: percentOf255 }),
 	]),
-	[VCMD.Tempo]: fixed(
-		[
-			u8($localize`:@@inspector.param.tempo:inspector.param.tempo`, "rate", {
-				max: MAX_TEMPO,
-				describe: tempoLabel,
-			}),
-		],
-		$localize`:@@inspector.param.the-driver-stores-one-more:inspector.param.the-driver-stores-one-more`,
-	),
-	[VCMD.TempoFade]: fixed(
-		[
-			TEMPO_FADE_DURATION,
-			u8($localize`:@@inspector.param.tempo:inspector.param.tempo`, "rate", {
-				max: MAX_TEMPO,
-				describe: tempoLabel,
-			}),
-		],
-		$localize`:@@inspector.param.its-handler-has-the-same:inspector.param.its-handler-has-the-same`,
-	),
-	[VCMD.GlobalTranspose]: fixed([SEMITONES]),
+	[VCMD.Tempo]: fixed([
+		u8($localize`:@@inspector.param.tempo:inspector.param.tempo`, "rate", {
+			max: MAX_TEMPO,
+			describe: tempoLabel,
+		}),
+	]),
+	[VCMD.TempoFade]: fixed([
+		TEMPO_FADE_DURATION,
+		u8($localize`:@@inspector.param.tempo:inspector.param.tempo`, "rate", {
+			max: MAX_TEMPO,
+			describe: tempoLabel,
+		}),
+	]),
+	[VCMD.GlobalTranspose]: fixed([TRANSPOSE]),
 	[VCMD.Tremolo]: tremolo,
 	[VCMD.Subloop]: subloop,
 	[VCMD.Volume]: fixed([
@@ -568,7 +613,12 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		SEMITONES,
 	]),
 	[VCMD.Adsr]: envelope,
-	[VCMD.FineTune]: fixed([s8($localize`:@@inspector.param.tuning:inspector.param.tuning`, "semitones")]),
+	// main.asm:434-435 — the byte is the whole of the pitch's fraction, so it only ever raises a note.
+	[VCMD.FineTune]: fixed([
+		u8($localize`:@@inspector.param.tuning:inspector.param.tuning`, "semitones", {
+			describe: (value) => semitonesLabel(value / 256),
+		}),
+	]),
 	[VCMD.EchoVolume]: fixed([
 		u8($localize`:@@inspector.param.channels:inspector.param.channels`, "channelMask", { control: "toggles" }),
 		ECHO_VOLUME("L"),
@@ -583,12 +633,7 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 			describe: (value) =>
 				$localize`:@@inspector.param.ms-kib-of-aram-reserved:inspector.param.ms-kib-of-aram-reserved ${(value & 0x0f) * 16}:ms: ${value * 2}:kib:`,
 		}),
-		s8($localize`:@@inspector.param.feedback:inspector.param.feedback`, "level", {
-			describe: (value) =>
-				value === 0
-					? $localize`:@@inspector.param.no-feedback-the-echo-plays:inspector.param.no-feedback-the-echo-plays`
-					: $localize`:@@inspector.param.each-repeat-is-this-fraction:inspector.param.each-repeat-is-this-fraction`,
-		}),
+		s8($localize`:@@inspector.param.feedback:inspector.param.feedback`, "level", { describe: feedbackLabel }),
 		choice($localize`:@@inspector.param.filter:inspector.param.filter`, [
 			{ value: 0, label: $localize`:@@inspector.param.0-smw-low-pass:inspector.param.0-smw-low-pass` },
 			{ value: 1, label: $localize`:@@inspector.param.1-flat:inspector.param.1-flat` },
@@ -627,8 +672,8 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 		$localize`:@@inspector.param.c7-multiplies-the-newest-sample:inspector.param.c7-multiplies-the-newest-sample`,
 	),
 	[VCMD.DspWrite]: fixed([
-		u8($localize`:@@inspector.param.dsp-register:inspector.param.dsp-register`, "address"),
-		u8($localize`:@@inspector.param.value:inspector.param.value`, "opaque"),
+		u8($localize`:@@inspector.param.dsp-register:inspector.param.dsp-register`, "address", { control: "hex" }),
+		u8($localize`:@@inspector.param.value:inspector.param.value`, "opaque", { control: "hex" }),
 	]),
 	[VCMD.WriteByte]: fixed(
 		[
@@ -652,8 +697,8 @@ export const HEX_PARAMS: Readonly<Record<number, Resolver>> = {
 	// (main.asm:248-256).
 	[VCMD.DataSend]: fixed(
 		[
-			u8($localize`:@@inspector.param.to-2141:inspector.param.to-2141`, "opaque"),
-			u8($localize`:@@inspector.param.to-2140:inspector.param.to-2140`, "opaque"),
+			u8($localize`:@@inspector.param.to-2141:inspector.param.to-2141`, "opaque", { control: "hex" }),
+			u8($localize`:@@inspector.param.to-2140:inspector.param.to-2140`, "opaque", { control: "hex" }),
 		],
 		$localize`:@@inspector.param.the-two-bytes-land-on:inspector.param.the-two-bytes-land-on`,
 	),

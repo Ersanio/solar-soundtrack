@@ -16,7 +16,7 @@
   [value]="bytes.signedAt(1)"
   [min]="-128"
   [max]="127"
-  [note]="bytes.lockedBecause(1) ?? bytes.signedNote(1)"
+  [note]="bytes.lockedBecause(1) ?? feedbackNote()"
   [disabled]="!bytes.editable(1)"
   (preview)="bytes.preview(1, $event)"
   (commit)="bytes.commit(1, $event)"

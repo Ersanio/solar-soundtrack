@@ -3,6 +3,8 @@
  * on language, terminology and units that are widely recognized.
  */
 
+import { toSigned } from "@amk/core/bytes";
+
 /**
  * What `$51` holds for a tempo byte.
  *
@@ -281,6 +283,38 @@ export function intervalLabel(semitones: number): string {
 	}
 
 	return `${semitones > 0 ? "+" : ""}${semitones} (${intervalName(semitones)})`;
+}
+
+/** How far a transposition moves a note, as "3 semitones higher"; a fine tune's part of one has two decimals. */
+export function semitonesLabel(semitones: number): string {
+	if (semitones === 0) {
+		return $localize`:@@command.unit.semitones.none:command.unit.semitones.none`;
+	}
+
+	const size = Math.abs(semitones);
+	const count = Number.isInteger(size) ? String(size) : size.toFixed(2);
+	if (size === 1) {
+		return semitones > 0
+			? $localize`:@@command.unit.semitones.higher.one:command.unit.semitones.higher.one`
+			: $localize`:@@command.unit.semitones.lower.one:command.unit.semitones.lower.one`;
+	}
+
+	return semitones > 0
+		? $localize`:@@command.unit.semitones.higher.other:command.unit.semitones.higher.other ${count}:semitones:`
+		: $localize`:@@command.unit.semitones.lower.other:command.unit.semitones.lower.other ${count}:semitones:`;
+}
+
+/** What `$F1`'s feedback byte does to each repeat: the DSP scales it by the signed byte over 128. */
+export function feedbackLabel(byte: number): string {
+	const feedback = toSigned(byte);
+	if (feedback === 0) {
+		return $localize`:@@command.unit.feedback.none:command.unit.feedback.none`;
+	}
+
+	const percent = Math.round((Math.abs(feedback) / 128) * 100);
+	return feedback > 0
+		? $localize`:@@command.unit.feedback.repeats:command.unit.feedback.repeats ${percent}:percent:`
+		: $localize`:@@command.unit.feedback.repeats-inverted:command.unit.feedback.repeats-inverted ${percent}:percent:`;
 }
 
 /** AddmusicK's pan, which runs 0 (hard right) to 20 (hard left) with 10 centre. */
