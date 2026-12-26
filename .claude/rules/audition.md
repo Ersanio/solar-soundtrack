@@ -192,6 +192,9 @@ else.
 
 ## Two AudioContexts
 
+**Both run at 32 kHz**, the rate of what they play, and the browser takes their output to the sound
+card's. A buffer played in a context of another rate loses treble on the way.
+
 `SpcPlayer` owns one for song playback. `Audition` owns a second for one-shot audition — a sample, or
 one note of the song. They are separate on purpose: auditioning must not interrupt or be interrupted
 by the song, and a note is meant to be sounded _while_ the song plays.

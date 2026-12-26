@@ -563,9 +563,18 @@ export class Audition {
     step();
   }
 
-  /** The one context, built on the first thing that needs it. */
+  /**
+   * The one context, built on the first thing that needs it.
+   *
+   * At the rate of the buffers it plays: a buffer in a context of another rate is taken there by a
+   * straight line between two samples, which costs 2.6 dB of treble at 10 kHz, and a note would
+   * sound duller than the song (`CONTEXT_OPTIONS`, `player.ts`).
+   */
   private audio(): AudioContext {
-    this.context ??= new AudioContext({ latencyHint: 'interactive' });
+    this.context ??= new AudioContext({
+      latencyHint: 'interactive',
+      sampleRate: SPC_SAMPLE_RATE,
+    });
     return this.context;
   }
 
