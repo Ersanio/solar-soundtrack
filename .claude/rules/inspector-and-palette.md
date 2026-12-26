@@ -49,7 +49,7 @@ logarithmic and this is not.
 
 ## How the palette is laid out
 
-- **One bar, one category at a time.** Favorites and seven categories on `bg-inset`, each a glyph, a name and a chevron. A press fades the
+- **One bar, one category at a time.** Favorites and seven categories on `bg-inset`, closed off by a `border-control` rule as thick as the one over the selected tab, each a glyph, a name and a chevron. A press fades the
   others out, glides the pressed one to the left end and sweeps its commands in from the left; a second press puts it all
   back. The layout changes in one step between the two halves (`toggle`), and `palette-motion.ts` animates from where things
   stood, so nothing waits on a width; `prefers-reduced-motion` skips to the end. The open one is stored

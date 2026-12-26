@@ -217,7 +217,7 @@ function midNoteReason(entry: ResolvedEntry, landing: MidNote): string | null {
   imports: [CommandIcon, IconChevronDown],
   templateUrl: './command-palette.html',
   host: {
-    class: 'border-edge bg-inset @container flex shrink-0 flex-col gap-1 border-b px-2 py-1.5',
+    class: 'border-control bg-inset @container flex shrink-0 flex-col gap-1 border-b-2 px-2 py-1.5',
   },
 })
 export class CommandPalette {
