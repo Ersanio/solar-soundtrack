@@ -35,6 +35,7 @@ await runSections([
 	["command-lane", () => import("./command-lane")],
 	["slider-track", () => import("./slider-track")],
 	["transport-view", () => import("./transport-view")],
+	["dump-rows", () => import("./dump-rows")],
 	["record-pointer", () => import("./record-pointer")],
 	["song-inspector", () => import("./song-inspector")],
 ]);

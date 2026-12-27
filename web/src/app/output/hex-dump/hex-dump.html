@@ -1,18 +1,25 @@
-<!-- `border-t` alone: the budget above ends without a rule, and the section holds the bottom. -->
-<div class="border-edge flex items-center justify-between gap-3 border-t px-3 py-1.5">
-  <h3
-    i18n="@@output.hex.hex-dump"
-    class="text-ink-muted text-xs font-semibold tracking-wide uppercase"
-  >
-    output.hex.hex-dump
-  </h3>
-  <span class="text-ink-muted font-mono text-xs">{{ range() }}</span>
-</div>
+<!--
+  `border-t` because the budget above ends without a rule, and `-mb-px` lays this section's own
+  bottom rule on Build's. A row is a block because a line break between the two loops is dropped,
+  and a run an inline block, whose colour fills the row's height where an inline one leaves a gap.
+-->
+<amk-section
+  class="-mb-px border-t"
+  i18n-heading="@@output.hex.hex-dump"
+  heading="output.hex.hex-dump"
+  collapsible
+  [(open)]="open"
+>
+  <span sectionAside class="text-ink-muted font-mono text-xs">{{ range() }}</span>
 
-<pre
-  class="text-ink overflow-x-auto p-3 font-mono text-xs leading-snug"
->@for (row of rows(); track row.address) {<span
-    class="text-ink-muted"
-  >{{ row.address }}  </span><span class="text-accent">{{ row.header }}</span>{{ row.rest }}
-}@if (truncated(); as more) {<span i18n="@@output.hex.more-bytes" class="text-ink-muted">output.hex.more-bytes {{ more // i18n(ph='count') }}</span>
-}</pre>
+  <pre
+    class="text-ink overflow-x-auto p-3 font-mono text-xs leading-4"
+    [class]="weight"
+  >@for (row of rows(); track row.address) {<span class="block"><span
+    class="text-ink-muted [text-shadow:none]"
+  >{{ row.address }}  </span>@for (run of row.runs; track $index) {<span
+    class="inline-block"
+    [class]="run.class"
+    [attr.title]="run.title"
+  >{{ run.text }}</span>}</span>}@if (truncated(); as more) {<span i18n="@@output.hex.more-bytes" class="text-ink-muted">output.hex.more-bytes {{ more // i18n(ph='count') }}</span>}</pre>
+</amk-section>

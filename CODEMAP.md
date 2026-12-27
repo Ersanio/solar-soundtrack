@@ -340,6 +340,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 - `bar-text.ts` — `charttest`: what fits inside one bar.
 - `command-lane.ts` (300+ lines) — `charttest`: how the command lane stacks what lands together.
+- `dump-rows.ts` — `charttest`: the hex dump's rows, the notes being played marked on them, and whose each byte is.
 - `lanes.ts` — `charttest`: the piano roll's lanes.
 - `loop-follow.ts` — `charttest`: the loop boxes following a gesture.
 - `loop-labels.ts` — `charttest`: the label on a selected loop.
@@ -355,7 +356,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `stack-plot-clamp.ts` — `charttest`: the stacked bar's geometry, the plot space, and `clamp`.
 - `support.ts` — What the `charttest` sections share: `EPSILON`, the tolerance a computed coordinate is compared within.
 - `transport-clock.ts` — `charttest`: the transport's tick-to-seconds clock over songs the compiler will not time, and the roll's playhead following the music rather than the written tempo.
-- `transport-view.ts` — `charttest`: the transport's mixer and playhead, the playhead dropping what a mid-update read of ARAM invents, and the seconds estimate for a song the walk could not read.
+- `transport-view.ts` — `charttest`: the transport's mixer and playhead, the playhead dropping what a mid-update read of ARAM invents, the bytes a sounding note was emitted as, and the seconds estimate for a song the walk could not read.
 - `window-and-grid.ts` — `charttest`: the roll's mark window and grid, and the ladder the wheel walks while a note is being drawn.
 
 ## scripts/drive
@@ -1344,7 +1345,9 @@ something in the directory, which load by themselves when such a file is opened.
 
 ## web/src/app/output/hex-dump
 
-- `hex-dump.ts` — The Build section's hex dump of the compiled song data.
+- `dump-rows.ts` — The hex dump's rows: the song's bytes cut into runs, and recut where a note being played is marked.
+- `hex-dump.ts` — The Build section's hex dump of the compiled song data, the notes being played lit in it and each channel's bytes in its colour.
+- `song-regions.ts` — Whose bytes the compiled song's are: each channel's own, and each loop body's by the channels that call it.
 
 ## web/src/app/output/loop-inspector
 
@@ -1527,7 +1530,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `suppressible.ts` — Every code that is never an error, and so may be suppressed, with what each one says.
 - `suppressions.ts` — The diagnostic codes the porter has suppressed, in every song, kept in the browser as the theme is.
 - `theme-store.ts` — What the app is painted in, and the porter's changes to it, written onto `<html>` as custom properties.
-- `transport-view.ts` — The transport's readings of the mixer and the walk: silenced channels and why, sounding spans, estimated seconds.
+- `transport-view.ts` — The transport's readings of the mixer and the walk: silenced channels and why, sounding notes and their spans and bytes, estimated seconds.
 - `wav-export.ts` — Renders the whole song to a `.wav` on a worker, and downloads it.
 
 ## web/src/app/state/analysis

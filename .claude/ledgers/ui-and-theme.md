@@ -92,6 +92,15 @@ there and moved away from, with the reason. The rule carries one index line per 
   per section (`solar-soundtrack.build`, `solar-soundtrack.problems`), and
   `EditorRequests.revealSection` is the request: the pane opens the section, unfolds the drawer,
   scrolls to it and puts the signal back to `null`, so the same section can be asked for twice.
+- **The hex dump's loops uncoloured, or coloured by the channel that wrote them** — a song that
+  leans on loops keeps most of its music in the loop block, so leaving that bare greys most of the
+  dump, and a `(1)[ ]` written in `#0` and called from `#3` in channel 0's colour hides that it is
+  shared. `song-regions.ts` goes by the callers. A tooltip naming them was considered and refused by
+  the author.
+- **The hex dump's channels as a tint behind the bytes** — at 15% the pastels all read as grey on a
+  dark ground, and at 25% a block of colour sat behind the whole dump, which a lit note's own plate
+  had to stand out from. The bytes are written in the channel's colour instead (`CHANNEL_TEXT`), so
+  the only grounds in the dump are the notes being played, whose text is the channel's ink.
 - **The two panes stacked below `lg` with no seam between them** — a sidebar at its content height
   under the editor pushed the editor off a tablet's screen, and nothing on it could be made shorter.
   Below `lg` the sidebar is a drawer (`solar-soundtrack.drawer`, `solar-soundtrack.drawer-collapsed`):

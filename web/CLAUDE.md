@@ -117,6 +117,12 @@ the time. **Problems** is pinned below the scroll column with a count badge, so 
 in view whatever height the inspector takes. Each is an `amk-section`, and whether Build and
 Problems are open is persisted (`solar-soundtrack.build`, `solar-soundtrack.problems`).
 
+The hex dump is an `amk-section` inside Build with a fold of its own (`solar-soundtrack.hex-dump`).
+While the song plays it lights the bytes of each sounding note in its channel's colour, from
+`Playback.playheadBytes`; `dump-rows.ts` recuts only the rows a note is on. The
+rest is written in colour: each channel's data in its own, and a loop's body by the channels that call it
+(`song-regions.ts`), one caller's colour, grey for several, the ink for none.
+
 Below `lg` the pane is a drawer under the editor rather than a column beside it: a row-resize seam
 over it, in the column splitter's mould, and a fold that takes it down to its header
 (`solar-soundtrack.drawer`, `solar-soundtrack.drawer-collapsed`), so the editor keeps a tablet's

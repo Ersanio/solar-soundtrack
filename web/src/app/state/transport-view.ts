@@ -1,5 +1,6 @@
-/** The transport's readings of the mixer and the walk: silenced channels and why, sounding spans, estimated seconds. */
+/** The transport's readings of the mixer and the walk: silenced channels and why, sounding notes and their spans and bytes, estimated seconds. */
 
+import { NOTE_TIE } from '@amk/core/hardcoded-tables';
 import { type NoteAddress, type Span, noteAddressAt } from '@amk/core/types';
 
 /**
@@ -90,8 +91,14 @@ export function silencedReason(channel: number, soloed: number | null): string {
     : $localize`:@@status.only-channel-is-soloed:status.only-channel-is-soloed ${soloed}:soloed:`;
 }
 
+/** A note a voice is on: `entry.channel` is where it is written, which for a loop's is not the voice. */
+export interface SoundingNote {
+  voice: number;
+  entry: NoteAddress;
+}
+
 /**
- * The source spans being sounded right now, one per audible voice.
+ * The note each audible voice is on right now, lowest voice first.
  *
  * Follows the driver's own read pointers rather than any clock, so loops, tempo
  * changes and dropped ticks cost it nothing.
@@ -101,6 +108,30 @@ export function silencedReason(channel: number, soloed: number | null): string {
  * dropped rather than shown — which is the rule a browser cannot be made to
  * demonstrate on demand. The loop block is the exception and has to be: a
  * subroutine's notes belong to whichever voice called it.
+ */
+export function soundingNotes(
+  map: readonly NoteAddress[],
+  pointers: readonly number[],
+  silenced: number,
+): SoundingNote[] {
+  const notes: SoundingNote[] = [];
+  for (let voice = 0; voice < CHANNELS; voice++) {
+    const pointer = pointers[voice];
+    if (!pointer || (silenced & (1 << voice)) !== 0) {
+      continue;
+    }
+
+    const entry = noteAddressAt(map, pointer);
+    if (entry && (entry.channel === voice || entry.channel === LOOP_BLOCK)) {
+      notes.push({ voice, entry });
+    }
+  }
+
+  return notes;
+}
+
+/**
+ * The source spans being sounded right now.
  *
  * Sorted and de-duplicated, so two voices inside one subroutine decorate the
  * text once rather than twice.
@@ -110,24 +141,88 @@ export function soundingSpans(
   pointers: readonly number[],
   silenced: number,
 ): Span[] {
-  const spans: Span[] = [];
-  for (let voice = 0; voice < CHANNELS; voice++) {
-    const pointer = pointers[voice];
-    if (!pointer || (silenced & (1 << voice)) !== 0) {
-      continue;
-    }
-
-    const entry = noteAddressAt(map, pointer);
-    if (entry && (entry.channel === voice || entry.channel === LOOP_BLOCK)) {
-      spans.push(entry.span);
-    }
-  }
-
-  return spans
+  return soundingNotes(map, pointers, silenced)
+    .map(({ entry }) => entry.span)
     .sort((a, b) => a.start - b.start || a.end - b.end)
     .filter(
       (span, n, all) => n === 0 || span.start !== all[n - 1].start || span.end !== all[n - 1].end,
     );
+}
+
+/** A run of the song data, as offsets into it, `end` exclusive. */
+export interface ByteRange {
+  start: number;
+  end: number;
+}
+
+/** The bytes of a sounding note, and every voice on it, lowest first. */
+export interface SoundingBytes extends ByteRange {
+  voices: readonly number[];
+}
+
+/** A duration or a `q`, which the driver tells from a note by its top bit. `$00` ends the data. */
+const isLength = (byte: number): boolean => byte > 0 && byte < 0x80;
+
+/**
+ * The bytes one note was emitted as, read back the way `emitNote`
+ * (`parser.ts:2976`) writes them: a duration and a `q` where it needed them, the
+ * note, and the ties a long one is split into.
+ *
+ * A tie with an entry of its own is a note apart — a `^` written after a `$DD` —
+ * and lights when the driver reaches it. `null` for a note of no ticks, which
+ * emits nothing.
+ */
+export function noteBytes(
+  data: Uint8Array,
+  base: number,
+  entry: NoteAddress,
+  notes: ReadonlyMap<number, NoteAddress>,
+): ByteRange | null {
+  const start = entry.address - base;
+  let end = start;
+  while (end < start + 2 && isLength(data[end])) {
+    end++;
+  }
+
+  if (data[end] !== entry.note) {
+    return null;
+  }
+
+  end++;
+  while (!notes.has(base + end)) {
+    const tie = isLength(data[end]) ? end + 1 : end;
+    if (data[tie] !== NOTE_TIE) {
+      break;
+    }
+
+    end = tie + 1;
+  }
+
+  return { start, end };
+}
+
+/** The bytes being sounded right now, once for a note however many voices are on it. */
+export function soundingBytes(
+  data: Uint8Array,
+  base: number,
+  notes: ReadonlyMap<number, NoteAddress>,
+  sounding: readonly SoundingNote[],
+): SoundingBytes[] {
+  const found = new Map<number, ByteRange & { voices: number[] }>();
+  for (const { voice, entry } of sounding) {
+    const already = found.get(entry.address);
+    if (already) {
+      already.voices.push(voice);
+      continue;
+    }
+
+    const range = noteBytes(data, base, entry, notes);
+    if (range) {
+      found.set(entry.address, { ...range, voices: [voice] });
+    }
+  }
+
+  return [...found.values()];
 }
 
 /** The ticks and AddmusicK's own seconds for each half of a pass. */

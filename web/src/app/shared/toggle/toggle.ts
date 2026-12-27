@@ -24,7 +24,7 @@ const OFF = 'recess text-ink-muted hover:not-disabled:text-ink';
  * drawn as glyphs, with the fill's own antialiasing; a text stroke is drawn as a
  * path, and its greyscale edge haloes a ClearType fill.
  */
-const HEAVY = '[text-shadow:0.35px_0_0_currentcolor]';
+export const HEAVY = '[text-shadow:0.35px_0_0_currentcolor]';
 
 /** The same recess glowing, as FL Studio lights a mode that is on; it sets its own label colour. */
 const ON = `recess recess-lit ${HEAVY}`;

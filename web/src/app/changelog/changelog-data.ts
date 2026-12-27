@@ -9,6 +9,12 @@ export interface ChangelogEntry {
 export const CHANGELOG: readonly ChangelogEntry[] = [
   // ─── newest first; add new blocks here ──────────────────────────────────
   {
+    date: '27 December 2026',
+    items: [
+      "Hex dump colours each channel's data, highlights the notes being played, and can be collapsed",
+    ],
+  },
+  {
     date: '26 December 2026',
     items: [
       'New in-browser SPC player with improved sound output. Songs sound clearer and more crisp as a result',

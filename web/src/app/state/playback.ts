@@ -11,10 +11,17 @@ import { EditorStore } from './editor-store';
 import { LiveTap } from './live-tap';
 import { Mixer } from './mixer';
 import { secondsAtTick } from './song-clock';
-import { estimatedSecondsAt, soundingSpans } from './transport-view';
+import {
+  type SoundingBytes,
+  estimatedSecondsAt,
+  soundingBytes,
+  soundingNotes,
+  soundingSpans,
+} from './transport-view';
 import { clamp } from '../util/math';
 
 const NO_SPANS: readonly Span[] = [];
+const NO_BYTES: readonly SoundingBytes[] = [];
 
 @Service()
 export class Playback {
@@ -179,6 +186,50 @@ export class Playback {
       equal: (a, b) =>
         a.length === b.length &&
         a.every((span, n) => span.start === b[n].start && span.end === b[n].end),
+    },
+  );
+
+  /**
+   * The bytes of the notes being sounded, as offsets into the compiled data —
+   * the playhead the hex dump lights.
+   *
+   * Held against the text last compiled rather than the text on screen, because
+   * that is what the dump shows: it stays lit while typing waits out the
+   * debounce, and is dark while the song playing is not the one it lists.
+   */
+  readonly playheadBytes = computed<readonly SoundingBytes[]>(
+    () => {
+      const loaded = this.loaded();
+      const driver = this.driver();
+      const result = this.editor.result();
+      const base = this.editor.aramAddress();
+      if (
+        !loaded ||
+        !driver ||
+        !result?.data ||
+        !result.noteMap ||
+        base === null ||
+        loaded.text !== this.editor.compiledText()
+      ) {
+        return NO_BYTES;
+      }
+
+      return soundingBytes(
+        result.data,
+        base,
+        this.editor.notesByAddress(),
+        soundingNotes(result.noteMap, driver.trackPointers, this.mixer.silenced()),
+      );
+    },
+    {
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every(
+          (note, n) =>
+            note.start === b[n].start &&
+            note.end === b[n].end &&
+            note.voices.join() === b[n].voices.join(),
+        ),
     },
   );
 

@@ -1,6 +1,6 @@
 /**
  * `charttest`: the transport's mixer and playhead, the playhead dropping what a
- * mid-update read of ARAM invents, and the seconds estimate for a song the walk
+ * mid-update read of ARAM invents, the bytes a sounding note was emitted as, and the seconds estimate for a song the walk
  * could not read.
  */
 
@@ -8,9 +8,12 @@ import "../localize";
 import {
 	channelStates,
 	estimatedSecondsAt,
+	noteBytes,
 	silencedMask,
 	silencedReason,
 	soleAudible,
+	soundingBytes,
+	soundingNotes,
 	soundingSpans,
 } from "../../web/src/app/state/transport-view";
 import { check, section } from "../harness";
@@ -108,6 +111,40 @@ section("the playhead drops what a mid-update read of ARAM invents");
 	] as unknown as Parameters<typeof soundingSpans>[0];
 	const sorted = soundingSpans(jumbled, [0x150, 0x250, 0, 0, 0, 0, 0, 0], 0).map((s) => s.start);
 	check("spans come back in document order", sorted.join(",") === "15,40", sorted.join(","));
+}
+
+section("the bytes a sounding note was emitted as");
+{
+	const base = 0x1000;
+	type Entry = Parameters<typeof noteBytes>[2];
+	const entryAt = (at: number, note: number, channel = 0) =>
+		({ address: base + at, note, channel }) as unknown as Entry;
+	/** The extent of the note at `at`, among the entries at `others`. */
+	const extent = (bytes: number[], at: number, note: number, others: number[] = []) => {
+		const notes = new Map([at, ...others].map((n) => [base + n, entryAt(n, note)]));
+		const range = noteBytes(Uint8Array.from(bytes), base, entryAt(at, note), notes);
+		return range ? `${range.start}-${range.end}` : "none";
+	};
+
+	check("a duration and its note", extent([0x18, 0xa4, 0x00], 0, 0xa4) === "0-2");
+	check("a duration, a q and its note", extent([0x18, 0x7f, 0xa4, 0x00], 0, 0xa4) === "0-3");
+	check("a note under the last duration is one byte", extent([0x18, 0xa4, 0xa6, 0x18, 0xa7], 2, 0xa6, [3]) === "2-3");
+	check("a long note keeps its ties", extent([0x60, 0xa4, 0xc6, 0x30, 0xc6, 0x18, 0xa6], 0, 0xa4, [5]) === "0-5");
+	check("a tie with an entry of its own is left out", extent([0x18, 0xa4, 0x18, 0xc6, 0x00], 0, 0xa4, [2]) === "0-2");
+	check("a command after a note is left out", extent([0x18, 0xa4, 0xdd, 0x00, 0x0c, 0xa6], 0, 0xa4) === "0-2");
+	check("the $00 that ends the data is no duration", extent([0x18, 0xa4, 0x00, 0xc6], 0, 0xa4) === "0-2");
+	check("a note at the end of the data stops there", extent([0x18, 0xa4], 0, 0xa4) === "0-2");
+	check("a note of no ticks has no bytes", extent([0xe7, 0xff, 0x18, 0xa6], 0, 0xa4) === "none");
+
+	// Voices 1 and 3 inside one subroutine, voice 0 on a note of its own.
+	const data = Uint8Array.from([0x18, 0xa4, 0x00, 0x18, 0xa6, 0x00]);
+	const map = [entryAt(0, 0xa4), entryAt(3, 0xa6, 8)];
+	const sounding = soundingNotes(map, [base + 2, base + 5, 0, base + 5, 0, 0, 0, 0], 0);
+	const lit = soundingBytes(data, base, new Map(map.map((entry) => [entry.address, entry])), sounding);
+	check(
+		"voices on one note are one run of bytes that names them all",
+		lit.map((note) => `${note.start}-${note.end}:${note.voices.join("+")}`).join(" ") === "0-2:0 3-5:1+3",
+	);
 }
 
 section("the seconds estimate for a song the walk could not read");

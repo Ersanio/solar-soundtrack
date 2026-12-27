@@ -5,6 +5,7 @@ import { compiler } from "@amk/compiler";
 import { noteAddressAt } from "@amk/core/types";
 import { SPC_SAMPLE_RATE } from "@amk/spc/wasm-host";
 import { readDriverState } from "@amk/spc/driver-state";
+import { noteBytes } from "../../web/src/app/state/transport-view";
 import { check, section } from "../harness";
 import { driver, OPTIONS, compileToSpc, emu } from "./support";
 
@@ -28,6 +29,24 @@ section("the note map lands on what the driver is playing");
 		"every span starts on a note, rest or tie",
 		noteMap.every((entry) => /^[a-gr^]/i.test(source.slice(entry.span.start, entry.span.end))),
 		noteMap.map((entry) => JSON.stringify(source.slice(entry.span.start, entry.span.end))).join(" "),
+	);
+
+	// The bytes the hex dump lights, over what the compiler really emitted.
+	const data = result.data ?? new Uint8Array();
+	const notes = new Map(noteMap.map((entry) => [entry.address, entry]));
+	const ranges = noteMap.map((entry) => noteBytes(data, driver.manifest.localPos, entry, notes));
+	check(
+		"every note's bytes are found, its note byte among them",
+		ranges.every((range, n) => range !== null && data.subarray(range.start, range.end).includes(noteMap[n].note)),
+	);
+	check(
+		"no two notes share a byte",
+		ranges.every((range, n) => n === 0 || (range?.start ?? 0) >= (ranges[n - 1]?.end ?? 0)),
+	);
+	const long = noteMap.findIndex((entry) => entry.ticks === 192);
+	check(
+		"a whole note's bytes take in the tie it is split over",
+		long >= 0 && data.subarray(ranges[long]?.start, ranges[long]?.end).at(-1) === 0xc6,
 	);
 
 	// Drive the real driver and, at every poll, resolve each voice's pointer

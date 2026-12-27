@@ -41,7 +41,8 @@ The ground is part of the validation too:
 
 `--color-ch-*` does not clear the adjacent-pair gates either, and no set of eight clears the
 all-pairs one, so nothing may leave channel identity to colour alone; `styles.css` says what
-carries it instead.
+carries it instead. The hex dump, each channel's data in its colour, is the one exception, without a
+tooltip by the author's choice: the channels lie in order there, and a lit note's tooltip names its own.
 
 **Anything drawn on a channel's colour is in its ink.** That covers a bar's name, glyphs and rings,
 a chip's digit and ring, and a mixer plate's digit.
@@ -168,7 +169,8 @@ tells an action from a state:
   builds on `CONTROL_BASE` rather than on a button's `transition-colors`.
 - **A toggle never changes width.** A lit label, and a selected segment's, is drawn heavier with
   a hard text shadow 0.35px to the right (`HEAVY` in `toggle.ts`) rather than set in a heavier
-  font, which would widen it and push the rest of the toolbar along.
+  font, which would widen it and push the rest of the toolbar along. The hex dump's bytes
+  wear the same shadow, in every theme.
 - `well` is the recessed ground of a segment track and of the transport's clock.
 - `led` and `led-on` are the round light.
 
@@ -224,6 +226,8 @@ entry goes there, with its line here, in the same change.
 - **The compile status in the output panel's header** — `status-bar/`
 - **The sidebar ordered stats, ARAM, diagnostics, inspector, hex dump**
 - **The sidebar's sections as native `<details>`** — `EditorRequests.revealSection`
+- **The hex dump's loops uncoloured, or coloured by the channel that wrote them** — `song-regions.ts`
+- **The hex dump's channels as a tint behind the bytes** — `CHANNEL_TEXT`, `hex-dump.ts`
 - **The two panes stacked below `lg` with no seam between them**
 - **`--color-control` a neutral grey** — `--color-accent`
 - **The default surface at `#191919`**
