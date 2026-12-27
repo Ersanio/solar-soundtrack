@@ -145,6 +145,8 @@ export class SpcImportDialog {
   private compared: WrittenSpc | null = null;
   /** The last song a comparison came back for, or failed on. */
   private readonly judged = signal<WrittenSpc | null>(null);
+  /** What each song written came to, for choices gone back to: the writer hands the same song out again. */
+  private readonly comparisons = new WeakMap<WrittenSpc, TraceComparison>();
 
   /** The song the choices ask for, once there is something to write it from. */
   private readonly job = computed((): WriteJob<'spc'> | null => {
@@ -590,8 +592,15 @@ export class SpcImportDialog {
   private compare(written: WrittenSpc | null): void {
     const spc = written?.candidate.song?.spc;
     const busy = this.comparing();
+    const known = written && this.comparisons.get(written);
     this.compared = spc ? written : null;
-    this.comparison.set(null);
+    this.comparison.set(known ?? null);
+    if (known) {
+      this.compareError.set(null);
+      this.judged.set(written);
+      return;
+    }
+
     if (!written || !spc || busy) {
       return;
     }
@@ -600,6 +609,7 @@ export class SpcImportDialog {
     this.tracer
       .compare(spc, written.voiceMap, written.pace, written.passEnd)
       .then((comparison) => {
+        this.comparisons.set(written, comparison);
         if (written === this.compared) {
           this.comparison.set(comparison);
           this.compareError.set(null);

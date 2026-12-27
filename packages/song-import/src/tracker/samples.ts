@@ -93,6 +93,21 @@ function blackman(x: number): number {
 	return 0.42 + 0.5 * Math.cos(Math.PI * x) + 0.08 * Math.cos(2 * Math.PI * x);
 }
 
+/** {@link blackman} where the cosine of its first term is `c`. */
+const blackmanAt = (c: number): number => 0.42 + 0.5 * c + 0.08 * (2 * c * c - 1);
+
+/** How near halfway between two values a frame is worked out again tap by tap: far more than turning the sines is ever off by. */
+const HALFWAY = 1e-5;
+
+/** Nearer the source frame than this, a tap's sine is taken by itself: turned from another it is a small difference of large numbers. */
+const NEAR = 0.01;
+
+/** The sine and cosine of `angle` times each of the first `count` whole numbers. */
+const turns = (count: number, angle: number) => ({
+	sin: Float64Array.from({ length: count }, (_, n) => Math.sin(angle * n)),
+	cos: Float64Array.from({ length: count }, (_, n) => Math.cos(angle * n)),
+});
+
 /** `sample` resampled by `factor` (above 0, at most 1 bar a short loop's rounding), with its loop on a block and a one-shot's end faded. */
 export function planSample(sample: ResampleSource, factor: number): PlannedSample {
 	const plan = plannedFrames(sample, factor);
@@ -126,9 +141,8 @@ export function planSample(sample: ResampleSource, factor: number): PlannedSampl
 
 	const cutoff = Math.min(1, k) * 0.95;
 	const half = Math.ceil(LOBES / cutoff);
-	const pcm = new Int16Array(plan.frames);
-	for (let j = 0; j < plan.frames; j++) {
-		const u = (j - offset) / k;
+	/** The level at `u`, every tap's sines taken by themselves: what the rounding is held to. */
+	const plainly = (u: number): number => {
 		const centre = Math.floor(u);
 		let sum = 0;
 		let weight = 0;
@@ -140,7 +154,42 @@ export function planSample(sample: ResampleSource, factor: number): PlannedSampl
 			weight += s * w;
 		}
 
-		const value = Math.round(sum / (weight || 1));
+		return sum / (weight || 1);
+	};
+
+	const pcm = new Int16Array(plan.frames);
+	// A frame's taps are one source frame apart, so each one's sines are the first's turned by an angle that is
+	// the same for every frame: a sine and a cosine a frame rather than two a tap.
+	const taps = 2 * half;
+	const lobe = Math.PI * cutoff;
+	const wave = turns(taps, lobe);
+	const window = turns(taps, Math.PI / half);
+	for (let j = 0; j < plan.frames; j++) {
+		const u = (j - offset) / k;
+		const first = Math.floor(u) - half + 1;
+		const ahead = u - first;
+		const [waveSin, waveCos] = [Math.sin(lobe * ahead), Math.cos(lobe * ahead)];
+		const [windowSin, windowCos] = [Math.sin((Math.PI / half) * ahead), Math.cos((Math.PI / half) * ahead)];
+		let sum = 0;
+		let weight = 0;
+		for (let n = 0; n < taps; n++) {
+			const x = ahead - n;
+			if (Math.abs(x) >= half) {
+				continue;
+			}
+
+			const sine = Math.abs(x) < NEAR ? Math.sin(lobe * x) : waveSin * wave.cos[n] - waveCos * wave.sin[n];
+			const tap = (x === 0 ? 1 : sine / (lobe * x)) * blackmanAt(windowCos * window.cos[n] + windowSin * window.sin[n]);
+			sum += at(first + n) * tap;
+			weight += tap;
+		}
+
+		let level = sum / (weight || 1);
+		if (Math.abs(level - Math.floor(level) - 0.5) < HALFWAY) {
+			level = plainly(u);
+		}
+
+		const value = Math.round(level);
 		pcm[j] = value > 32767 ? 32767 : value < -32768 ? -32768 : value;
 	}
 

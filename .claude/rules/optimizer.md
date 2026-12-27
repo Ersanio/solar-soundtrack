@@ -6,8 +6,8 @@ paths:
 
 # The optimizer
 
-Read before changing `@amk/optimize`, the top bar's Finalize, or Loop Repeated Music in the tracker
-Import dialog. How a song goes through it is in `packages/mml-optimizer/CLAUDE.md`; this is what
+Read before changing `@amk/optimize`, the top bar's Finalize, or Loop Repeated Music in the MIDI and
+tracker Import dialogs. How a song goes through it is in `packages/mml-optimizer/CLAUDE.md`; this is what
 must stay true.
 
 ## What must stay true

@@ -226,6 +226,6 @@ ledger beside the others and a row here. A ledger file has no frontmatter, and n
 | `i18n.md`                    | any text a porter reads: templates, `$localize`, the AMK/SST catalogs, command names and descriptions, `web/src/locale/messages.en.json`             |
 | `ui-and-theme.md`            | `styles.css` colours, `ThemeStore` and presets, the panes, sidebar, tabs and shared controls                                                         |
 | `import.md`                  | `@amk/import` and its MIDI, tracker module and SPC readers and writers, the three song Import dialogs and their preview                              |
-| `optimizer.md`               | `@amk/optimize`, the top bar's Finalize, Loop Repeated Music in the tracker Import dialog                                                            |
+| `optimizer.md`               | `@amk/optimize`, the top bar's Finalize, Loop Repeated Music in the MIDI and tracker Import dialogs                                                  |
 | `tooling.md`                 | the pre-hooks, `eslint.config.js`, `.prettierrc`, CI and deployment, the after-edit hook                                                             |
 | `harnesses/<name>.md`        | what each harness proves, loaded with that harness                                                                                                   |

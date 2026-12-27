@@ -75,8 +75,30 @@ export interface SoundBank {
 	instruments: BankInstrument[];
 }
 
+/** What a search of `bank` found, by what was asked: a song asks the same few hundred things of each of its notes. */
+function remembered<T>(found: WeakMap<SoundBank, Map<string, T>>, bank: SoundBank, asked: string, search: () => T): T {
+	let known = found.get(bank);
+	if (!known) {
+		known = new Map();
+		found.set(bank, known);
+	}
+
+	if (!known.has(asked)) {
+		known.set(asked, search());
+	}
+
+	return known.get(asked)!;
+}
+
+const foundRegions = new WeakMap<SoundBank, Map<string, { region: BankRegion; kit: string } | null>>();
+const foundInstruments = new WeakMap<SoundBank, Map<string, number | null>>();
+
 /** The region a kit's hit plays and that kit's name: program `program`'s, or kit 0's where that one leaves the key out. */
 export function kitRegion(bank: SoundBank, program: number, key: number): { region: BankRegion; kit: string } | null {
+	return remembered(foundRegions, bank, `${program}:${key}`, () => searchKits(bank, program, key));
+}
+
+function searchKits(bank: SoundBank, program: number, key: number): { region: BankRegion; kit: string } | null {
 	for (const index of [findInstrument(bank, program, 0, true), findInstrument(bank, 0, 0, true)]) {
 		const instrument = index === null ? null : bank.instruments[index];
 		const region = instrument?.regions.find((r) => r.low <= key && r.high >= key);
@@ -109,6 +131,12 @@ export const FLAT_ENVELOPE: BankEnvelope = {
  * bank has none.
  */
 export function findInstrument(bank: SoundBank, program: number, variation: number, drums: boolean): number | null {
+	return remembered(foundInstruments, bank, `${program}:${variation}:${drums}`, () =>
+		searchInstruments(bank, program, variation, drums),
+	);
+}
+
+function searchInstruments(bank: SoundBank, program: number, variation: number, drums: boolean): number | null {
 	const find = (wanted: (instrument: BankInstrument) => boolean): number | null => {
 		const index = bank.instruments.findIndex((i) => i.drums === drums && wanted(i));
 		return index < 0 ? null : index;

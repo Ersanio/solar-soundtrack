@@ -343,12 +343,9 @@ function planPart(
 			? (voice?.key ?? soundOf(s.note)?.key ?? s.note.key)
 			: s.note.key + bendAt(s.note.start) + (voice?.offset ?? 0);
 	};
+	const placed = pitched.map((s) => ({ range: keyRange(instrumentOf(s.note), tables), key: baseKey(s) }));
 	const outside = (octaves: number): number =>
-		pitched.filter((s) => {
-			const range = keyRange(instrumentOf(s.note), tables);
-			const key = baseKey(s) + octaves * 12;
-			return key < range.low || key > range.high;
-		}).length;
+		placed.filter(({ range, key }) => key + octaves * 12 < range.low || key + octaves * 12 > range.high).length;
 	let shift = 0;
 	if (!part.drums) {
 		for (const octaves of [0, -1, 1, -2, 2, -3, 3]) {

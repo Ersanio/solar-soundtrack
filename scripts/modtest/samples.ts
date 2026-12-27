@@ -350,3 +350,58 @@ section("samples: a library sample in a sample's place");
 	const firstOff = first ? centsOff(both, first, C2) : Infinity;
 	check("each sample plays at its library rate's pitch", Math.abs(firstOff) <= 11, firstOff.toFixed(1));
 }
+
+section("samples: the resampler's shortcut");
+
+{
+	/** The resampler said plainly: every tap's window and sine worked out by themselves. */
+	const plainly = (pcm: Int16Array, factor: number, frames: number): number[] => {
+		const cutoff = Math.min(1, factor) * 0.95;
+		const half = Math.ceil(8 / cutoff);
+		return Array.from({ length: frames }, (_, j) => {
+			const u = j / factor;
+			let sum = 0;
+			let weight = 0;
+			for (let i = Math.floor(u) - half + 1; i <= Math.floor(u) + half; i++) {
+				const x = u - i;
+				const at = x / half;
+				const window =
+					Math.abs(x) >= half ? 0 : 0.42 + 0.5 * Math.cos(Math.PI * at) + 0.08 * Math.cos(2 * Math.PI * at);
+				const tap = window * (x === 0 ? 1 : Math.sin(Math.PI * cutoff * x) / (Math.PI * cutoff * x));
+				sum += (pcm[i] ?? 0) * tap;
+				weight += tap;
+			}
+
+			return Math.max(-32768, Math.min(32767, Math.round(sum / (weight || 1))));
+		});
+	};
+
+	let seed = 7;
+	const next = (): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+	const noise = Int16Array.from({ length: 3000 }, () => Math.round((next() * 2 - 1) * 32767));
+	// Levels a step apart, whose means fall halfway between two values again and again.
+	const steps = Int16Array.from({ length: 3000 }, (_, i) => (i >> 4) & 1);
+	for (const [name, pcm] of [
+		["noise", noise],
+		["steps of one", steps],
+	] as const) {
+		const factors = [
+			0.05,
+			0.1,
+			0.113,
+			0.25,
+			0.302,
+			0.5,
+			0.75,
+			0.999,
+			...Array.from({ length: 12 }, () => 0.05 + 0.95 * next()),
+		];
+		const unlike = factors.filter((factor) => {
+			const plan = planSample({ pcm, loopStart: 0, loopLength: 0 }, factor);
+			// A one-shot's last frames are faded, so they are left out.
+			const frames = Math.floor(plan.pcm.length * 0.7);
+			return plainly(pcm, plan.factor, frames).some((value, j) => value !== plan.pcm[j]);
+		});
+		check(`${name}: every frame is what the plain sum rounds to`, unlike.length === 0, unlike.join());
+	}
+}

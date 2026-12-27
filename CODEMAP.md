@@ -162,11 +162,11 @@ something in the directory, which load by themselves when such a file is opened.
 - `smf.ts` — A Standard MIDI File, read into its tracks of timed events.
 - `write-mml.ts` (1000+ lines) — A MIDI performance written out as an `#amk 4` song on the stock instruments, or on a sound bank's samples as custom ones, each kept part on a channel of its own or, where the porter lets them, sharing one with parts it never overlaps.
   - `CHANNEL_LIMIT`:98 `tempoFor`:114 `velocityNybble`:119 `audible`:141 `keyRange`:153 `emitted`:164 `within`:169
-  - `timebase`:228 `barStarts`:237 `planPart`:273 `ringOut`:452 `vibratoBytes`:466 `slidePieces`:480
-  - `soundedPieces`:567 `ChannelText`:594 `write`:617 `settings`:642 `qFor`:663 `instrumentFor`:671
-  - `volumeFor`:679 `panFor`:686 `vibratoFor`:693 `push`:700 `reach`:705 `flush`:718 `nextBoundary`:730 `rest`:736
-  - `opening`:749 `setOctave`:755 `note`:769 `mergePlans`:840 `trimTo`:870 `settleVoices`:892 `bankHeader`:905
-  - `describe`:938 `writeSong`:948
+  - `timebase`:228 `barStarts`:237 `planPart`:273 `ringOut`:449 `vibratoBytes`:463 `slidePieces`:477
+  - `soundedPieces`:564 `ChannelText`:591 `write`:614 `settings`:639 `qFor`:660 `instrumentFor`:668
+  - `volumeFor`:676 `panFor`:683 `vibratoFor`:690 `push`:697 `reach`:702 `flush`:715 `nextBoundary`:727 `rest`:733
+  - `opening`:746 `setOctave`:752 `note`:766 `mergePlans`:837 `trimTo`:867 `settleVoices`:889 `bankHeader`:902
+  - `describe`:935 `writeSong`:945
 
 ## packages/song-import/src/mml
 
@@ -233,7 +233,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `model.ts` — What a tracker module's reader and player hand the writer, in units no one format owns: a sample's PCM and the rate it plays at on its reference note, and every channel's pitch in semitones from that note, tick by tick.
 - `perform.ts` — A module played from one of its orders to where it comes round: the walk every format shares.
 - `pingpong.ts` — A ping-pong loop laid out as a forward one: the loop, then the loop backwards, since a BRR loop only runs forward.
-- `samples.ts` — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
+- `samples.ts` (300+ lines) — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
 - `voice.ts` — The voice behind a module's channel: whether its sample is still sounding, and the record of what it sounded on every tick, in `tracker/model.ts`'s terms.
 - `write-mml.ts` (1000+ lines) — A played tracker module written out as an `#amk 4` song: each kept channel on one of AddmusicK's, or with `share` channels whose notes never overlap taking turns on one, each sample a custom instrument after `#default` (or `#optimized`).
   - `TRACKER_CHANNEL_LIMIT`:45 `DRIVER_TICKS`:47 `notesOf`:138 `mergeChannels`:186 `volumeOf`:211 `panOf`:220
@@ -414,7 +414,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `support.ts` — What every `miditest` section shares: a MIDI file built in memory, imported, compiled, walked and diagnosed as the editor does.
 - `timing.ts` — `miditest`: time — every division lands on the driver's 48 ticks a quarter, each snap grid rounds as it says, and a tempo change is a `t` at its tick.
 - `voices.ts` — `miditest`: a channel's chords split into parts that play one note at a time, a melody and its bass kept apart, the pedal held, and eight parts kept out of more.
-- `writer.ts` — `miditest`: the song the MIDI Import dialog's worker writes — on the stock instruments, on a sound bank resampled into the room left, and off the bank again, from copies of what it is sent.
+- `writer.ts` — `miditest`: the song the MIDI Import dialog's worker writes — on the stock instruments, on a sound bank resampled into the room left, off the bank again, and with its repeats looped, from copies of what it is sent.
 
 ## scripts/modtest
 
@@ -1555,7 +1555,8 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `import.md`
 
 - `candidate.ts` — A written import compiled, assembled and walked as the document would be: what an Import dialog's preview plays and what its Import is held back by.
-- `midi.ts` — The MIDI Import dialog's song: its parts on the stock instruments, or on a sound bank's samples resampled to what the song leaves of ARAM.
+- `looped-texts.ts` — Written songs looped by the optimizer, each remembered by its text, for the Import dialogs' writers.
+- `midi.ts` — The MIDI Import dialog's song: its parts on the stock instruments, or on a sound bank's samples resampled to what the song leaves of ARAM, looped where the music repeats.
 - `spc.ts` — The SPC Import dialog's song: decoded where its driver is AddmusicK, and otherwise rebuilt from the trace, looped and fitted to ARAM.
 - `tracker.ts` (300+ lines) — The tracker Import dialog's song: the module written at the largest factor its Auto samples can share, looped, with every sample encoded.
 
@@ -1586,6 +1587,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `piano-roll-view.md`, `samples.md`, `ui-and-theme.md`
 
+- `alike.ts` — Whether two plain values say the same: primitives, and arrays, maps, sets and objects of them.
 - `channel-palette.ts` — The eight music channels' colours, as Tailwind class names.
 - `format.ts` — Formatting helpers shared by the editor's panels.
 - `hex.pipe.ts` — Hex formatting for templates.

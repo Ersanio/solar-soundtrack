@@ -32,6 +32,7 @@ MIDI channel 10 are drums and often multiple drums play at the same time. This t
 ### Settings
 
 - `Snap`: The grid that the notes are moved to. A finer grid stays closer to the original timing, but makes the MML longer. Use `1/48 (triplets)` if the song has triplets
+- `Loop Repeated Music`: Writes music that repeats as loops, which makes the song data smaller. With a sound bank, this leaves more room for its samples. [Finalize](finalize.md) does the same
 - `Echo from reverb`: Adds echo to the channels which have reverb in the MIDI file
 - `Share channels`: See [Choosing the channels](#choosing-the-channels)
 - `Loop at the markers`: Loops the song where the MIDI file says it should. When disabled, the whole song loops. This only appears if the file has loop markers

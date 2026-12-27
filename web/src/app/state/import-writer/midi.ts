@@ -1,4 +1,4 @@
-/** The MIDI Import dialog's song: its parts on the stock instruments, or on a sound bank's samples resampled to what the song leaves of ARAM. */
+/** The MIDI Import dialog's song: its parts on the stock instruments, or on a sound bank's samples resampled to what the song leaves of ARAM, looped where the music repeats. */
 
 import { type BankSample, type SoundBank, heardSample, shareRoom } from '@amk/import/bank';
 import {
@@ -15,6 +15,7 @@ import { readInstrumentTables } from '@amk/spc/instruments';
 import { bankSampleNames } from '../../editor/import-dialog/sound-bank/bank-names';
 import { type SongKit, compileWith, freeAram } from '../song-kit';
 import { type Candidate, NO_CANDIDATE, buildCandidate } from './candidate';
+import { LoopedTexts } from './looped-texts';
 
 export interface MidiSource {
   midi: MidiImport;
@@ -24,6 +25,8 @@ export interface MidiSource {
 }
 
 export interface MidiChoices extends Omit<SongOptions, 'bank' | 'fallbackTitle'> {
+  /** Loop the music that repeats, through `@amk/optimize`. */
+  loopRepeats: boolean;
   /** Whether the parts are played on the bank rather than the stock instruments. */
   onBank: boolean;
   /** What is chosen of the bank, read only while it is on. */
@@ -37,6 +40,8 @@ export interface WrittenMidi {
   text: string;
   channels: WrittenSong['channels'];
   warnings: WrittenSong['warnings'];
+  /** The song bytes Loop Repeated Music saves. */
+  saved: number;
   /** The bank's samples the song plays, encoded. */
   brrs: readonly (SongBankSample & { bytes: Uint8Array; size: number })[];
   candidate: Candidate;
@@ -46,6 +51,7 @@ export interface WrittenMidi {
 export class MidiWriter {
   /** Each encoding of the bank's samples, by what it was made at. */
   private readonly encodings = new WeakMap<BankSample, Map<string, Uint8Array>>();
+  private readonly loopedTexts = new LoopedTexts();
 
   constructor(private source: MidiSource) {}
 
@@ -74,6 +80,7 @@ export class MidiWriter {
       text: written.text,
       channels: written.channels,
       warnings: written.warnings,
+      saved: written.saved,
       brrs: brrs.map(({ brr, ...sample }) => ({ ...sample, size: brr.data.length })),
       candidate:
         written.channels.length === 0
@@ -86,18 +93,18 @@ export class MidiWriter {
     };
   }
 
-  /** The song, its bank samples at `factors` (1 where one is not named). */
+  /** The song, its bank samples at `factors` (1 where one is not named), looped with Loop Repeated Music. */
   private writeAt(
     kit: SongKit,
     choices: MidiChoices,
     factors: ReadonlyMap<number, number>,
-  ): WrittenSong {
+  ): WrittenSong & { saved: number } {
     const { midi, fileName } = this.source;
     const bank = this.bankOf(choices);
     const { grid, keep, share, instruments, drums, echo, loop } = choices;
     const { programs, stockDrums, ranges, optimized } = choices;
     const names = bank ? bankSampleNames(bank, fileName) : [];
-    return writeMidi(
+    const written = writeMidi(
       midi,
       {
         grid,
@@ -120,6 +127,12 @@ export class MidiWriter {
       },
       readInstrumentTables(kit.driver.programData, kit.driver.manifest.programPos),
     );
+    if (!choices.loopRepeats) {
+      return { ...written, saved: 0 };
+    }
+
+    const files = written.samples.map((sample) => sample.name);
+    return { ...written, ...this.loopedTexts.of(kit, written.text, files) };
   }
 
   /**

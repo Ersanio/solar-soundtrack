@@ -15,9 +15,9 @@ import { type BrrSample, decodeBrr, emptySample, loopFrame, parseBrr } from '@am
 import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
 import { SPC_SAMPLE_RATE } from '@amk/spc/wasm-host';
 import { moduleSampleName, stemOf } from '../../editor/import-dialog/file-stem';
-import { optimizeText } from '../optimize-text';
 import { type SongKit, compileWith, freeAram, resolveSamples } from '../song-kit';
 import { type Candidate, NO_CANDIDATE, buildCandidate } from './candidate';
+import { LoopedTexts } from './looped-texts';
 
 /** A library file played in a sample's place, shifted by semitones from the pitch heard in both. */
 export interface LibraryChoice {
@@ -109,8 +109,7 @@ export class TrackerWriter {
   private readonly encodings = new Map<string, Encoding>();
   /** The pitch heard in each module sample and library file, `null` for none. */
   private readonly fundamentals = new Map<string, number | null>();
-  /** Optimized writes by the text written, so a factor that writes the same song again costs nothing. */
-  private readonly optimizedWrites = new Map<string, { text: string; saved: number }>();
+  readonly loopedTexts = new LoopedTexts();
 
   constructor(private source: TrackerSource) {}
 
@@ -232,21 +231,6 @@ export class TrackerWriter {
 
     return entry;
   }
-
-  optimized(kit: SongKit, text: string, names: readonly string[]): { text: string; saved: number } {
-    let optimized = this.optimizedWrites.get(text);
-    if (!optimized) {
-      const result = optimizeText(kit, text, 'import', names);
-      optimized = { text: result.text, saved: result.before - result.after };
-      if (this.optimizedWrites.size > 16) {
-        this.optimizedWrites.clear();
-      }
-
-      this.optimizedWrites.set(text, optimized);
-    }
-
-    return optimized;
-  }
 }
 
 /** One write of the song: the choices it is made under, and the writes that measure its room. */
@@ -313,7 +297,7 @@ class Pass {
     const attempt = (passLoops: boolean) => {
       const written = writeTracker(this.mod, { ...options, passLoops });
       const names = filesOf(this.mod, written).map((file) => file.name);
-      return { ...written, ...this.writer.optimized(this.kit, written.text, names) };
+      return { ...written, ...this.writer.loopedTexts.of(this.kit, written.text, names) };
     };
 
     const flat = attempt(false);

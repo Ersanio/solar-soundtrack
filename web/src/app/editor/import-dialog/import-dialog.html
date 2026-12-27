@@ -250,6 +250,20 @@
             </amk-setting>
 
             <amk-setting
+              i18n-label="@@import.loop-repeats"
+              label="import.loop-repeats"
+              i18n-title="@@import.loop-repeats.title"
+              title="import.loop-repeats.title"
+              [note]="loopNote()"
+            >
+              <button
+                amk-check
+                [pressed]="loopRepeats()"
+                (click)="loopRepeats.set(!loopRepeats())"
+              ></button>
+            </amk-setting>
+
+            <amk-setting
               i18n-label="@@import.share"
               label="import.share"
               i18n-note="@@import.share.note"

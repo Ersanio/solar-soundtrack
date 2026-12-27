@@ -1,6 +1,7 @@
 /** `spcimporttest`: the song the SPC Import dialog's worker writes — decoded and rebuilt, from copies of what it is sent, voices left out and put back, and the stock set chosen. */
 
 import { traceFrames, traceSpc } from "@amk/spc/dsp-trace";
+import { compareTraces, comparedFrames } from "@amk/spc/dsp-compare";
 import { SpcWriter } from "../../web/src/app/state/import-writer/spc";
 import { check, section } from "../harness";
 import { kitOf, writtenAlike } from "../import-writers";
@@ -45,6 +46,22 @@ section("writer: a rebuilt song");
 	const source = { read: { ...imported, song: null }, trace };
 	const { written, writer } = writtenAlike("rebuilt", SpcWriter, kit, source, CHOICES);
 	check("it fits beside #default", written.group === "default" && written.candidate.song !== null);
+	const again = (maxFrames: number) =>
+		compareTraces(trace, traceSpc(core, written.candidate.song!.spc, { maxFrames, ticks: true }), {
+			...written,
+			limit: Infinity,
+		});
+	const passed = comparedFrames(trace, written);
+	const [first, whole] = [again(passed), again(trace.frames)];
+	check(
+		"its first pass is judged alike whether or not the rest is played",
+		passed < trace.frames && first.score === whole.score && first.differenceCount === whole.differenceCount,
+		`${passed} of ${trace.frames} frames, ${first.score} and ${whole.score}`,
+	);
+	check(
+		"a song that does not go round is played as long as it was heard",
+		comparedFrames(trace, { ...written, passEnd: null }) === trace.frames,
+	);
 	check("the notice is at its top", written.text.includes("; rebuilt"));
 	check("each voice's notes have their keys", written.keys?.[0].length !== 0 && written.keys?.[0][0].key !== null);
 

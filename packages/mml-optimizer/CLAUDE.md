@@ -2,7 +2,7 @@
 
 A song rewritten to compile smaller and play exactly as it did: music that repeats becomes label
 loops, calls from other channels, transposed calls and superloops, and, when finalizing, long rests
-become superloops. The tracker Import dialog runs it on every write (`import` mode), and the top
+become superloops. The MIDI and tracker Import dialogs run it on every write (`import` mode), and the top
 bar's Finalize runs it on the open song (`finalize` mode). The rules it keeps, and the porter
 techniques it follows, are in `.claude/rules/optimizer.md`.
 

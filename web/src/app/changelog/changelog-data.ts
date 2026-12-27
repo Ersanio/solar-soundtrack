@@ -13,6 +13,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     items: [
       "Hex dump colours each channel's data, highlights the notes being played, and can be collapsed",
       'Importing a song no longer freezes the editor, and shows its progress',
+      'Loop Repeated Music when importing MIDI files',
     ],
   },
   {

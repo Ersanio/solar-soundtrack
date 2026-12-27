@@ -11,7 +11,7 @@
 
 import type { DspTrace, TraceComparison, TracePace } from '@amk/core/dsp-trace';
 import { LONGEST_TRACE, cutShort } from '@amk/import/spc';
-import { compareTraces } from '@amk/spc/dsp-compare';
+import { comparedFrames, compareTraces } from '@amk/spc/dsp-compare';
 import { traceFrames, traceSpc } from '@amk/spc/dsp-trace';
 import { coreFor } from './spc-core';
 
@@ -80,9 +80,9 @@ addEventListener('message', (event: MessageEvent<SpcImportRequest>) => {
         throw new Error('The SPC has not been heard.');
       }
 
-      // As long as the original was heard, and the import's own ticks counted to place the differences.
+      // No longer than its first pass takes, and the import's own ticks counted to place the differences.
       const imported = traceSpc(core, request.spc, {
-        maxFrames: original.frames,
+        maxFrames: comparedFrames(original, request),
         ticks: true,
         progress,
       });

@@ -159,6 +159,7 @@ export class ImportDialog {
     full: $localize`:@@import.keep.full.title:import.keep.full.title`,
     fullShared: $localize`:@@import.keep.full-shared.title:import.keep.full-shared.title`,
     writing: $localize`:@@import.working.writing:import.working.writing`,
+    loopNote: $localize`:@@import.loop-repeats.note:import.loop-repeats.note`,
     asFile: $localize`:@@import.part.as-file:import.part.as-file`,
     several: $localize`:@@import.part.several:import.part.several`,
     kit: $localize`:@@import.part.kit:import.part.kit`,
@@ -210,6 +211,8 @@ export class ImportDialog {
   protected readonly echo = signal(true);
   protected readonly loopAtMarkers = signal(true);
   protected readonly share = signal(false);
+  /** Loop the music that repeats, through `@amk/optimize`, so the song takes less of ARAM. */
+  protected readonly loopRepeats = signal(true);
   protected readonly preview = signal<ImportPreview | null>(null);
 
   /** Which parts cannot share a channel, on the sounds the kit is played on. */
@@ -284,6 +287,7 @@ export class ImportDialog {
           echo: this.echo(),
           share: this.share(),
           loop: this.loopAtMarkers() ? 'markers' : 'song',
+          loopRepeats: this.loopRepeats(),
           onBank: this.bankOn(),
           programs: this.programs(),
           stockDrums: this.stockDrums(),
@@ -304,6 +308,18 @@ export class ImportDialog {
   );
 
   protected readonly error = computed(() => this.writer.failure() ?? this.candidate().error);
+  /** Under Loop Repeated Music, the song bytes it saves, or what it does while it saves none. */
+  protected readonly loopNote = computed(() => {
+    const saved = this.written()?.saved ?? 0;
+    if (saved === 0) {
+      return this.text.loopNote;
+    }
+
+    const bytes = saved.toLocaleString();
+    return this.brrs().length > 0
+      ? $localize`:@@import.loop-repeats.saved-samples:import.loop-repeats.saved-samples ${bytes}:bytes:`
+      : $localize`:@@import.loop-repeats.saved:import.loop-repeats.saved ${bytes}:bytes:`;
+  });
   /** Whether there is a song to play. The last one stands while the next is written. */
   protected readonly playable = computed(() => this.candidate().song !== null);
   protected readonly canImport = computed(() => this.playable() && !this.writer.pending());

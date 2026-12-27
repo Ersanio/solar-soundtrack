@@ -384,6 +384,22 @@ interface Pair {
 	timeOff: number;
 }
 
+/** How much longer than its first pass an import is played to be compared, for its last notes to be heard out: ten seconds. */
+const HEARD_OUT = 320_000;
+
+/**
+ * How many frames of an import to trace to compare its first pass with `original`, which is what a comparison is
+ * about where the song goes round; {@link TraceComparison.everyPass} is then of no more than was played.
+ */
+export function comparedFrames(
+	original: DspTrace,
+	{ pace, passEnd }: Pick<CompareOptions, "pace" | "passEnd">,
+): number {
+	return typeof passEnd === "number"
+		? Math.min(original.frames, Math.ceil(paced(pace)(passEnd)) + HEARD_OUT)
+		: original.frames;
+}
+
 /** Holds `imported` to `original`. */
 export function compareTraces(original: DspTrace, imported: DspTrace, options: CompareOptions): TraceComparison {
 	const tolerance = options.cents ?? 25;

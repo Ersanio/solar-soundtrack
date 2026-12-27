@@ -279,3 +279,9 @@ and moved away from, with the reason. The rule carries one index line per entry.
   a module and 0.3 s for a MIDI on a bank, on opening and most of it again at each choice. The chain is the same on the worker,
   and the songs are the same to the byte. One worker for the writer and the SPC's comparison was not taken: a voice
   left out while an import is compared would wait a second or two for it.
+- **The rhythm of all the voices kept as some are left out, and the score worked out from the first** — both to make a voice
+  toggled quick. Finding the tempo and the loop is most of writing an SPC, and they are the song's, so they were kept from the
+  first write: over 374 SPCs with their busiest voice, their quietest and half of them left out, writing took a quarter of the time,
+  but 14 of 1,064 songs came out over 5 points less alike against 6 more, by up to 14. With them kept, the score was taken from each
+  voice's share of the first comparison: over a point off in 65 of 959, by up to 16, since what the driver plays of a voice depends
+  on the others. Both are found and measured again; only the pass after the first is left out of the comparison.

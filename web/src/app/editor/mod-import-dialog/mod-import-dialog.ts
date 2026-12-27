@@ -129,7 +129,7 @@ export class ModImportDialog {
     fullShared: $localize`:@@import.keep.full-shared.title:import.keep.full-shared.title`,
     unplayed: $localize`:@@import.mod.sample.unplayed:import.mod.sample.unplayed`,
     leftOut: $localize`:@@import.mod.sample.left-out:import.mod.sample.left-out`,
-    loopNote: $localize`:@@import.mod.loop-repeats.note:import.mod.loop-repeats.note`,
+    loopNote: $localize`:@@import.loop-repeats.note:import.loop-repeats.note`,
     auto: $localize`:@@import.mod.rate.auto:import.mod.rate.auto`,
     byHand: $localize`:@@import.mod.rate.by-hand:import.mod.rate.by-hand`,
     drop: $localize`:@@import.mod.rate.drop:import.mod.rate.drop`,
@@ -263,7 +263,7 @@ export class ModImportDialog {
   protected readonly loopNote = computed(() => {
     const bytes = this.written()?.saved ?? 0;
     return bytes > 0
-      ? $localize`:@@import.mod.loop-repeats.saved:import.mod.loop-repeats.saved ${bytes.toLocaleString()}:bytes:`
+      ? $localize`:@@import.loop-repeats.saved-samples:import.loop-repeats.saved-samples ${bytes.toLocaleString()}:bytes:`
       : this.text.loopNote;
   });
 

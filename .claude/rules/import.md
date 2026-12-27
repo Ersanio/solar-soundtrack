@@ -126,10 +126,13 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   always what the choices say. The newest job waits for the one being written, and those between are never
   written. What a control shows is the choice, never the song's own value: a slider told the last song's factor
   would go back under the pointer.
+- **Every song written is remembered while the dialog is open** (`ImportWriter.remembered`, `sameJob`), and an SPC's comparison with it, so
+  choices gone back to are answered at once. The kit and the source are compared by identity and the choices by what they say.
 - **Work under way is told beside Import** (`ImportOutcome.working`): a label with a bar, once it has gone on for
   150 ms, in room the footer always keeps. An SPC's trace and its comparison say how far they are; the writer
   cannot, and its bar sweeps. An SPC's Import waits for the
   comparison too (`unjudged`), so its score is seen before it is taken, but never for one that failed.
+  Only an import's first pass is played for it (`comparedFrames`), which is all the score is about.
 - **The preview is a third `AudioContext`** (`import-preview.ts`), not `Playback` or `Audition`:
   the candidate is not the document. It is made when the dialog opens and disposed when it closes,
   however it closes (`Modal.closed`). Pressing play stops the transport and the previewer first
@@ -141,6 +144,9 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   chip and the header's eight slots are read from the written song's `channels`. The MIDI dialog's `keep` is a `computed` over the
   porter's choice (`chosen`, `null` while the suggestion stands) and the clashes, so a bank or a drum that
   rings longer leaves out what no longer fits and gives it back when it does.
+- **Loop Repeated Music**, in the MIDI and tracker dialogs, is on until pressed: each write is looped by `@amk/optimize`
+  before its room is measured (`LoopedTexts`, memoised by text), so what it saves goes to a bank's or a module's samples.
+  A MIDI song is written flat, with no loops of the writer's own to fall back to. The note under it says the bytes saved.
 - **The drum map** (`import-drums.ts`) is a write option, `SongOptions.drums`: it changes the
   instrument and pitch a GM drum key is written with, never the kit's families or its parts, which
   `GM_DRUMS` fixes at read time. It holds only what differs from stock and is kept in storage
@@ -431,3 +437,4 @@ entry goes there, with its line here, in the same change.
 - **Envelopes that move inside notes dropped to fit ARAM** — `plain`, `fitEnvelopes`, `TRACE_DETAILS`
 - **`#optimized`'s copies for the stock samples a song was heard on** — `besideSet`, `standIns`
 - **A song written on the page, as a `computed` chain** — `ImportWriter`, `buildCandidate`
+- **The rhythm of all the voices kept as some are left out, and the score worked out from the first** — `rhythmOf`, `compareTraces`

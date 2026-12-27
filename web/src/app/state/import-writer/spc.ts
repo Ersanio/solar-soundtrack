@@ -15,9 +15,9 @@ import {
 } from '@amk/import/spc';
 import type { BrrSample } from '@amk/spc/brr';
 import { brrFile } from '../../editor/resample/bank-split';
-import { optimizeText } from '../optimize-text';
 import type { SongKit } from '../song-kit';
 import { type Candidate, buildCandidate } from './candidate';
+import { LoopedTexts } from './looped-texts';
 
 /** The stock set a rebuilt song lists first: a key, worded by the dialog. */
 export type Group = 'default' | 'optimized' | 'none';
@@ -73,8 +73,7 @@ const fileOf = (sample: BrrSample) => ({
 });
 
 export class SpcWriter {
-  /** Optimized texts by the flat text written, so a choice that writes the same song costs nothing. */
-  private readonly optimizedTexts = new Map<string, string>();
+  private readonly loopedTexts = new LoopedTexts();
 
   constructor(private source: SpcSource) {}
 
@@ -167,7 +166,9 @@ export class SpcWriter {
       const sample = out.samples.samples[srcn];
       return ownSample(sample.name, sample);
     });
-    const text = this.optimized(kit, out.text, samples);
+    // It is written flat, and a flat song soon outgrows ARAM.
+    const names = samples.map((sample) => sample.sampleName);
+    const { text } = this.loopedTexts.of(kit, out.text, names);
     return {
       text,
       decodeWarnings: [],
@@ -182,19 +183,5 @@ export class SpcWriter {
       group,
       candidate: buildCandidate(kit, text, samples),
     };
-  }
-
-  /** A rebuilt song looped by the optimizer: it is written flat, and a flat song soon outgrows ARAM. */
-  private optimized(kit: SongKit, text: string, samples: readonly BrrSample[]): string {
-    const known = this.optimizedTexts.get(text);
-    if (known !== undefined) {
-      return known;
-    }
-
-    const names = samples.map((sample) => sample.sampleName);
-    const result = optimizeText(kit, text, 'import', names);
-    const out = result.after < result.before ? result.text : text;
-    this.optimizedTexts.set(text, out);
-    return out;
   }
 }
