@@ -167,24 +167,39 @@ export interface Reconstructed extends TraceWriteResult {
 	samples: SpcSamples;
 }
 
+/** Each voice's notes as {@link keyOfDifference} looks them up, without the trace a {@link TracePlan} holds on to. */
+export type NoteKeys = readonly (readonly {
+	/** Where the note starts, in the import's ticks and in the original's frames. */
+	tick: number;
+	frame: number;
+	/** The key it is written at, 0 for `o1 c`; `null` for noise, which has none. */
+	key: number | null;
+}[])[];
+
+/** The key of every note of `plan`. */
+export function noteKeys(plan: TracePlan): NoteKeys {
+	return plan.voices.map((notes) =>
+		notes.map((note) => {
+			const { noise, stock } = plan.instruments[note.instrument];
+			return { tick: note.tick, frame: note.from.frame, key: noise ? null : note.key + (stock?.transpose ?? 0) };
+		}),
+	);
+}
+
 /**
- * The key a difference's note is written at, 0 for `o1 c`: the original's, or the import's where it alone plays one.
- * `channels` is the import's for each voice; a note of noise has no key.
+ * The key a difference's note is written at: the original's, or the import's where it alone plays one.
+ * `channels` is the import's for each voice.
  */
 export function keyOfDifference(
-	plan: TracePlan,
+	keys: NoteKeys,
 	{ frame, voice, channel, tick }: TraceDifference,
 	channels: readonly number[],
 ): number | null {
 	const note =
 		frame === null
-			? plan.voices[channels.indexOf(channel)]?.filter((each) => each.tick + LEAD_IN <= tick).at(-1)
-			: plan.voices[voice]?.find(({ from }) => from.frame === frame);
-	if (!note || plan.instruments[note.instrument].noise) {
-		return null;
-	}
-
-	return note.key + (plan.instruments[note.instrument].stock?.transpose ?? 0);
+			? keys[channels.indexOf(channel)]?.filter((each) => each.tick + LEAD_IN <= tick).at(-1)
+			: keys[voice]?.find((each) => each.frame === frame);
+	return note?.key ?? null;
 }
 
 /** The register `FLG` held at `frame`, from where the trace began and every change up to it. */

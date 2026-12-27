@@ -11,11 +11,6 @@
       <amk-channel-slots sectionAside [names]="slots()" />
       @if (channelRows().length > 0) {
         <amk-keep-grid [rows]="channelRows()" (toggled)="toggleKeep($event)" />
-      } @else if (tracing()) {
-        <p class="text-ink-muted flex items-center gap-2 px-3 py-4 text-xs">
-          <span class="bg-accent h-2 w-2 shrink-0 animate-pulse rounded-full"></span>
-          <ng-container i18n="@@import.spc.tracing">import.spc.tracing</ng-container>
-        </p>
       }
     </amk-section>
 
@@ -145,7 +140,7 @@
       >
         import.spc.coming-soon
       </p>
-      <amk-import-player [player]="player" [ready]="canImport()" />
+      <amk-import-player [player]="player" [ready]="playable()" />
       @if (previewError(); as problem) {
         <p class="text-danger text-xs">{{ problem }}</p>
       }
@@ -169,7 +164,7 @@
               i18n-label="@@import.spc.song-data"
               label="import.spc.song-data"
               [value]="songSize()"
-              [dim]="!canImport()"
+              [dim]="!playable()"
             />
           </div>
           @if (budget(); as budget) {
@@ -240,6 +235,7 @@
       modalFooter
       [error]="error()"
       [blocked]="blocked()"
+      [working]="working()"
       [samples]="ownSamples()"
       [replacing]="replacing()"
     />

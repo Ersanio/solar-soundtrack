@@ -1,4 +1,6 @@
-@if (error(); as error) {
+@if (told()?.label; as label) {
+  <p class="text-ink">{{ label }}</p>
+} @else if (error(); as error) {
   <p class="text-danger">{{ error }}</p>
 } @else if (blocked(); as why) {
   <p class="text-ink">{{ why }}</p>
@@ -23,3 +25,14 @@
     }
   </p>
 }
+
+<!-- In its place whether or not there is work, so the footer never moves. -->
+<div class="mt-1.5 h-1 overflow-hidden rounded-full" [class.bg-inset]="told()">
+  @if (told(); as working) {
+    @if (working.fraction === null) {
+      <div class="bg-accent animate-sweep h-full w-1/3 rounded-full"></div>
+    } @else {
+      <div class="bg-accent h-full rounded-full" [style.width.%]="100 * working.fraction"></div>
+    }
+  }
+</div>

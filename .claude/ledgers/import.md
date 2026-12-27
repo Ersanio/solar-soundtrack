@@ -274,3 +274,8 @@ and moved away from, with the reason. The rule carries one index line per entry.
 - **The drum map opened by a toggle in each drum part** — it opened under the whole table, out of view of the toggle
   that had been pressed, and three toggles lit at once for one map. It is a section of its own that folds, always
   in its place under the parts, and a drum part has a button that opens it and brings it up.
+- **A song written on the page, as a `computed` chain** — the dialogs wrote, optimized, compiled and walked the song in
+  the `computed`s its rows read, which held the page for as long as that took: 0.3 to 1.1 s for a rebuilt SPC, 0.5 to 0.6 s for
+  a module and 0.3 s for a MIDI on a bank, on opening and most of it again at each choice. The chain is the same on the worker,
+  and the songs are the same to the byte. One worker for the writer and the SPC's comparison was not taken: a voice
+  left out while an import is compared would wait a second or two for it.

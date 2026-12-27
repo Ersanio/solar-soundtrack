@@ -1,7 +1,7 @@
 /** The `.brr` each of a sound bank's samples is written to by a song. */
 
 import type { SoundBank } from '@amk/import/bank';
-import { stemOf } from '../read-module';
+import { stemOf } from '../file-stem';
 
 /** `text` without what MML reads in a name or a file system refuses. */
 const clean = (text: string): string =>

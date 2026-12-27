@@ -29,5 +29,6 @@ await runSections([
 	["catch-all", () => import("./catch-all")],
 	["compare", () => import("./compare")],
 	["engine", () => import("./engine")],
+	["writer", () => import("./writer")],
 	["fixtures", () => import("./fixtures")],
 ]);

@@ -80,6 +80,11 @@ Diagnostics, the build statistics, the ARAM budget and the hex dump are all `com
 `assembleSpc()` is a method rather than a `computed` because it copies 64 KiB of ARAM plus every
 sample — wasted work on each keystroke.
 
+Compiling, resolving samples and assembling an SPC are plain functions over a `SongKit`
+(`state/song-kit.ts`), which the stores go through and a worker can be sent. The Import dialogs write
+their songs that way, on `import-writer.worker.ts` through an `ImportWriter` each
+(`.claude/rules/import.md`).
+
 ## Adding a view
 
 `editor-pane.ts` is a shell. It owns which tab is selected and nothing else, so a view is a folder

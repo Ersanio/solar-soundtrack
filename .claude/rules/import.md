@@ -5,6 +5,9 @@ paths:
   - 'web/src/app/editor/mod-import-dialog/**'
   - 'web/src/app/editor/spc-import-dialog/**'
   - 'web/src/app/state/spc-import.worker.ts'
+  - 'web/src/app/state/import-writer.ts'
+  - 'web/src/app/state/import-writer.worker.ts'
+  - 'web/src/app/state/import-writer/**'
   - 'packages/spc/src/dsp-trace.ts'
   - 'packages/spc/src/dsp-compare.ts'
   - 'packages/core/src/dsp-trace.ts'
@@ -113,8 +116,20 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   tracker dialog, an `.spc` to `SpcImportDialog`, and everything else to `ImportDialog`, which says why when it cannot read it. The
   tracker dialog unwraps a UMX (`unwrapUmx`) and reads the module inside with the format's reader (`readModule`, shared with the Samples page's
   Import dialog, `samples.md`).
-- The candidate is a `computed` chain: written, compiled with `EditorStore.compileText`, assembled
-  with `EditorStore.spcFor`, walked for its clock. Import is held back while it has no SPC.
+- **A song is written on a worker** (`import-writer.worker.ts`), all three dialogs' alike: written, optimized,
+  compiled, assembled and walked for its clock (`import-writer/`: `spc.ts`, `tracker.ts` and `midi.ts` over
+  `candidate.ts`). The page reads the file, holds the choices and words what comes back, warnings coming as
+  codes. A writer loads nothing of Angular's and compiles through a `SongKit` (`state-and-editor.md`); a
+  source, such as a module or a sound bank, is sent when it changes and kept with the writer's caches.
+- **The choices are one object, `job`, and the song standing answers one** (`ImportWriter.pending`). While they are not
+  the same, the last song stays on show and goes on playing, and Import is held back, so what is imported is
+  always what the choices say. The newest job waits for the one being written, and those between are never
+  written. What a control shows is the choice, never the song's own value: a slider told the last song's factor
+  would go back under the pointer.
+- **Work under way is told beside Import** (`ImportOutcome.working`): a label with a bar, once it has gone on for
+  150 ms, in room the footer always keeps. An SPC's trace and its comparison say how far they are; the writer
+  cannot, and its bar sweeps. An SPC's Import waits for the
+  comparison too (`unjudged`), so its score is seen before it is taken, but never for one that failed.
 - **The preview is a third `AudioContext`** (`import-preview.ts`), not `Playback` or `Audition`:
   the candidate is not the document. It is made when the dialog opens and disposed when it closes,
   however it closes (`Modal.closed`). Pressing play stops the transport and the previewer first
@@ -150,8 +165,8 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   any row, and the samples' ARAM bar in the samples' own header, which stays in view as they scroll. Play has the
   focus as the dialog opens, or once an SPC has been heard (`ImportPlayer`).
 - **The tracker dialog** (`mod-import-dialog/`), for any tracker module, is the MIDI dialog's shape on the same preview and
-  candidate chain (`import-candidate.ts`), with the song's samples passed beside the library
-  (`EditorStore.compileText`'s extra names, `SampleStore.resolveWith`) until Import adds them
+  writer (`import-writer/tracker.ts`), with the song's samples passed beside the library
+  (`buildCandidate`'s `samples`) until Import adds them
   (`SampleStore.add`); Undo brings the old song back and leaves the samples. Every sample on Auto
   shares the one factor that fills what ARAM has left once the song, its stock set and the samples with a
   factor of their own are in. The room is measured on a write with every Auto sample at 1 and the
@@ -169,7 +184,7 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
   but the import's own names (`libraryOptions`): it is neither encoded nor added, its rate comes
   from `libraryFactor` over the pitch heard in both and the porter's semitones (`replacements`), and
   a stock name is not listed again in `#samples`; the room and the budget count its real bytes
-  through `SampleStore.resolveWith`'s fall-back to the library. A module holding more than one song shows
+  through `resolveSamples`'s fall-back to the library. A module holding more than one song shows
   a Song select; choosing another suggests its channels afresh and keeps each sample's choice. Only the
   channels that strike a note in the chosen song are listed or suggested (`used`, `byNotes`), so a
   song that leaves some of the module's channels silent, as a UMX's often do, writes none of them.
@@ -324,7 +339,8 @@ room they have is the window's less the settings'. Under `lg` the settings go ov
 - **A loop is reached in the state the song ends in**: `$F4 $03` and `$F2` are written ahead of `/`, or in the
   opening `$EF` for a song that loops to its top. Nothing is put back on the last tick: the first channel to run
   out ends the phrase, and what the ones after it hold there is never read.
-- **Every import is compared with its SPC** (`dsp-compare.ts`) on the worker, note by note: onset within
+- **Every import is compared with its SPC** (`dsp-compare.ts`) on `spc-import.worker.ts`, which keeps the SPC's trace and is apart from the writer, so a choice
+  does not wait for a comparison. It is note by note: onset within
   a driver tick or 16 ms, whichever is more, since the original's own passes differ by as much (`CLOSE`), pitch within 25 cents where it is struck and within 50 through the note (`pitchParts`, by a
   rule of its own rather than the writer's, so a step the writer misses is seen), volume within 3 dB as it leaves the chip, through the
   envelope and `MVOL`, struck and through the note (`levelParts`), with a quiet side floored 18 dB under the louder; the echo's level beside the note, its feedback
@@ -414,3 +430,4 @@ entry goes there, with its line here, in the same change.
 - **A rebuilt song's samples read from the file's directory** — `withHeard`, `TraceSample`, `entryOf`
 - **Envelopes that move inside notes dropped to fit ARAM** — `plain`, `fitEnvelopes`, `TRACE_DETAILS`
 - **`#optimized`'s copies for the stock samples a song was heard on** — `besideSet`, `standIns`
+- **A song written on the page, as a `computed` chain** — `ImportWriter`, `buildCandidate`

@@ -1,10 +1,12 @@
 /// <reference lib="webworker" />
 
 /**
- * Plays SPCs silently for the SPC Import dialog: a trace of the file, which the catch-all writes its
- * song from, and a trace of the import held to it note by note.
+ * Plays SPCs silently for the SPC Import dialog: a trace of the file, which `import-writer.worker.ts`
+ * writes its song from, and a trace of the import held to it note by note. The file's trace is kept
+ * here for that.
  *
- * A trace of a long song is a second or two of emulation, so it runs here rather than on the page.
+ * A trace of a long song is a second or two of emulation, so it runs here rather than on the page, and
+ * apart from the writer, so a choice made while an import is being compared does not wait for it.
  */
 
 import type { DspTrace, TraceComparison, TracePace } from '@amk/core/dsp-trace';
@@ -23,7 +25,6 @@ export type SpcImportRequest =
   | (Common & { kind: 'trace'; spc: Uint8Array; seconds: number })
   | (Common & {
       kind: 'compare';
-      original: DspTrace;
       spc: Uint8Array;
       /** The import's channel for each of the original's voices, `-1` where it was left out. */
       voiceMap: readonly number[];
@@ -33,37 +34,59 @@ export type SpcImportRequest =
       passEnd: number | null;
     });
 
+/** How far a request has got, 0 to 1. `further` is a song played again for longer, no repeat having been heard. */
+export interface SpcImportProgress {
+  token: number;
+  kind: 'progress';
+  fraction: number;
+  further: boolean;
+}
+
 export type SpcImportReply =
   | { token: number; ok: true; kind: 'trace'; trace: DspTrace }
   | { token: number; ok: true; kind: 'compare'; comparison: TraceComparison }
   | { token: number; ok: false; message: string };
 
+/** The file as the chip played it, which its imports are compared with. */
+let original: DspTrace | null = null;
+
 addEventListener('message', (event: MessageEvent<SpcImportRequest>) => {
   const request = event.data;
   const { token } = request;
+  const progress = (fraction: number, further = false): void =>
+    postMessage({ token, kind: 'progress', fraction, further } satisfies SpcImportProgress);
   void coreFor(request.wasmUrl)
     .then((core) => {
       if (request.kind === 'trace') {
-        const listen = (seconds: number): DspTrace =>
-          traceSpc(core, request.spc, { maxFrames: traceFrames(seconds) });
+        const listen = (seconds: number, further: boolean): DspTrace =>
+          traceSpc(core, request.spc, {
+            maxFrames: traceFrames(seconds),
+            progress: (fraction) => progress(fraction, further),
+          });
         let { seconds } = request;
-        let trace = listen(seconds);
+        let trace = listen(seconds, false);
         // Still going with no repeat heard: its loop is longer than its tags say, or they say nothing.
         while (seconds < LONGEST_TRACE && cutShort(trace)) {
           seconds = Math.min(LONGEST_TRACE, 3 * seconds);
-          trace = listen(seconds);
+          trace = listen(seconds, true);
         }
 
+        original = trace;
         postMessage({ token, ok: true, kind: 'trace', trace } satisfies SpcImportReply);
         return;
       }
 
+      if (!original) {
+        throw new Error('The SPC has not been heard.');
+      }
+
       // As long as the original was heard, and the import's own ticks counted to place the differences.
       const imported = traceSpc(core, request.spc, {
-        maxFrames: request.original.frames,
+        maxFrames: original.frames,
         ticks: true,
+        progress,
       });
-      const comparison = compareTraces(request.original, imported, {
+      const comparison = compareTraces(original, imported, {
         voiceMap: request.voiceMap,
         pace: request.pace,
         passEnd: request.passEnd,

@@ -7,7 +7,7 @@ import { compiler } from '@amk/compiler';
 import { type Command, commandAt, tokenize } from '@amk/tokens';
 import type { CommandAddress, CompileResult, Diagnostic, NoteAddress, Span } from '@amk/core/types';
 import type { BrrSample } from '@amk/spc/brr';
-import { buildSpc, SpcExportError, spcFilename } from '@amk/spc/export';
+import { SpcExportError, spcFilename } from '@amk/spc/export';
 import { ARAM_SIZE, type AramBudget, computeBudget } from '@amk/spc/layout';
 import {
   type SongTimeline,
@@ -39,6 +39,7 @@ import { dropHeld, keepDraft, openDraft, parsing, settleDraft } from './draft-gu
 import { DriverStore } from './driver-store';
 import { SAMPLE_SONG } from './sample-song';
 import { SampleStore } from './sample-store';
+import { type KitOptions, type SongKit, compileWith, spcOf } from './song-kit';
 import { Suppressions } from './suppressions';
 
 /** How long typing pauses before a compile fires. */
@@ -136,7 +137,7 @@ export class EditorStore {
    * `CompileRequest.options` contract. Read inside {@link compilation}, so the
    * compile tracks the library.
    */
-  private compileOptions(): Record<string, unknown> {
+  private compileOptions(): KitOptions {
     return {
       sampleNames: this.library.compilerNames(),
       sampleGroups: this.library.groups(),
@@ -144,6 +145,12 @@ export class EditorStore {
       optimizeSampleUsage: this.library.optimize(),
     };
   }
+
+  /** What a text is compiled, assembled and measured with, here or on a worker; `null` before the driver loads. */
+  readonly kit = computed<SongKit | null>(() => {
+    const driver = this.drivers.driver();
+    return driver && { driver, options: this.compileOptions(), samples: this.library.sampleSet() };
+  });
 
   readonly result = computed<CompileResult | null>(() => this.compilation()?.result ?? null);
   readonly aramAddress = computed(() => this.compilation()?.aramAddress ?? null);
@@ -666,22 +673,8 @@ export class EditorStore {
     extraSamples: readonly string[] = [],
     at?: number,
   ): { result: CompileResult; aramAddress: number } | null {
-    const driver = this.drivers.driver();
-    if (!driver) {
-      return null;
-    }
-
-    const aramAddress = at ?? driver.manifest.localPos;
-    const options = this.compileOptions();
-    // Samples the text brings that the library does not hold yet, such as an import's.
-    if (extraSamples.length > 0) {
-      options['sampleNames'] = [...this.library.compilerNames(), ...extraSamples];
-    }
-
-    return {
-      result: parsing(() => compiler.compile({ source: text, aramAddress, options })),
-      aramAddress,
-    };
+    const kit = this.kit();
+    return kit && parsing(() => compileWith(kit, text, extraSamples, at));
   }
 
   /** Forgets the held-back draft, once it is opened or discarded. */
@@ -743,24 +736,8 @@ export class EditorStore {
    * `SpcExportError` where the song does not fit.
    */
   spcFor(result: CompileResult, samples?: readonly BrrSample[]): Uint8Array | null {
-    const driver = this.drivers.driver();
-    if (!driver || !result.ok || !result.data) {
-      return null;
-    }
-
-    return buildSpc({
-      songData: result.data,
-      driver,
-      samples: [
-        ...(samples ??
-          (result.sampleList
-            ? this.library.resolve(result.sampleList, result.stats?.sampleGroups)
-            : this.library.stock())),
-      ],
-      tags: result.stats?.tags,
-      seconds: result.stats?.tagSeconds,
-      echoBufferSize: result.stats?.echoBufferSize,
-    }).spc;
+    const kit = this.kit();
+    return kit && spcOf(kit, result, samples);
   }
 
   /** Compiles first, as {@link downloadSpc} does, so a pending edit is in the file. */

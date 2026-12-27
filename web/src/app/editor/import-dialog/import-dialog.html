@@ -218,7 +218,7 @@
 
   @if (preview(); as player) {
     <div class="flex flex-col gap-1" modalTop>
-      <amk-import-player [player]="player" [ready]="canImport()" />
+      <amk-import-player [player]="player" [ready]="playable()" />
       @if (previewError(); as problem) {
         <p class="text-danger text-xs">{{ problem }}</p>
       }
@@ -310,6 +310,7 @@
       originals
       [error]="error()"
       [blocked]="keptCount() === 0 ? text.nothing : null"
+      [working]="working()"
       [samples]="brrs().length"
       [replacing]="replacing()"
     />

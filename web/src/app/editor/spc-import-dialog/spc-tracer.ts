@@ -1,7 +1,13 @@
 /** The SPC Import dialog's side of `spc-import.worker.ts`: a trace or a comparison asked for, and its answer as a promise. */
 
+import { signal } from '@angular/core';
+
 import type { DspTrace, TraceComparison, TracePace } from '@amk/core/dsp-trace';
-import type { SpcImportReply, SpcImportRequest } from '../../state/spc-import.worker';
+import type {
+  SpcImportProgress,
+  SpcImportReply,
+  SpcImportRequest,
+} from '../../state/spc-import.worker';
 
 interface Pending {
   resolve: (reply: SpcImportReply) => void;
@@ -17,6 +23,8 @@ type Ask = SpcImportRequest extends infer R
 
 /** One worker for as long as the dialog is open, made at the first request. */
 export class SpcTracer {
+  /** How far the last request has got, `null` until it says. `further` is a song listened to for longer. */
+  readonly progress = signal<{ fraction: number; further: boolean } | null>(null);
   private worker: Worker | null = null;
   private token = 0;
   private readonly pending = new Map<number, Pending>();
@@ -31,14 +39,14 @@ export class SpcTracer {
     });
   }
 
+  /** Holds `spc` to the last file traced. */
   compare(
-    original: DspTrace,
     spc: Uint8Array,
     voiceMap: readonly number[],
     pace: readonly TracePace[],
     passEnd: number | null,
   ): Promise<TraceComparison> {
-    return this.ask({ kind: 'compare', original, spc, voiceMap, pace, passEnd }).then((reply) => {
+    return this.ask({ kind: 'compare', spc, voiceMap, pace, passEnd }).then((reply) => {
       if (!reply.ok || reply.kind !== 'compare') {
         throw new Error(reply.ok ? 'Unexpected reply.' : reply.message);
       }
@@ -60,6 +68,7 @@ export class SpcTracer {
 
   private ask(request: Ask): Promise<SpcImportReply> {
     const token = ++this.token;
+    this.progress.set(null);
     const worker = (this.worker ??= this.start());
     return new Promise<SpcImportReply>((resolve, reject) => {
       this.pending.set(token, { resolve, reject });
@@ -72,14 +81,28 @@ export class SpcTracer {
     });
   }
 
+  /** A song whose echo has to be held off is played again from its start, which is not told. */
+  private advance({ token, fraction, further }: SpcImportProgress): void {
+    const last = this.progress();
+    if (token === this.token && (further !== last?.further || fraction > last.fraction)) {
+      this.progress.set({ fraction, further });
+    }
+  }
+
   private start(): Worker {
     const worker = new Worker(new URL('../../state/spc-import.worker', import.meta.url), {
       type: 'module',
     });
-    worker.onmessage = (event: MessageEvent<SpcImportReply>) => {
-      const waiting = this.pending.get(event.data.token);
-      this.pending.delete(event.data.token);
-      waiting?.resolve(event.data);
+    worker.onmessage = (event: MessageEvent<SpcImportReply | SpcImportProgress>) => {
+      const reply = event.data;
+      if ('kind' in reply && reply.kind === 'progress') {
+        this.advance(reply);
+        return;
+      }
+
+      const waiting = this.pending.get(reply.token);
+      this.pending.delete(reply.token);
+      waiting?.resolve(reply);
     };
 
     worker.onerror = (event) => {

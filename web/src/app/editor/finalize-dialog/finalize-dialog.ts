@@ -14,16 +14,17 @@ import { applied } from '../../output/diagnostics-list/fixes/fix-diff';
 import { Button } from '../../shared/button/button';
 import { Modal } from '../../shared/modal/modal';
 import { Toggle } from '../../shared/toggle/toggle';
+import { parsing } from '../../state/draft-guard';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
+import { optimizeText } from '../../state/optimize-text';
 import { Resampler, centsMessage, refusalText } from '../../state/resampler';
 import { SampleStore } from '../../state/sample-store';
 import { type Raisable, fillLevel, raisedTo } from '../resample/fill';
 import { ResampleSlider } from '../resample/resample-slider/resample-slider';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
 import { plannedSize, sizeStops } from '../resample/sample-original';
-import { optimizeText } from './optimize-text';
 
 /** A page of ARAM: the sample directory starts on one after the song (`layout.ts`). */
 const PAGE = 0x100;
@@ -192,14 +193,9 @@ export class FinalizeDialog {
 
   private run(): void {
     const source = this.store.source();
-    const result = optimizeText(
-      this.store,
-      this.drivers.driver()?.manifest.localPos,
-      source,
-      'finalize',
-      [],
-      this.existingLoops(),
-    );
+    const kit = this.store.kit();
+    const result =
+      kit && parsing(() => optimizeText(kit, source, 'finalize', [], this.existingLoops()));
     this.outcome.set({ source, result: result && result.before > 0 ? result : null });
   }
 

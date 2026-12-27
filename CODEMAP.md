@@ -306,6 +306,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `generate-git-info.mjs` — Writes web/src/app/git-info.generated.ts, the commit the top bar links to.
 - `harness.ts` — What the byte-level harnesses share: the assertion, the tally, the section runner and the asset stub.
 - `i18n-catalog.mjs` — Keeps web/src/locale/messages.en.json, the English for every message, in step with the IDs in the code.
+- `import-writers.ts` — What the import harnesses hold the Import dialogs' writers with: a kit of the bundled library, and one write made from the originals and from copies as a worker is sent them.
 - `instrtest.ts` — The driver's instrument and percussion tables.
 - `localize.ts` — What the page's build does to every message, done at run time instead: defines `$localize` and loads the English from web/src/locale/messages.en.json, so a message reads as a porter sees it rather than as its ID.
 - `run-harness.mjs` — Bundles one harness into `.selftest/<name>.mjs` and runs it under `node --enable-source-maps`.
@@ -413,6 +414,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `support.ts` — What every `miditest` section shares: a MIDI file built in memory, imported, compiled, walked and diagnosed as the editor does.
 - `timing.ts` — `miditest`: time — every division lands on the driver's 48 ticks a quarter, each snap grid rounds as it says, and a tempo change is a `t` at its tick.
 - `voices.ts` — `miditest`: a channel's chords split into parts that play one note at a time, a melody and its bass kept apart, the pedal held, and eight parts kept out of more.
+- `writer.ts` — `miditest`: the song the MIDI Import dialog's worker writes — on the stock instruments, on a sound bank resampled into the room left, and off the bank again, from copies of what it is sent.
 
 ## scripts/modtest
 
@@ -430,6 +432,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `support.ts` (300+ lines) — What every `modtest` section shares: a MOD file built in memory, imported, its samples encoded, and the song compiled, walked, diagnosed and assembled as the editor does.
 - `timing.ts` — `modtest`: time — two driver ticks to a MOD tick, speed and BPM, and the order list's flow through Bxx, Dxx, E6x, EEx and EDx, each held to the ticks the walk plays its notes at.
 - `umx.ts` — `modtest`: a UMX unwrapped to its module at every package version's layout, the module named by its signature, and each refusal.
+- `writer.ts` — `modtest`: the song the tracker Import dialog's worker writes — Auto samples filling what ARAM has left, one at a factor of the porter's, one on a library file, and passes looped, from copies of what it is sent.
 
 ## scripts/optimizetest
 
@@ -558,6 +561,7 @@ something in the directory, which load by themselves when such a file is opened.
 - `samples.ts` — `spcimporttest`: an SPC's sample directory read and named — `#default` and `#optimized` recognised slot by slot, empty slots, a custom BRR byte for byte under the file's name, and entries that share a sample.
 - `support.ts` — What every `spcimporttest` section shares: a song compiled and assembled as the editor does, the SPC read as the SPC Import dialog reads it, and one emulator core primed on a Solar-built SPC.
 - `voices.ts` — `spcimporttest`: how a rebuilt voice is let go, tuned and swung — a `GAIN` release as remote code, two voices a few cents apart, a vibrato left on through the notes it never reaches.
+- `writer.ts` — `spcimporttest`: the song the SPC Import dialog's worker writes — decoded and rebuilt, from copies of what it is sent, voices left out and put back, and the stock set chosen.
 
 ## scripts/tokentest
 
@@ -707,7 +711,6 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `optimizer.md`
 
 - `finalize-dialog.ts` — The top bar's Finalize: the open song optimized to compile smaller, and its samples resampled into the ARAM that leaves, both shown before they replace anything.
-- `optimize-text.ts` — The optimizer run on a text as the editor compiles it, with the samples it brings beside the library's.
 
 ## web/src/app/editor/history-buttons
 
@@ -729,7 +732,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `import-candidate.ts` — A written import compiled, assembled and walked as the document would be: what an Import dialog's preview plays and what its Import is held back by.
+- `file-stem.ts` — What an import calls its samples, from the name of the file they come out of.
 - `import-dialog.ts` (750+ lines) — The Import dialog: a file read into parts, the parts to keep and what to play them on, and a preview of the song they make before it replaces the document.
 - `import-drums.ts` — The Import dialog's drum map: the porter's sound for each GM drum key, kept in storage across imports.
 - `import-preview.ts` — The Import dialog's preview: the candidate song on a player of its own, with a playhead in driver ticks and a seek bar over them.
@@ -747,7 +750,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `import-outcome.ts` — Beside the Import button, what pressing it does, or why it cannot be pressed.
+- `import-outcome.ts` — Beside the Import button, what pressing it does, or why it cannot be pressed, over a bar of the work under way.
 
 ## web/src/app/editor/import-dialog/import-player
 
@@ -773,7 +776,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `mod-import-dialog.ts` (750+ lines) — The Import dialog for a tracker module (a MOD, an S3M, an XM or an IT, or a UMX holding one): its channels to keep, each sample's resampling, and a preview of the song they make before it replaces the document and its samples join the library.
+- `mod-import-dialog.ts` (500+ lines) — The Import dialog for a tracker module (a MOD, an S3M, an XM or an IT, or a UMX holding one): its channels to keep, each sample's resampling, and a preview of the song they make before it replaces the document and its samples join the library.
 
 ## web/src/app/editor/palette-toggle
 
@@ -828,7 +831,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `spc-import-dialog.ts` (750+ lines) — The Import dialog for an `.spc`.
+- `spc-import-dialog.ts` (500+ lines) — The Import dialog for an `.spc`.
 - `spc-tracer.ts` — The SPC Import dialog's side of `spc-import.worker.ts`: a trace or a comparison asked for, and its answer as a promise.
 
 ## web/src/app/editor/spectrum
@@ -1503,12 +1506,15 @@ something in the directory, which load by themselves when such a file is opened.
 - `editor-requests.ts` (300+ lines) — What a panel asks the editor to do, and what the view and the roll report back.
 - `editor-store.ts` (750+ lines) — The document and everything compiled from it: the debounced compile, diagnostics, stats, the budget, the walk, the SPC.
 - `favorites.ts` — The commands the porter has starred, by palette entry key and in the order they were starred.
+- `import-writer.ts` — An Import dialog's side of `import-writer.worker.ts`: the song asked for as the porter's choices stand, and the last one written.
+- `import-writer.worker.ts` — Writes, optimizes and compiles the song Import dialogs' songs off the page.
 - `live-tap.ts` — The newest voice capture from the audio thread, held for the live meters to read at frame rate.
 - `measure-clock.ts` — The song's clock as the driver actually keeps it, by running the emulator.
 - `midi-input.ts` — The connected MIDI keyboards, as a stream of keys.
 - `mixer.ts` — Which channels are heard, how loudly, and which the porter has taken out.
 - `note-transpose.ts` — Which byte to play for a pitch the porter has not written yet.
 - `note.worker.ts` — Runs {@link auditionNote} and {@link auditionRegion} off the page.
+- `optimize-text.ts` — The optimizer run on a text as the editor compiles it, with the samples it brings beside the library's.
 - `pitch-envelope-cut.ts` — `SST0811` — a note that keys off before its `$EC` pitch envelope brings it to the pitch written.
 - `pitch-range.ts` — `SST0800`-`SST0802` and `SST0803` — a note pitched past what its instrument can play, and a vibrato, an arpeggio or a slide that takes one there.
 - `playback.ts` (500+ lines) — The transport: plays the compiled song through the worklet player and holds the one playhead, in driver ticks.
@@ -1523,9 +1529,10 @@ something in the directory, which load by themselves when such a file is opened.
 - `silent-notes.ts` — `SST0812` — a note whose volume works out to 0 on both sides, so it plays nothing.
 - `song-analyzer.ts` — Plays the song on a worker for the Song Inspector, and holds what it heard.
 - `song-clock.ts` — Ticks to seconds, for a song the compiler could not put a clock on.
+- `song-kit.ts` — What compiling, assembling and measuring a song takes beside its text, as plain data a worker can be sent.
 - `sound-bank-store.ts` — The sound bank a MIDI file is imported on: a `.dls` or `.sf2` the porter loaded from their own disk, kept in this browser until they forget it, and whether imports play on it.
 - `spc-core.ts` — One emulator per worker, brought up on demand.
-- `spc-import.worker.ts` — Plays SPCs silently for the SPC Import dialog: a trace of the file, which the catch-all writes its song from, and a trace of the import held to it note by note.
+- `spc-import.worker.ts` — Plays SPCs silently for the SPC Import dialog: a trace of the file, which `import-writer.worker.ts` writes its song from, and a trace of the import held to it note by note.
 - `stop-all.ts` — Stops whatever is sounding: the song, and a note or selection being previewed.
 - `suppressible.ts` — Every code that is never an error, and so may be suppressed, with what each one says.
 - `suppressions.ts` — The diagnostic codes the porter has suppressed, in every song, kept in the browser as the theme is.
@@ -1542,6 +1549,15 @@ something in the directory, which load by themselves when such a file is opened.
 - `scope.ts` — What the live oscilloscopes and the vectorscope compute from a capture: where to start drawing so a waveform holds still, and how alike the two sides of the mix are.
 - `song-analysis.ts` (300+ lines) — One pass of the song, played silently and read voice by voice: what the Song Inspector's timelines, spectrogram, tiles and sample table draw.
 - `spectrum-bands.ts` — The frequency axis every spectrum in the Song Inspector shares: one fixed range for every song, so two songs can be read against each other.
+
+## web/src/app/state/import-writer
+
+**Rules:** `import.md`
+
+- `candidate.ts` — A written import compiled, assembled and walked as the document would be: what an Import dialog's preview plays and what its Import is held back by.
+- `midi.ts` — The MIDI Import dialog's song: its parts on the stock instruments, or on a sound bank's samples resampled to what the song leaves of ARAM.
+- `spc.ts` — The SPC Import dialog's song: decoded where its driver is AddmusicK, and otherwise rebuilt from the trace, looped and fitted to ARAM.
+- `tracker.ts` (300+ lines) — The tracker Import dialog's song: the module written at the largest factor its Auto samples can share, looped, with every sample encoded.
 
 ## web/src/app/status-bar
 

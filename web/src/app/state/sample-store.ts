@@ -24,6 +24,7 @@ import {
 import { type StoreName, del, loadAll, put, storageFailure } from '../util/idb';
 import { readStored, writeStored } from '../util/storage';
 import { DriverStore } from './driver-store';
+import { type SampleSet, resolveSamples } from './song-kit';
 
 /** The stores of the database that hold the library. */
 type LibraryStore = Exclude<StoreName, 'banks'>;
@@ -387,6 +388,13 @@ export class SampleStore {
     );
   });
 
+  /** What {@link resolve} looks names up in, for a song written on a worker as well. */
+  readonly sampleSet = computed<SampleSet>(() => ({
+    stock: this.stock(),
+    byName: this.byName(),
+    optimizedByName: this.optimizedByName(),
+  }));
+
   /**
    * Resolves names to samples, in the order given — that order is the SRCN
    * assignment. Unknown or invalid names are skipped; the compiler is what
@@ -396,40 +404,7 @@ export class SampleStore {
    * that group's copy of its name.
    */
   resolve(names: readonly string[], groups: readonly (string | null)[] = []): BrrSample[] {
-    const map = this.byName();
-    const optimized = this.optimizedByName();
-    const out: BrrSample[] = [];
-    for (const [srcn, name] of names.entries()) {
-      // An unresolvable name must still occupy its slot. Skipping it would shift
-      // every later SRCN down by one and silently rewire the whole directory —
-      // the song would play the wrong samples rather than miss one. The compiler
-      // is what reports the name; here it just has to not corrupt the indexing.
-      out.push(
-        (groups[srcn] === 'optimized' ? optimized.get(name) : undefined) ??
-          map.get(name) ??
-          this.placeholder(name),
-      );
-    }
-
-    return out;
-  }
-
-  /**
-   * A zero-length stand-in for a name the library cannot resolve.
-   *
-   * Memoised for the same reason the real samples are: `buildSpc` deduplicates
-   * by object identity, so one instance per name keeps repeated slots cheap.
-   */
-  private readonly placeholders = new Map<string, BrrSample>();
-
-  private placeholder(name: string): BrrSample {
-    let sample = this.placeholders.get(name);
-    if (!sample) {
-      sample = emptySample(name);
-      this.placeholders.set(name, sample);
-    }
-
-    return sample;
+    return resolveSamples(this.sampleSet(), names, groups);
   }
 
   constructor() {
@@ -672,20 +647,6 @@ export class SampleStore {
   /** Whether the library holds a file of this name. */
   has(name: string): boolean {
     return this.overrides().has(name) || this.stock().some((sample) => sample.sampleName === name);
-  }
-
-  /**
-   * {@link resolve}, with `extra` answering for any name it holds: a candidate song's own samples,
-   * before they are added to the library.
-   */
-  resolveWith(
-    names: readonly string[],
-    extra: readonly BrrSample[],
-    groups: readonly (string | null)[] = [],
-  ): BrrSample[] {
-    const extras = new Map(extra.map((sample) => [sample.sampleName, sample]));
-    const resolved = this.resolve(names, groups);
-    return resolved.map((sample, i) => extras.get(names[i]) ?? sample);
   }
 
   /** Drops an override, restoring the bundled file. No-op for user files. */

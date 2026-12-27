@@ -1,7 +1,7 @@
 /** `spcimporttest`: how a rebuilt voice is let go, tuned and swung — a `GAIN` release as remote code, two voices a few cents apart, a vibrato left on through the notes it never reaches. */
 
 import type { DspTrace, TraceComparison, TraceDifference, TraceNote } from "@amk/core/dsp-trace";
-import { type Reconstructed, keyOfDifference, writeReconstructedSpc } from "@amk/import/spc";
+import { type Reconstructed, keyOfDifference, noteKeys, writeReconstructedSpc } from "@amk/import/spc";
 import { letGo } from "@amk/import/spc/trace-release";
 import { compareTraces } from "@amk/spc/dsp-compare";
 import { traceFrames, traceSpc } from "@amk/spc/dsp-trace";
@@ -170,7 +170,7 @@ section("voices: brief notes on a slow attack");
 
 	const [first] = out.plan.voices[0];
 	const named = keyOfDifference(
-		out.plan,
+		noteKeys(out.plan),
 		{ ...missing, voice: 0, channel: -1, tick: first.tick, frame: first.from.frame },
 		out.channels,
 	);
@@ -181,7 +181,7 @@ section("voices: brief notes on a slow attack");
 		`${named}, o${octave} c`,
 	);
 	const alone = keyOfDifference(
-		out.plan,
+		noteKeys(out.plan),
 		{ ...missing, voice: -1, channel: 0, tick: out.plan.voices[0][1].tick + 2, frame: null },
 		out.channels,
 	);
@@ -192,7 +192,7 @@ section("voices: brief notes on a slow attack");
 	const stock = writeReconstructedSpc(read(spc, "stock"), traceSpc(core, spc, { maxFrames: traceFrames(10) }));
 	const { from, tick } = stock.plan.voices[0][0];
 	const plain = keyOfDifference(
-		stock.plan,
+		noteKeys(stock.plan),
 		{ ...missing, voice: 0, channel: -1, tick, frame: from.frame },
 		stock.channels,
 	);

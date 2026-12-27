@@ -82,6 +82,9 @@ const ECHO_READ_ONLY = 0x20;
 /** And the one that silences every voice for as long as it stands. */
 const RESET = 0x80;
 
+/** How often a trace tells how far it is. */
+const REPORTS = 50;
+
 export interface TraceOptions {
 	/** The most frames to play. */
 	maxFrames: number;
@@ -92,6 +95,8 @@ export interface TraceOptions {
 	ticks?: boolean;
 	/** With {@link ticks}, stop once this many ticks have been played. */
 	untilTick?: number;
+	/** Told how much of `maxFrames` has been played, 0 to 1, up to {@link REPORTS} times. A trace played again starts over. */
+	progress?: (fraction: number) => void;
 	/** Most points kept inside one note, for each of what moves in it; the rest are dropped. */
 	pointLimit?: number;
 }
@@ -264,9 +269,15 @@ function tracePass(core: SpcCore, spc: Uint8Array, options: TraceOptions, held: 
 	};
 
 	let frame = 0;
+	let reported = 0;
 	while (frame < options.maxFrames) {
 		core.renderView(TRACE_STEP);
 		frame += TRACE_STEP;
+		if (options.progress && (frame - reported) * REPORTS >= options.maxFrames) {
+			reported = frame;
+			options.progress(Math.min(1, frame / options.maxFrames));
+		}
+
 		for (const { time, kind, address, value } of core.takeLog()) {
 			const at = Math.floor(time / CYCLES_PER_SAMPLE);
 			if (kind === LOG_KEY_ON) {

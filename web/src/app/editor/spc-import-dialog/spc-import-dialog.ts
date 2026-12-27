@@ -9,21 +9,15 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { DspTrace, TraceComparison, TraceDifference, TracePace } from '@amk/core/dsp-trace';
+import type { DspTrace, TraceComparison, TraceDifference } from '@amk/core/dsp-trace';
 import {
-  type Reconstructed,
   type SpcImport,
   SpcError,
-  TRACE_DETAILS,
-  type TraceDetail,
-  type TracePlan,
+  type TraceImportWarning,
   keyOfDifference,
   readSpc,
   traceSeconds,
-  writeDecodedSpc,
-  writeReconstructedSpc,
 } from '@amk/import/spc';
-import type { BrrSample } from '@amk/spc/brr';
 import { Button } from '../../shared/button/button';
 import { Modal } from '../../shared/modal/modal';
 import { Section } from '../../shared/section/section';
@@ -33,29 +27,25 @@ import { Audition } from '../../state/audition';
 import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
+import { ImportWriter, type WriteJob } from '../../state/import-writer';
+import { GROUPS, type Group, type WrittenSpc } from '../../state/import-writer/spc';
 import { Mixer } from '../../state/mixer';
 import { Playback } from '../../state/playback';
+import { NO_CANDIDATE } from '../../state/import-writer/candidate';
 import { SampleStore } from '../../state/sample-store';
 import { stopAll } from '../../state/stop-all';
 import { errorMessage } from '../../util/format';
-import { optimizeText } from '../finalize-dialog/optimize-text';
-import {
-  type Candidate,
-  type CandidateSamples,
-  buildCandidate,
-  freeAram,
-} from '../import-dialog/import-candidate';
 import { ChannelChip } from '../import-dialog/channel-chip/channel-chip';
 import { ChannelSlots } from '../import-dialog/channel-slots/channel-slots';
 import { type Fact, FactList } from '../../shared/fact-list/fact-list';
+import { stemOf } from '../import-dialog/file-stem';
 import { ImportNotes } from '../import-dialog/import-notes/import-notes';
-import { ImportOutcome } from '../import-dialog/import-outcome/import-outcome';
+import { ImportOutcome, type Working } from '../import-dialog/import-outcome/import-outcome';
 import { ImportPlayer } from '../import-dialog/import-player/import-player';
 import { ImportPreview } from '../import-dialog/import-preview';
 import { SPC_REFUSALS, SPC_SONG_PROBLEMS, spcDifferenceText } from '../import-dialog/import-text';
 import { KeepGrid, type KeepRow } from '../import-dialog/keep-grid/keep-grid';
 import { type ImportNote, spcNote, traceNote } from '../import-dialog/note-text';
-import { stemOf } from '../import-dialog/read-module';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
 import { keyName } from '../views/piano-roll/roll-layout';
 import { SpcTracer } from './spc-tracer';
@@ -63,32 +53,14 @@ import { SpcTracer } from './spc-tracer';
 const DIFFERENCE_COLUMNS = 'grid gap-x-3 px-3 grid-cols-[3.5rem_3rem_3rem_minmax(0,1fr)]';
 const SAMPLE_COLUMNS = 'grid gap-x-3 px-3 grid-cols-[2.5rem_minmax(0,1fr)_7rem_4rem]';
 
-/** The stock set a rebuilt song lists first: a key, worded by the template. */
-type Group = 'default' | 'optimized' | 'none';
-
 /** The differences on a page of the list. */
 const DIFFERENCES_PAGE = 50;
-
-/** A sample the song brings, as a `.brr` file: the loop offset, then the blocks. */
-function brrFile(data: Uint8Array, loopOffset: number): Uint8Array {
-  const bytes = new Uint8Array(data.length + 2);
-  bytes[0] = loopOffset & 0xff;
-  bytes[1] = loopOffset >> 8;
-  bytes.set(data, 2);
-  return bytes;
-}
-
-interface SongFile {
-  name: string;
-  sample: BrrSample;
-  bytes: Uint8Array;
-}
 
 /**
  * The Import dialog for an `.spc`. A song on an AddmusicK driver is decoded back to the text that
  * made it, and any other SPC rebuilt from what the sound chip played, on its own samples and
- * looped by the optimizer. Either way the import is played beside the original
- * on a worker and held to it note by note, and the porter sees how alike they are before it
+ * looped by the optimizer, on a worker. Either way the import is played beside the original
+ * on another and held to it note by note, and the porter sees how alike they are before it
  * replaces the document.
  */
 @Component({
@@ -129,7 +101,10 @@ export class SpcImportDialog {
     cancel: $localize`:@@import.cancel:import.cancel`,
     close: $localize`:@@import.close:import.close`,
     nothing: $localize`:@@import.blocked.no-channels:import.blocked.no-channels`,
-    unheard: $localize`:@@import.spc.blocked.tracing:import.spc.blocked.tracing`,
+    listening: $localize`:@@import.spc.tracing:import.spc.tracing`,
+    listeningOn: $localize`:@@import.spc.tracing.further:import.spc.tracing.further`,
+    writing: $localize`:@@import.working.writing:import.working.writing`,
+    comparing: $localize`:@@import.spc.working.comparing:import.spc.working.comparing`,
     stock: $localize`:@@import.spc.sample.stock:import.spc.sample.stock`,
     custom: $localize`:@@import.spc.sample.custom:import.spc.sample.custom`,
     notice: $localize`:@@import.spc.notice:import.spc.notice`,
@@ -142,7 +117,7 @@ export class SpcImportDialog {
     likely: $localize`:@@import.spc.confidence.likely:import.spc.confidence.likely`,
   };
 
-  protected readonly groups: readonly Group[] = ['default', 'optimized', 'none'];
+  protected readonly groups = GROUPS;
   protected readonly differenceColumns = DIFFERENCE_COLUMNS;
   protected readonly sampleColumns = SAMPLE_COLUMNS;
 
@@ -157,19 +132,39 @@ export class SpcImportDialog {
   protected readonly group = computed(() => this.written()?.group ?? 'default');
   /** The original as the chip played it, once the worker has it. */
   private readonly original = signal<DspTrace | null>(null);
-  protected readonly tracing = signal(false);
+  private readonly tracing = signal(false);
   protected readonly comparison = signal<TraceComparison | null>(null);
-  protected readonly comparing = signal(false);
+  private readonly comparing = signal(false);
   protected readonly compareError = signal<string | null>(null);
   /** Whether the samples are listed; their count is told either way. */
   protected readonly showSamples = signal(true);
   protected readonly preview = signal<ImportPreview | null>(null);
   protected readonly previewError = signal<string | null>(null);
-  private tracer: SpcTracer | null = null;
-  /** Bumped by every comparison asked for, so a late answer to an older one is dropped. */
-  private compareToken = 0;
-  /** Optimized texts by the flat text written, so a choice that writes the same song costs nothing. */
-  private readonly optimizedTexts = new Map<string, string>();
+  private readonly tracer = new SpcTracer();
+  /** The song the last comparison was asked for, so a late answer to an older one is dropped. */
+  private compared: WrittenSpc | null = null;
+  /** The last song a comparison came back for, or failed on. */
+  private readonly judged = signal<WrittenSpc | null>(null);
+
+  /** The song the choices ask for, once there is something to write it from. */
+  private readonly job = computed((): WriteJob<'spc'> | null => {
+    const read = this.read();
+    const kit = this.store.kit();
+    // Not read for a decoded song, which is not written from it and so not again as it comes.
+    const trace = read?.song ? null : this.original();
+    if (!read || !kit || (!read.song && !trace)) {
+      return null;
+    }
+
+    return {
+      kit,
+      source: { read, trace },
+      choices: { keep: this.keep(), group: this.groupChoice(), notice: this.text.notice },
+    };
+  });
+  private readonly writer = new ImportWriter('spc', this.job);
+  /** The last song written: the text, what it says it could not write, and the SPC's samples it plays. */
+  private readonly written = this.writer.written;
 
   /** Whether the song is decoded, its driver being one this reads, rather than rebuilt from the chip. */
   protected readonly decoded = computed(() => this.read()?.song != null);
@@ -230,168 +225,24 @@ export class SpcImportDialog {
     return [...named, ...driver, ...decoded];
   });
 
-  /** The text written, with what it says it could not write, and the SPC's samples it plays. */
-  private readonly written = computed(() => {
-    const read = this.read();
-    if (!read) {
-      return null;
-    }
+  private readonly candidate = computed(() => this.written()?.candidate ?? NO_CANDIDATE);
 
-    const keep = this.keep();
-    if (read.song) {
-      const out = writeDecodedSpc(read, { keep });
-      const files = new Map<string, SongFile>();
-      out.sampleNames.forEach((name, srcn) => {
-        const sample = read.samples.samples[srcn];
-        if (srcn >= read.samples.groupLength && sample.kind === 'custom' && !files.has(name)) {
-          files.set(name, {
-            name,
-            sample: { sampleName: name, data: sample.data, loopOffset: sample.loopOffset },
-            bytes: brrFile(sample.data, sample.loopOffset),
-          });
-        }
-      });
-      return {
-        text: out.text,
-        notes: out.warnings.map(spcNote),
-        files: [...files.values()],
-        samples: read.samples.samples,
-        voiceMap: keep.map((on, channel) => (on && read.song?.channels[channel] ? channel : -1)),
-        pace: [],
-        passEnd: null,
-        plan: null,
-        group: null,
-        candidate: null,
-      };
-    }
-
-    const trace = this.original();
-    if (!trace) {
-      return null;
-    }
-
-    // The porter's set, or the first that leaves the song room: `#default` keeps the song safe beside
-    // SMW's sound effects, so it is tried first, and a song whose samples need its room goes without.
-    const first: Group = read.samples.group === 'optimized' ? 'optimized' : 'default';
-    const picked = this.groupChoice();
-    const groups = picked ? [picked] : [first, ...this.groups.filter((g) => g !== first)];
-    // Last, the shortened copies `#optimized` holds of the stock samples the song was heard on.
-    const tries: { group: Group; standIns?: boolean }[] = groups.map((group) => ({ group }));
-    if (groups.includes('optimized')) {
-      tries.push({ group: 'optimized', standIns: true });
-    }
-
-    let chosen: ReturnType<typeof this.rebuild> | null = null;
-    // One that fits with nothing is written with less of what moves inside its notes.
-    for (const detail of TRACE_DETAILS) {
-      for (const each of tries) {
-        const attempt = this.rebuild(read, trace, { ...each, keep, detail });
-        chosen ??= attempt;
-        if (attempt.candidate.song) {
-          return attempt;
-        }
-      }
-    }
-
-    return chosen;
-  });
-
-  /** A rebuilt song with `group` listed first, looped and compiled. */
-  private rebuild(
-    read: SpcImport,
-    trace: DspTrace,
-    how: {
-      keep: readonly boolean[];
-      group: Group;
-      standIns?: boolean;
-      detail: TraceDetail;
-    },
-  ) {
-    const { keep, group, standIns, detail } = how;
-    const out: Reconstructed = writeReconstructedSpc(read, trace, {
-      keep,
-      group: group === 'none' ? null : group,
-      standIns,
-      notice: [this.text.notice],
-      detail,
-      even: 'auto',
-    });
-    const files = out.customSamples.map((srcn) => {
-      const sample = out.samples.samples[srcn];
-      return {
-        name: sample.name,
-        sample: { sampleName: sample.name, data: sample.data, loopOffset: sample.loopOffset },
-        bytes: brrFile(sample.data, sample.loopOffset),
-      };
-    });
-    const counts = new Map<Reconstructed['warnings'][number]['code'], number>();
-    for (const warning of out.warnings) {
-      counts.set(warning.code, (counts.get(warning.code) ?? 0) + 1);
-    }
-
-    const text = this.optimized(out.text, files);
-    return {
-      text,
-      notes: [
-        ...(out.plan.fitted
-          ? [
-              {
-                text: detail === 'plain' ? this.text.plain : this.text.fitted,
-                detail: this.text.fittedWhy,
-              },
-            ]
-          : []),
-        ...[...counts].map(([code, count]) => traceNote(code, count)),
-      ],
-      files,
-      samples: out.samples.samples,
-      voiceMap: out.channels,
-      pace: out.pace,
-      passEnd: out.passEnd,
-      plan: out.plan,
-      group,
-      candidate: untracked(() => buildCandidate(this.store, text, this.beside(files))),
-    };
-  }
-
-  /** A rebuilt song looped by the optimizer: it is written flat, and a flat song soon outgrows ARAM. */
-  private optimized(text: string, files: readonly SongFile[]): string {
-    const known = this.optimizedTexts.get(text);
-    if (known !== undefined) {
-      return known;
-    }
-
-    const names = files.map((file) => file.name);
-    const result = untracked(() =>
-      optimizeText(this.store, this.drivers.driver()?.manifest.localPos, text, 'import', names),
-    );
-    const out = result && result.after < result.before ? result.text : text;
-    this.optimizedTexts.set(text, out);
-    return out;
-  }
-
-  /** The song's own samples beside the library. */
-  private beside(files: readonly SongFile[]): CandidateSamples {
-    const samples = files.map((file) => file.sample);
-    return {
-      names: samples.map((s) => s.sampleName),
-      resolve: (list, groups) => this.library.resolveWith(list, samples, groups),
-    };
-  }
-
-  private readonly candidate = computed<Candidate>(() => {
-    const written = this.written();
-    if (!written) {
-      return { song: null, error: null, result: null };
-    }
-
-    return (
-      written.candidate ?? buildCandidate(this.store, written.text, this.beside(written.files))
-    );
-  });
-
-  protected readonly error = computed(() => this.candidate().error);
-  protected readonly canImport = computed(() => this.candidate().song !== null);
+  protected readonly error = computed(() => this.writer.failure() ?? this.candidate().error);
+  /** Whether there is a song to play. The last one stands while the next is written. */
+  protected readonly playable = computed(() => this.candidate().song !== null);
+  /**
+   * Whether the song has still to be held to the original, which Import waits for. One that cannot be, the SPC
+   * or the comparison having failed, is not waited for: the notes say so.
+   */
+  private readonly unjudged = computed(
+    () =>
+      this.playable() &&
+      this.written() !== this.judged() &&
+      (this.tracing() || this.original() !== null),
+  );
+  protected readonly canImport = computed(
+    () => this.playable() && !this.writer.pending() && !this.unjudged(),
+  );
   /** What the text could not take over, why the song is not decoded, and why it is not compared. */
   protected readonly notes = computed((): ImportNote[] => {
     const problem = this.read()?.songProblem;
@@ -405,7 +256,7 @@ export class SpcImportDialog {
             },
           ]
         : []),
-      ...(this.written()?.notes ?? []),
+      ...this.writtenNotes(),
       ...(uncompared === null
         ? []
         : [
@@ -417,27 +268,63 @@ export class SpcImportDialog {
     ];
   });
 
-  /** Why there is no song to import yet: nothing kept, or the SPC not heard out. */
-  protected readonly blocked = computed(() => {
-    const rows = this.channelRows();
-    if (rows.length === 0) {
-      return this.tracing() ? this.text.unheard : null;
+  /** What the writer could not take over. */
+  private readonly writtenNotes = computed((): ImportNote[] => {
+    const written = this.written();
+    if (!written) {
+      return [];
     }
 
-    return rows.some((row) => row.on) ? null : this.text.nothing;
+    const counts = new Map<TraceImportWarning['code'], number>();
+    for (const { code } of written.traceWarnings) {
+      counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+
+    return [
+      ...written.decodeWarnings.map(spcNote),
+      ...(written.reduced
+        ? [
+            {
+              text: written.reduced === 'plain' ? this.text.plain : this.text.fitted,
+              detail: this.text.fittedWhy,
+            },
+          ]
+        : []),
+      ...[...counts].map(([code, count]) => traceNote(code, count)),
+    ];
+  });
+
+  /** Why there is no song to import: nothing kept. */
+  protected readonly blocked = computed(() => {
+    const rows = this.channelRows();
+    return rows.length === 0 || rows.some((row) => row.on) ? null : this.text.nothing;
+  });
+
+  /** What the dialog is at, for the bar beside Import: an SPC being heard, its song written, or the two compared. */
+  protected readonly working = computed((): Working | null => {
+    const progress = this.tracer.progress();
+    const fraction = progress?.fraction ?? 0;
+    if (this.tracing()) {
+      return { label: progress?.further ? this.text.listeningOn : this.text.listening, fraction };
+    }
+
+    if (this.writer.pending()) {
+      return { label: this.text.writing, fraction: null };
+    }
+
+    return this.unjudged() ? { label: this.text.comparing, fraction } : null;
   });
 
   /** The bytes the song compiles to. */
   protected readonly songSize = computed(() => {
-    const bytes = this.candidate().result?.data?.length;
-    return bytes === undefined ? '–' : `${bytes.toLocaleString()} B`;
+    const { bytes } = this.candidate();
+    return bytes === null ? '–' : `${bytes.toLocaleString()} B`;
   });
 
   /** The song's own samples against what ARAM has for them. */
   protected readonly budget = computed(() => {
-    const files = this.written()?.files ?? [];
-    const used = files.reduce((sum, file) => sum + file.sample.data.length, 0);
-    const free = freeAram(this.drivers, this.candidate().result, this.beside(files));
+    const used = (this.written()?.files ?? []).reduce((sum, file) => sum + file.size, 0);
+    const { free } = this.candidate();
     return free === null ? null : { used, available: Math.max(1, used + free) };
   });
 
@@ -451,20 +338,20 @@ export class SpcImportDialog {
    * not in the song to be counted, so it keeps the count it had.
    */
   private readonly voiceNotes = linkedSignal<
-    { read: SpcImport | null; candidate: Candidate; voices: readonly number[] },
+    { read: SpcImport | null; notes: ReadonlyMap<number, number>; voices: readonly number[] },
     ReadonlyMap<number, number>
   >({
     source: () => ({
       read: this.read(),
-      candidate: this.candidate(),
+      notes: this.candidate().channelNotes,
       voices: this.written()?.voiceMap ?? [],
     }),
-    computation: ({ read, candidate, voices }, previous) => {
+    computation: ({ read, notes, voices }, previous) => {
       const counts = new Map(previous?.source.read === read ? previous.value : []);
-      if (candidate.channelNotes) {
+      if (notes.size > 0) {
         for (const [voice, channel] of voices.entries()) {
           if (channel >= 0) {
-            counts.set(voice, candidate.channelNotes.get(channel) ?? 0);
+            counts.set(voice, notes.get(channel) ?? 0);
           }
         }
       }
@@ -593,6 +480,12 @@ export class SpcImportDialog {
   protected readonly paged = computed(() => this.differenceCount() > DIFFERENCES_PAGE);
 
   constructor() {
+    // Sanctioned effect: drives the worker that writes the song.
+    effect(() => {
+      this.job();
+      untracked(() => this.writer.update());
+    });
+
     // Sanctioned effect: mirrors the candidate into the preview's player.
     effect(() => {
       const song = this.candidate().song;
@@ -601,10 +494,8 @@ export class SpcImportDialog {
 
     // Sanctioned effect: asks the worker to hold each new candidate to the original.
     effect(() => {
-      const spc = this.candidate().song?.spc ?? null;
-      const original = this.original();
-      const written = this.written();
-      untracked(() => this.compare(spc, original, written));
+      const written = this.original() && this.written();
+      untracked(() => this.compare(written));
     });
   }
 
@@ -616,7 +507,6 @@ export class SpcImportDialog {
     this.compareError.set(null);
     this.comparison.set(null);
     this.original.set(null);
-    this.optimizedTexts.clear();
     this.keep.set(new Array<boolean>(8).fill(true));
     this.read.set(null);
 
@@ -669,7 +559,6 @@ export class SpcImportDialog {
   }
 
   private traceOriginal(read: SpcImport): void {
-    this.tracer ??= new SpcTracer();
     this.tracing.set(true);
     this.tracer
       .trace(read.file.bytes, traceSeconds(read.file))
@@ -697,49 +586,43 @@ export class SpcImportDialog {
       });
   }
 
-  private compare(
-    spc: Uint8Array | null,
-    original: DspTrace | null,
-    written: {
-      voiceMap: readonly number[];
-      pace: readonly TracePace[];
-      passEnd: number | null;
-    } | null,
-  ): void {
-    const token = ++this.compareToken;
+  /** Holds `written` to the original, once the comparison under way is done. */
+  private compare(written: WrittenSpc | null): void {
+    const spc = written?.candidate.song?.spc;
+    const busy = this.comparing();
+    this.compared = spc ? written : null;
     this.comparison.set(null);
-    if (!spc || !original || !written || !this.tracer) {
-      this.comparing.set(false);
+    if (!written || !spc || busy) {
       return;
     }
 
     this.comparing.set(true);
     this.tracer
-      .compare(original, spc, written.voiceMap, written.pace, written.passEnd)
+      .compare(spc, written.voiceMap, written.pace, written.passEnd)
       .then((comparison) => {
-        if (token === this.compareToken) {
+        if (written === this.compared) {
           this.comparison.set(comparison);
           this.compareError.set(null);
         }
       })
       .catch((error: unknown) => {
-        if (token === this.compareToken) {
+        if (written === this.compared) {
           this.compareError.set(errorMessage(error));
         }
       })
       .finally(() => {
-        if (token === this.compareToken) {
-          this.comparing.set(false);
+        this.comparing.set(false);
+        if (written === this.compared) {
+          this.judged.set(written);
+        } else {
+          this.compare(this.compared);
         }
       });
   }
 
   /** The note a difference is about as the source names it; nothing for a decoded song's, which is not planned. */
-  private noteOf(
-    difference: TraceDifference,
-    written: { plan: TracePlan | null; voiceMap: readonly number[] } | null,
-  ): string {
-    const key = written?.plan ? keyOfDifference(written.plan, difference, written.voiceMap) : null;
+  private noteOf(difference: TraceDifference, written: WrittenSpc | null): string {
+    const key = written?.keys ? keyOfDifference(written.keys, difference, written.voiceMap) : null;
     return key === null ? '' : keyName(key);
   }
 
@@ -786,12 +669,12 @@ export class SpcImportDialog {
   protected onClosed(): void {
     this.preview()?.dispose();
     this.preview.set(null);
-    this.tracer?.dispose();
-    this.tracer = null;
-    this.compareToken++;
+    this.compared = null;
+    this.judged.set(null);
     this.read.set(null);
     this.original.set(null);
     this.comparison.set(null);
-    this.optimizedTexts.clear();
+    this.writer.dispose();
+    this.tracer.dispose();
   }
 }

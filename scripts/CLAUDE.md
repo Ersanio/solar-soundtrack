@@ -171,6 +171,9 @@ harness runs that code unbuilt, so `localize.ts` defines `$localize` and loads
 module-level message is built, and an assertion on a message's words reads the English a porter
 sees.
 
+`import-writers.ts`, beside it, is what `modtest`, `miditest` and `spcimporttest` share for the Import dialogs'
+writers: the bundled library as a `SongKit`, and a write held to the same write made from clones.
+
 ## What none of them cover
 
 **Angular templates.** Neither these nor `npm run typecheck` run the template compiler. The last

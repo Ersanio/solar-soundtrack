@@ -28,7 +28,7 @@ import { stubFetch } from "../harness";
 
 stubFetch();
 
-const driver = await loadDriver();
+export const driver = await loadDriver();
 export const ARAM = driver.manifest.localPos;
 export const TABLES = readInstrumentTables(driver.programData, driver.manifest.programPos);
 const OPTIONS = {

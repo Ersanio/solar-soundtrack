@@ -26,6 +26,7 @@ await runSections([
 	["samples", () => import("./samples")],
 	["umx", () => import("./umx")],
 	["sharing", () => import("./sharing")],
+	["writer", () => import("./writer")],
 	["songs", () => import("./songs")],
 	["stress", () => import("./stress")],
 ]);

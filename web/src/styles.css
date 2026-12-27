@@ -239,6 +239,24 @@
 }
 
 /*
+ * `animate-sweep`: a third of a bar going across it, for work whose end cannot be told
+ * (`import-dialog/import-outcome/`). A transform, which goes on while the page is busy.
+ */
+@theme {
+  --animate-sweep: sweep 1.2s ease-in-out infinite;
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(300%);
+    }
+  }
+}
+
+/*
  * A control's material, in the mould of FL Studio's. A button is `plate`: a
  * shaded plate with a dark rim and a lit top edge, which sinks when pressed. A
  * toggle is `recess`: set into the chrome with a shadow inside its rim, and on,

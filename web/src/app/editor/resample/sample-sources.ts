@@ -14,12 +14,8 @@ import { loopFrame, parseBrr, validateBrr, validateName, validateSampleBank } fr
 import { SPC_SAMPLE_RATE } from '@amk/spc/wasm-host';
 import { errorMessage } from '../../util/format';
 import { SPC_REFUSALS, WAV_REFUSALS } from '../import-dialog/import-text';
-import {
-  moduleOriginals,
-  moduleSampleName,
-  readModule,
-  stemOf,
-} from '../import-dialog/read-module';
+import { moduleSampleName, stemOf } from '../import-dialog/file-stem';
+import { moduleOriginals, readModule } from '../import-dialog/read-module';
 import { brrFile, isBankName, splitBank } from './bank-split';
 import {
   BRR_LIMIT,

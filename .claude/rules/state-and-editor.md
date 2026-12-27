@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'web/src/app/state/{editor-store,editor-requests,driver-store,draft-guard}.ts'
+  - 'web/src/app/state/{editor-store,editor-requests,driver-store,draft-guard,song-kit}.ts'
   - 'web/src/app/held-song-banner/**'
   - 'web/src/app/editor/codemirror/**'
   - 'web/src/app/editor/views/source-view/**'
@@ -34,6 +34,10 @@ adapter. The sample library is `samples.md`. `web/CLAUDE.md` has the reasoning b
   `assembleSpc()` is a method, not a `computed`, because it copies 64 KiB and every sample.
   `auditionSpc()` is its image for the note previewer, with every sample the song names
   (`audition.md`).
+- **A text is compiled one way** (`song-kit.ts`). `EditorStore.kit` is the driver, the compiler's options and the library's
+  samples as plain data; `compileText`, `spcFor` and `SampleStore.resolve` go through its functions, and a worker is
+  sent it to write an import (`import.md`). It has no Angular in it and nothing a clone would lose. A kit is new
+  whenever the library changes. On the page a compile still goes through `parsing(...)`.
 
 ## A draft the page froze on is held back
 

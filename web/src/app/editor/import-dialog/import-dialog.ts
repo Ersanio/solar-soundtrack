@@ -13,14 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  type BankSample,
-  type SoundBank,
-  findInstrument,
-  heardSample,
-  kitRegion,
-  shareRoom,
-} from '@amk/import/bank';
+import { type SoundBank, findInstrument, heardSample, kitRegion } from '@amk/import/bank';
 import { detectFormat } from '@amk/import/format';
 import {
   CHANNEL_LIMIT,
@@ -28,20 +21,14 @@ import {
   type MidiImport,
   type PartSound,
   SmfError,
-  type SongBankSample,
   addWhileFits,
   clashesOf,
   fits,
   keepWhileFits,
   oneEach,
   readMidi,
-  writeMidi,
-  type WrittenSong,
 } from '@amk/import/midi';
 import { familyOf } from '@amk/import/midi/gm';
-import { planSample } from '@amk/import/tracker';
-import { type BrrSample, emptySample, parseBrr } from '@amk/spc/brr';
-import { brrDataBytes, encodeBrrWithHeadroom } from '@amk/spc/brr-encode';
 import { STOCK_NAMES } from '../../output/command-inspector/instrument-inspector/instrument-choices';
 import { Button } from '../../shared/button/button';
 import { Check } from '../../shared/check/check';
@@ -50,9 +37,10 @@ import { Modal } from '../../shared/modal/modal';
 import { Section } from '../../shared/section/section';
 import { Setting } from '../../shared/setting/setting';
 import { Audition } from '../../state/audition';
-import { DriverStore } from '../../state/driver-store';
 import { EditorRequests } from '../../state/editor-requests';
 import { EditorStore } from '../../state/editor-store';
+import { ImportWriter, type WriteJob } from '../../state/import-writer';
+import { NO_CANDIDATE } from '../../state/import-writer/candidate';
 import { Mixer } from '../../state/mixer';
 import { Playback } from '../../state/playback';
 import { SampleStore } from '../../state/sample-store';
@@ -72,21 +60,14 @@ import {
   writeDrumMap,
 } from './import-drums';
 import { SampleBudget } from '../resample/sample-budget/sample-budget';
-import {
-  type Candidate,
-  type CandidateSamples,
-  buildCandidate,
-  freeAram,
-} from './import-candidate';
 import { ChannelChip } from './channel-chip/channel-chip';
 import { ChannelSlots } from './channel-slots/channel-slots';
 import { ImportNotes } from './import-notes/import-notes';
-import { ImportOutcome } from './import-outcome/import-outcome';
+import { ImportOutcome, type Working } from './import-outcome/import-outcome';
 import { ImportPlayer } from './import-player/import-player';
 import { ImportPreview } from './import-preview';
 import { DRUM_NAMES, REFUSALS, kindOf, soundLabel, sourceOf } from './import-text';
 import { type PartWarning, midiNote, partNote, partsNote } from './note-text';
-import { bankSampleNames } from './sound-bank/bank-names';
 import { SoundBankPanel } from './sound-bank/sound-bank-panel';
 
 const SNAP_KEY = 'solar-soundtrack.import-snap';
@@ -128,7 +109,7 @@ const PITCHES = Array.from({ length: HIGHEST_PITCH - LOWEST_PITCH + 1 }, (_, i) 
  * than eight parts. The drum map plays each GM drum sound on the instrument the porter picks, and is
  * kept across imports. A part that switches program has an instrument to choose for each, and one for all
  * of them. With a sound bank on, parts and drums play its instruments unless the porter
- * puts them on SMW's, each sample resampled to what the song leaves of ARAM. Every change rewrites and recompiles the candidate, and a playing preview
+ * puts them on SMW's, each sample resampled to what the song leaves of ARAM. Every change rewrites and recompiles the candidate on a worker, and a playing preview
  * carries on from where it was.
  */
 @Component({
@@ -154,7 +135,6 @@ const PITCHES = Array.from({ length: HIGHEST_PITCH - LOWEST_PITCH + 1 }, (_, i) 
 })
 export class ImportDialog {
   private readonly store = inject(EditorStore);
-  private readonly drivers = inject(DriverStore);
   private readonly requests = inject(EditorRequests);
   private readonly playback = inject(Playback);
   private readonly audition = inject(Audition);
@@ -178,6 +158,7 @@ export class ImportDialog {
     leaveOut: $localize`:@@import.keep.leave-out.title:import.keep.leave-out.title`,
     full: $localize`:@@import.keep.full.title:import.keep.full.title`,
     fullShared: $localize`:@@import.keep.full-shared.title:import.keep.full-shared.title`,
+    writing: $localize`:@@import.working.writing:import.working.writing`,
     asFile: $localize`:@@import.part.as-file:import.part.as-file`,
     several: $localize`:@@import.part.several:import.part.several`,
     kit: $localize`:@@import.part.kit:import.part.kit`,
@@ -280,141 +261,58 @@ export class ImportDialog {
       : $localize`:@@import.summary.smpte:import.summary.smpte ${format}:format: ${tracks}:tracks: ${parts}:parts:`;
   });
 
-  private readonly sampleNames = computed(() => {
-    const bank = this.banks.active();
-    return bank ? bankSampleNames(bank, this.fileName()) : [];
+  /** The bank last on, which the worker keeps while it is off: it can be large to send. */
+  private readonly sentBank = linkedSignal<SoundBank | null, SoundBank | null>({
+    source: this.banks.active,
+    computation: (active, previous) => active ?? previous?.value ?? null,
   });
 
-  /** The song, its bank samples at `factors` (1 where one is not named). */
-  private write(midi: MidiImport, factors: ReadonlyMap<number, number>): WrittenSong {
-    const bank = this.banks.active();
-    const names = this.sampleNames();
-    return writeMidi(
-      midi,
-      {
-        grid: this.grid(),
-        keep: this.keep(),
-        instruments: this.instruments(),
-        drums: this.drumMap(),
-        echo: this.echo(),
-        share: this.share(),
-        loop: this.loopAtMarkers() ? 'markers' : 'song',
-        fallbackTitle: this.fileName().replace(/\.[^.]*$/, ''),
-        bank: bank && {
-          bank,
+  /** The song the choices ask for. */
+  private readonly job = computed((): WriteJob<'midi'> | null => {
+    const midi = this.midi();
+    const kit = this.store.kit();
+    return (
+      midi &&
+      kit && {
+        kit,
+        source: { midi, fileName: this.fileName(), bank: this.sentBank() },
+        choices: {
+          grid: this.grid(),
+          keep: this.keep(),
+          instruments: this.instruments(),
+          drums: this.drumMap(),
+          echo: this.echo(),
+          share: this.share(),
+          loop: this.loopAtMarkers() ? 'markers' : 'song',
+          onBank: this.bankOn(),
           programs: this.programs(),
           stockDrums: this.stockDrums(),
           ranges: this.banks.each() || Infinity,
-          factors,
-          sampleName: (index) => names[index],
           optimized: this.optimized(),
         },
-      },
-      this.drivers.instruments(),
+      }
     );
-  }
-
-  /**
-   * The factor each of the bank's samples is resampled by, the room the song leaves shared between
-   * them. The tunings, and so the octaves the notes are written in, move with the factors, so the
-   * room is measured again on the song they make and a factor lowered where it no longer fits.
-   */
-  private readonly factors = computed<ReadonlyMap<number, number>>(() => {
-    const midi = this.midi();
-    const bank = this.banks.active();
-    let factors: ReadonlyMap<number, number> = new Map();
-    if (!midi || !bank) {
-      return factors;
-    }
-
-    for (let pass = 0; pass < 2; pass++) {
-      const { text, samples } = this.write(midi, factors);
-      const extra = this.beside(samples.map((s) => emptySample(s.name)));
-      const result = this.store.compileText(text, extra.names)?.result;
-      const room = freeAram(this.drivers, result, extra);
-      if (room === null) {
-        return factors;
-      }
-
-      const heard = samples.map((s) => heardSample(bank.samples[s.index], s.frames));
-      const shares = shareRoom(heard, room, brrDataBytes);
-      const last = factors;
-      factors = new Map(
-        samples.map((s, i) => [s.index, Math.min(last.get(s.index) ?? 1, shares[i])]),
-      );
-    }
-
-    return factors;
   });
-
-  private readonly written = computed(() => {
-    const midi = this.midi();
-    return midi && this.write(midi, this.factors());
-  });
-
-  /** Each encoding of the bank's samples, by what it was made at, while the dialog is open. */
-  private encodings = new WeakMap<BankSample, Map<string, Uint8Array>>();
-
-  private encoded(source: BankSample, { factor, frames }: SongBankSample): Uint8Array {
-    const made = this.encodings.get(source) ?? new Map<string, Uint8Array>();
-    this.encodings.set(source, made);
-    const key = `${factor}:${frames}`;
-    let bytes = made.get(key);
-    if (!bytes) {
-      const plan = planSample(heardSample(source, frames), factor);
-      bytes = encodeBrrWithHeadroom(plan.pcm, plan.loopStart).bytes;
-      made.set(key, bytes);
-    }
-
-    return bytes;
-  }
-
+  private readonly writer = new ImportWriter('midi', this.job);
+  /** The last song written. */
+  private readonly written = this.writer.written;
+  private readonly candidate = computed(() => this.written()?.candidate ?? NO_CANDIDATE);
   /** The bank's samples the song plays, encoded. */
-  protected readonly brrs = computed(() => {
-    const bank = this.banks.active();
-    return (this.written()?.samples ?? []).flatMap((sample) => {
-      const source = bank?.samples[sample.index];
-      if (!source) {
-        return [];
-      }
-
-      const bytes = this.encoded(source, sample);
-      return [{ ...sample, source, bytes, sample: parseBrr(sample.name, bytes) }];
-    });
-  });
-
-  /** The song's own samples beside the library. */
-  private beside(samples: readonly BrrSample[]): CandidateSamples {
-    return {
-      names: samples.map((s) => s.sampleName),
-      resolve: (list, groups) => this.library.resolveWith(list, samples, groups),
-    };
-  }
-
-  /** The candidate compiled, assembled and walked: what the preview plays and what Import is held back by. */
-  private readonly candidate = computed<Candidate>(() => {
-    const written = this.written();
-    if (!written || written.channels.length === 0) {
-      return { song: null, error: null, result: null };
-    }
-
-    const extra = this.brrs().map((b) => b.sample);
-    const samples = extra.length > 0 ? this.beside(extra) : null;
-    return buildCandidate(this.store, written.text, samples);
-  });
-
-  protected readonly error = computed(() => this.candidate().error);
-  protected readonly canImport = computed(
-    () => this.written() !== null && this.candidate().song !== null,
+  protected readonly brrs = computed(() => this.written()?.brrs ?? []);
+  protected readonly working = computed((): Working | null =>
+    this.writer.pending() ? { label: this.text.writing, fraction: null } : null,
   );
+
+  protected readonly error = computed(() => this.writer.failure() ?? this.candidate().error);
+  /** Whether there is a song to play. The last one stands while the next is written. */
+  protected readonly playable = computed(() => this.candidate().song !== null);
+  protected readonly canImport = computed(() => this.playable() && !this.writer.pending());
 
   /** The bank's samples against what ARAM has for them, or `null` where the song plays none. */
   protected readonly budget = computed(() => {
-    const brrs = this.brrs();
-    const used = brrs.reduce((sum, b) => sum + b.sample.data.length, 0);
-    const extra = this.beside(brrs.map((b) => b.sample));
-    const free = used > 0 ? freeAram(this.drivers, this.candidate().result, extra) : null;
-    return free === null ? null : { used, available: used + free };
+    const used = this.brrs().reduce((sum, b) => sum + b.size, 0);
+    const { free } = this.candidate();
+    return free === null || used === 0 ? null : { used, available: used + free };
   });
   protected readonly overBudget = computed(() => {
     const budget = this.budget();
@@ -638,6 +536,12 @@ export class ImportDialog {
   ]);
 
   constructor() {
+    // Sanctioned effect: drives the worker that writes the song.
+    effect(() => {
+      this.job();
+      untracked(() => this.writer.update());
+    });
+
     // Sanctioned effect: mirrors the candidate into the preview's player.
     effect(() => {
       const song = this.candidate().song;
@@ -812,10 +716,11 @@ export class ImportDialog {
     }
 
     stopAll(this.playback, this.audition);
-    if (this.brrs().length > 0) {
+    const bank = this.banks.active();
+    if (bank && this.brrs().length > 0) {
       this.library.add(
-        this.brrs().map(({ name, bytes, source, factor, frames }) => {
-          const { pcm, hz, loopStart, loopLength } = heardSample(source, frames);
+        this.brrs().map(({ name, bytes, index, factor, frames }) => {
+          const { pcm, hz, loopStart, loopLength } = heardSample(bank.samples[index], frames);
           return {
             name,
             bytes,
@@ -849,6 +754,6 @@ export class ImportDialog {
     this.preview()?.dispose();
     this.preview.set(null);
     this.midi.set(null);
-    this.encodings = new WeakMap();
+    this.writer.dispose();
   }
 }
