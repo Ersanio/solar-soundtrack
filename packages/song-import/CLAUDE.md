@@ -38,6 +38,10 @@ caller's. It returns **codes and values, never words**: a refusal is an `SmfErro
 | `tracker/samples.ts`     | Resampling, loops onto BRR blocks, the tuning, the factor that fits                                                |
 | `tracker/fundamental.ts` | A sample's pitch, to tune a library file played in its place                                                       |
 | `tracker/write-mml.ts`   | The channels kept, on custom instruments, as an `#amk 4` song                                                      |
+| `tracker/perform.ts`     | The walk every player shares: the clock, where the song loops, how long it runs                                    |
+| `tracker/voice.ts`       | A channel's voice: what it still sounds, and the record of every tick                                              |
+| `tracker/effects.ts`     | What the formats' effects share: glides, memories, pattern loops, retriggers, swings                               |
+| `tracker/bytes.ts`       | A module file read by offset, and its stored samples as PCM                                                        |
 | `mod.ts`                 | `readMod`: a MOD read, played and summed up for the dialog                                                         |
 | `mod/file.ts`            | The MOD reader: signatures, patterns, sample headers                                                               |
 | `mod/play.ts`            | The song played tick by tick as ProTracker plays it                                                                |
@@ -47,9 +51,12 @@ caller's. It returns **codes and values, never words**: a refusal is an `SmfErro
 | `xm.ts`                  | `readXm`: an XM read, played and summed up for the dialog                                                          |
 | `xm/file.ts`             | The XM reader: patterns, instruments, envelopes, delta-coded samples                                               |
 | `xm/play.ts`             | The song played tick by tick as FastTracker II plays it                                                            |
+| `xm/envelope.ts`         | An FT2 envelope stepped from point to point                                                                        |
 | `it.ts`                  | `readIt`: an IT read, played and summed up for the dialog                                                          |
 | `it/file.ts`             | The IT reader: packed patterns, samples, compression, instruments                                                  |
 | `it/play.ts`             | The song played tick by tick as Impulse Tracker 2 plays it                                                         |
+| `it/envelope.ts`         | An IT envelope stepped from node to node, between its loops                                                        |
+| `it/compression.ts`      | IT 2.14's sample compression                                                                                       |
 | `tracker/pingpong.ts`    | A ping-pong loop laid out forward, as a BRR loop runs                                                              |
 | `umx.ts`                 | An Unreal package unwrapped to the module its Music object holds                                                   |
 | `wav.ts`                 | `readWav`: a recording's frames, rate and saved loop                                                               |
@@ -226,9 +233,23 @@ key-ons, the vibrato's and the tremolo's phase step and swing, and the arpeggio'
 is 16-bit PCM and `baseHz`, the rate it plays at on the reference note. From there the planner and
 the writer serve every format alike, and only the reader and the player know a format's units.
 
+What is matched is what each tracker plays, not how a replayer of it is written: no replayer's or
+library's source is ported here, and none may be, since its licence would come with it. Where these
+readers and players come from is in `.claude/ledgers/import.md`.
+
+**A reader** reads by offset through `FileBytes`, where what is past the end of the file is 0, so a cut
+or damaged file gives what is left of it.
+
+**A player** is a `Performance`, played by `perform` (`tracker/perform.ts`): that walks from row to row,
+keeps the clock, and ends the song at the first row it comes back to outside a pattern loop. The
+player's `play` plays one row and says where the song goes next. It opens the row on its first tick,
+reading the notes and doing what the commands do once, and each command leaves a motion that runs on
+the later ticks. Each channel has a `Voice`, which it strikes and silences, and which records the
+tick and plays a one-shot out.
+
 ### MOD: reading
 
-`mod/file.ts` follows OpenMPT's `Load_mod.cpp`: the four bytes at 1080 name the channel count
+In `mod/file.ts` the four bytes at 1080 name the channel count
 (`M.K.`, `xCHN`, `xxCH`, `CD81`, `OKTA`, `TDZx` and the rest), FLT8 stores eight channels as two
 four-channel patterns with its orders doubled, and the pattern count is the highest of all 128
 order entries, the song's own orders only where the file is too short for that. A loop under four
@@ -239,7 +260,7 @@ inside its samples keeps what is there. ProTracker's period limits apply only to
 
 ### MOD: playing
 
-`mod/play.ts` plays the song tick by tick as 8bitbubsy's `pt2_replayer.c` does: tick 0 reads the
+`mod/play.ts` plays the song tick by tick as ProTracker does: tick 0 reads the
 row and runs 9, B, C, D, F and the E commands, the later ticks the slides, the vibrato, the tremolo
 and the arpeggio; Bxx and Dxx (in BCD) move the order, E6x loops rows, EEx repeats one, EDx strikes
 late. It records each tick in the model's terms, the period as semitones from the sample's C-2 at
@@ -364,27 +385,26 @@ several factors against the editor's diagnostics.
 
 ### Reading
 
-`s3m/file.ts` follows OpenMPT's `Load_s3m.cpp`: `SCRM` at 44, the order list, then parapointers
+`s3m/file.ts` reads `SCRM` at 44, the order list, then parapointers
 (offsets over 16) to each instrument and pattern. A pattern is 64 packed rows, each cell a byte
 naming its channel and what follows (32 a note and an instrument, 64 a volume, 128 a command), and
 a 0 ending the row. Channel settings under 16 are the PCM channels kept, in file order; AdLib and
 disabled channels are left out, and an AdLib instrument has no PCM. Samples are 8- or 16-bit, signed
 or unsigned (header byte 42), a stereo one mixed to mono, its loop held to its frames; a C2SPD of 0
-plays at 8363 and one past 16 bits is kept as Impulse Tracker writes it. The panning is OpenMPT's,
-since ST3 on a Sound Blaster pans by channel alone: each channel's side, the pan table where byte 53
-is 252, all centred in a mono song.
+plays at 8363 and one past 16 bits is kept as Impulse Tracker writes it. A channel's pan is its
+side's, or its entry in the pan table where byte 53 is 252, and all are centred in a mono song.
 
 ### Playing
 
-`s3m/play.ts` follows 8bitbubsy's `st3play`. Tick 0 reads the notes (`doamiga`) and runs the
-once-a-row commands (`docmd1`), the later ticks the rest (`docmd2`); most commands share one
+`s3m/play.ts` plays as Scream Tracker 3.21 does. Tick 0 reads the notes and runs the
+once-a-row commands, the later ticks the rest; most commands share one
 remembered info byte per channel, H and U another, G and L a third. A period is
-`notespd >> octave × 8363 / C2SPD` and plays at 14317056 / period Hz, which the model records as
+the note's in the lowest octave, halved for each octave above it, `× 8363 / C2SPD` (`notePeriod`), and plays at 14317056 / period Hz, which the model records as
 semitones from the sample's C2SPD, its C-4 rate. Dxy's fine slides run on tick 0, its normal ones on
 the later ticks, and on tick 0 too with header flag 64 or a file saved by ST3.00; E and F slide in
 ST3's period units, fine and extra fine on tick 0; SBx loops rows for the whole song, SEx repeats a
 row's ticks without its notes, SDx strikes late, Qxy strikes again with its volume change, SCx and
-`^^` cut. The volume is the channel's 63 under the global volume's 256ths (`setvol`), Vxx taking
+`^^` cut. The volume is the channel's 63 under the global volume's 64ths, Vxx taking
 hold from the tick after its first. Oxx, S1x, a note delay past its row and a note on an AdLib
 instrument are counted rather than played.
 
@@ -392,7 +412,7 @@ instrument are counted rather than played.
 
 ### Reading
 
-`xm/file.ts` follows 8bitbubsy's `ft2_load_xm.c`. The header's size field says where the patterns
+`xm/file.ts` reads from front to back. The header's size field says where the patterns
 start; a pattern's cells are packed, a byte with bit 7 set naming which of note, instrument,
 volume, effect and parameter follow. Version 1.04 stores the patterns and then each instrument's
 header beside its samples' data; 1.02 and 1.03 store every instrument header, the patterns, then all
@@ -403,14 +423,14 @@ song, and an instrument's keymap says which plays each note.
 
 ### Playing
 
-`xm/play.ts` follows `ft2_replayer.c`. Tick 0 reads the row (`getNewNote`, with its order of tone
-portamento, K00, an instrument alone and a note) and runs the volume column's and the effects'
-tick-zero work; the later ticks the rest; EEx replays the row with the later ticks' work only;
-`getNextPos` moves on, E6x's break row left standing as FT2 leaves it. Periods are FT2's: linear,
+`xm/play.ts` plays as FastTracker II does. Tick 0 reads the row (`openNote`: a tone
+portamento, K00, a key off or a note, in that order) and runs the volume column's and the effects'
+once-a-row work; the later ticks the rest (`carryOn`); EEx replays the row with the later ticks' work
+only; E6x's row is left standing as the one the next pattern is entered at (`entry`). Periods are FT2's: linear,
 `(1936 - index) × 4`, 64 to a semitone, at `8363 × 2^((4608 - period) / 768)` Hz, or Amiga, 1712 at
 C-4, at `8363 × 1712 / period`; a sample's C-4 rate is 8363 Hz moved by its relative note and
 finetune. The volume recorded is the note's volume under the global volume, the fadeout after a
-key off and the volume envelope, stepped as `updateVolPanAutoVib` steps it; the pan is the panning
+key off and the volume envelope (`xm/envelope.ts`); the pan is the panning
 envelope's. FT2's arpeggio counts down the ticks left in the row, so its steps come y before x,
 and it is recorded that way round. The auto-vibrato is recorded at its full depth where no vibrato
 command runs, its sweep not followed. 9xx, E3x, Lxx and a note delay past its row are counted.
@@ -419,35 +439,35 @@ command runs, its sweep not followed. 9xx, E3x, Lxx and a note delay past its ro
 
 ### Reading
 
-`it/file.ts` follows 8bitbubsy's `it2play` (`loaders/it.c`). The header holds 64 channel pans
+The header (`it/file.ts`) holds 64 channel pans
 (+128 disabled, 100 surround) and volumes, then the order list and file offsets to each
 instrument, sample and pattern. A pattern's rows are packed per channel, a mask saying which of
 note, instrument, volume and command follow and which repeat the channel's last; the channels kept
 run to the last any pattern uses. Samples are 8- or 16-bit, signed or unsigned, stereo mixed to
-mono, or compressed as IT 2.14 compresses them (`decompress8`, `decompress16`, ported bit for bit:
-blocks of 0x8000 bytes of output, each value a delta at a width escape codes change) and, with
+mono, or compressed as IT 2.14 compresses them (`it/compression.ts`:
+blocks of 0x8000 bytes of output, each value a difference, in a width that codes among the values change) and, with
 convert bit 4, as 2.15 does, the values summed again. A BRR sample has one loop, so the loop is
 taken, or the sustain loop where there is none; a ping-pong one is laid out forward. Instruments
 of the format before 2.00 are refused (`old-instruments`): every IT example uses the later one.
 
 ### Playing
 
-`it/play.ts` follows `it2play`'s `it_music.c` and `it_m_eff.c`. Tick 0 reads the row's notes and
-runs each command's init, the later ticks those that run on. D, K and L share a memory, E, F and G
+`it/play.ts` plays as Impulse Tracker 2 does. Tick 0 reads the row's notes and
+runs each command's once-a-row work, the later ticks the motions they leave. D, K and L share a memory, E, F and G
 another (G its own with the compatible-Gxx flag). Frequencies are Hz: a note plays at
 `C5Speed × 2^((note - 60) / 12)`, which the model records as semitones from the C5Speed, and slides
 by 768ths of an octave, or as an Amiga period (`1712 × 8363 / Hz`) would without linear slides. The
 volume recorded is the note's under the channel volume, the sample's and instrument's global
 volumes, the volume envelope, the fadeout and the global volume; the pan takes the panning
 envelope and the separation, the pitch the pitch envelope at half a semitone a step. An envelope
-loop plays its end and its start a tick each, as `UpdateEnvelope` does. A note off in sample mode
+loop plays its end and its start a tick each (`it/envelope.ts`). A note off in sample mode
 stops a sample that has no sustain loop; in instrument mode it releases the envelope and fades the
 note. One voice plays on a channel, so a New Note Action that would keep the old note sounding is
 counted; so are panbrello, the S7x envelope switches, Oxx and a note delay past its row.
 
 ## UMX
 
-`umx.ts` follows OpenMPT's `UMXTools.cpp`. An Unreal package names its name, import and export
+An Unreal package (`umx.ts`) names its name, import and export
 tables in a 36-byte header, and every count and index in them is a compact index. Fields come and go
 with the package version: a name has a length in front from 64, an import or export entry has a
 4-byte package from 60, an object's data has 8 and 16 bytes in front below 40 and 60, and what sits

@@ -1,14 +1,13 @@
 /**
  * A Scream Tracker 3 module (`.s3m`), read into its samples, its order list and its patterns of cells.
  *
- * The layout follows OpenMPT's `Load_s3m.cpp` and ST3's own `TECH.DOC`: a 96-byte header with
- * `SCRM` at 44, the order list, then parapointers (offsets over 16) to each instrument and each
- * pattern. A pattern is 64 packed rows: a byte naming a channel and what follows (32 a note and an
- * instrument, 64 a volume, 128 a command and its info), and a 0 ending the row. Channel settings
- * under 16 are PCM channels (0-7 left, 8-15 right); AdLib channels and disabled ones are left out.
- * The panning follows OpenMPT rather than ST3 on a Sound Blaster, which pans by channel alone: the
- * channel's side, then the header's pan table where byte 53 is 252, all centred in a mono song.
+ * The layout is the one Scream Tracker's own `TECH.DOC` gives: a 96-byte header with `SCRM` at 44, the
+ * order list, then where each instrument and each pattern is, in paragraphs of 16 bytes. A pattern is
+ * 64 packed rows: a byte naming a channel and what follows it, a 0 ending the row. Of the 32 channel
+ * settings, those under 16 are the PCM channels, which are kept; AdLib's and disabled ones are not.
  */
+
+import { FileBytes, mixedDown } from "../tracker/bytes";
 
 /** Why a file could not be read at all. */
 export type S3mErrorCode = "not-s3m";
@@ -77,67 +76,46 @@ export interface S3mFile {
 }
 
 const HEADER_BYTES = 0x60;
-const SAMPLE_HEADER = 0x50;
+const SIGNATURE_AT = 0x2c;
+const CHANNEL_SETTINGS = 0x40;
+const SAMPLE_HEADER_BYTES = 0x50;
+const PARAGRAPH = 16;
 const ROWS = 64;
-const SIGNATURE = 0x2c;
-
-function text(bytes: Uint8Array, at: number, length: number): string {
-	let out = "";
-	for (let i = 0; i < length && at + i < bytes.length; i++) {
-		const c = bytes[at + i];
-		if (c === 0) {
-			break;
-		}
-
-		out += c < 0x20 || c > 0x7e ? " " : String.fromCharCode(c);
-	}
-
-	return out.trimEnd();
-}
+/** The rate a sample plays C-4 at where its header names none. */
+const DEFAULT_RATE = 8363;
 
 /** Whether `bytes` carry an S3M signature. */
 export function isS3m(bytes: Uint8Array): boolean {
-	return (
-		bytes.length >= HEADER_BYTES &&
-		bytes[SIGNATURE] === 0x53 &&
-		bytes[SIGNATURE + 1] === 0x43 &&
-		bytes[SIGNATURE + 2] === 0x52 &&
-		bytes[SIGNATURE + 3] === 0x4d
-	);
+	return bytes.length >= HEADER_BYTES && new FileBytes(bytes).signed(SIGNATURE_AT, "SCRM");
 }
 
-const emptyCell = (): S3mCell => ({ note: 255, instrument: 0, volume: 255, command: 0, info: 0 });
-
-function readPattern(bytes: Uint8Array, at: number, map: readonly number[], channels: number): (S3mCell | null)[][] {
-	const rows: (S3mCell | null)[][] = Array.from({ length: ROWS }, () => new Array<S3mCell | null>(channels).fill(null));
-	if (at === 0 || at + 2 > bytes.length) {
+/** A pattern's rows, `kept` giving the channel each of the file's 32 is read into. */
+function patternAt(file: FileBytes, at: number, kept: readonly number[], channels: number): (S3mCell | null)[][] {
+	const rows = Array.from({ length: ROWS }, () => new Array<S3mCell | null>(channels).fill(null));
+	if (at === 0 || !file.holds(at, 2)) {
 		return rows;
 	}
 
-	let p = at + 2;
-	for (let row = 0; row < ROWS && p < bytes.length;) {
-		const what = bytes[p++];
+	// The packed length in front is not needed: the rows are counted.
+	let next = at + 2;
+	const take = (wanted: boolean, otherwise: number): number =>
+		wanted && file.holds(next, 1) ? file.u8(next++) : otherwise;
+	for (let row = 0; row < ROWS && next < file.length;) {
+		const what = file.u8(next++);
 		if (what === 0) {
 			row++;
 			continue;
 		}
 
-		const cell = emptyCell();
-		if (what & 32) {
-			cell.note = bytes[p++] ?? 255;
-			cell.instrument = bytes[p++] ?? 0;
-		}
-
-		if (what & 64) {
-			cell.volume = bytes[p++] ?? 255;
-		}
-
-		if (what & 128) {
-			cell.command = bytes[p++] ?? 0;
-			cell.info = bytes[p++] ?? 0;
-		}
-
-		const channel = map[what & 31];
+		const [hasNote, hasVolume, hasCommand] = [32, 64, 128].map((bit) => (what & bit) !== 0);
+		const cell: S3mCell = {
+			note: take(hasNote, 255),
+			instrument: take(hasNote, 0),
+			volume: take(hasVolume, 255),
+			command: take(hasCommand, 0),
+			info: take(hasCommand, 0),
+		};
+		const channel = kept[what & 31];
 		if (channel >= 0) {
 			rows[row][channel] = cell;
 		}
@@ -146,127 +124,97 @@ function readPattern(bytes: Uint8Array, at: number, map: readonly number[], chan
 	return rows;
 }
 
+/** An instrument's header and its sample, and whether the file ends inside that. */
+function sampleAt(file: FileBytes, at: number, index: number, signed: boolean): { sample: S3mSample; cut: boolean } {
+	const type = file.u8(at);
+	const sample: S3mSample = {
+		index,
+		name: file.text(at + 0x30, 28),
+		adlib: type >= 2,
+		pcm: new Int16Array(0),
+		c2spd: DEFAULT_RATE,
+		volume: Math.min(63, file.u8(at + 0x1c)),
+		loopStart: 0,
+		loopLength: 0,
+	};
+	if (type !== 1 || !file.holds(at, SAMPLE_HEADER_BYTES)) {
+		return { sample, cut: false };
+	}
+
+	const flags = file.u8(at + 0x1f);
+	const [loops, stereo, wide] = [1, 2, 4].map((bit) => (flags & bit) !== 0);
+	const length = file.u32(at + 0x10);
+	// Three bytes of paragraphs, the highest first and the other two little-endian.
+	const dataAt = (file.u8(at + 0x0d) * 0x10000 + file.u16(at + 0x0e)) * PARAGRAPH;
+	const sides = stereo ? 2 : 1;
+	const frames = Math.min(length, Math.floor(file.valuesAt(dataAt, length * sides, wide) / sides));
+	const sideBytes = length * (wide ? 2 : 1);
+	// The left side whole, then the right.
+	sample.pcm = mixedDown(
+		Array.from({ length: sides }, (_, side) => file.pcm(dataAt + side * sideBytes, frames, wide, signed)),
+	);
+	// Impulse Tracker writes rates past sixteen bits here, so all 32 are read.
+	sample.c2spd = file.u32(at + 0x20) || DEFAULT_RATE;
+	const start = file.u32(at + 0x14);
+	const end = Math.min(file.u32(at + 0x18), frames);
+	if (loops && end > start) {
+		sample.loopStart = start;
+		sample.loopLength = end - start;
+	}
+
+	return { sample, cut: frames < length };
+}
+
 /** Reads an S3M file. Throws {@link S3mError} where it has no signature. */
 export function readS3mFile(bytes: Uint8Array): S3mFile {
 	if (!isS3m(bytes)) {
 		throw new S3mError("not-s3m");
 	}
 
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const u16 = (at: number): number => (at + 2 <= bytes.length ? view.getUint16(at, true) : 0);
-	const u32 = (at: number): number => (at + 4 <= bytes.length ? view.getUint32(at, true) : 0);
-	const orderCount = u16(0x20);
-	const instrumentCount = u16(0x22);
-	const patternCount = u16(0x24);
-	const flags = u16(0x26);
-	const tracker = u16(0x28);
-	const unsigned = u16(0x2a) !== 1;
-	const stereo = (bytes[0x33] & 0x80) !== 0;
+	const file = new FileBytes(bytes);
+	const [orderCount, instrumentCount, patternCount, flags, tracker, sampleFormat] = [0, 1, 2, 3, 4, 5].map((i) =>
+		file.u16(0x20 + i * 2),
+	);
+	const ordersAt = HEADER_BYTES;
+	const instrumentsAt = ordersAt + orderCount;
+	const patternsAt = instrumentsAt + instrumentCount * 2;
+	const pansAt = patternsAt + patternCount * 2;
+	const pointed = (tableAt: number, i: number): number => file.u16(tableAt + i * 2) * PARAGRAPH;
 
-	// The PCM channels, numbered in file order; each pattern channel maps to one of them or none.
-	const map: number[] = [];
-	const sides: number[] = [];
-	for (let i = 0; i < 32; i++) {
-		const setting = bytes[0x40 + i];
-		if (setting < 16) {
-			map.push(sides.length);
-			sides.push(i);
-		} else {
-			map.push(-1);
-		}
-	}
-
-	const orders = Array.from({ length: orderCount }, (_, i) => bytes[HEADER_BYTES + i] ?? 255);
-	const instrumentAt = HEADER_BYTES + orderCount;
-	const patternAt = instrumentAt + instrumentCount * 2;
-	const panAt = patternAt + patternCount * 2;
-	const pans = sides.map((i) => {
-		if (!stereo) {
-			return 128;
-		}
-
-		const entry = bytes[0x35] === 252 ? (bytes[panAt + i] ?? 0) : 0;
-		if (entry & 0x20) {
-			return (entry & 0x0f) * 17;
-		}
-
-		return bytes[0x40 + i] < 8 ? 3 * 17 : 12 * 17;
+	const settings = Array.from({ length: 32 }, (_, i) => file.u8(CHANNEL_SETTINGS + i));
+	const kept = settings.flatMap((setting, i) => (setting < 16 ? [i] : []));
+	const stereo = (file.u8(0x33) & 0x80) !== 0;
+	const hasPans = file.u8(0x35) === 252;
+	// A channel's pan is its entry in the pan table, else the side its setting puts it on (0-7 left, 8-15
+	// right) at the width ST3 plays on a GUS. Both are of sixteen steps.
+	const pans = kept.map((i) => {
+		const entry = hasPans ? file.u8(pansAt + i) : 0;
+		const step = entry & 0x20 ? entry & 15 : settings[i] < 8 ? 3 : 12;
+		return stereo ? step * 17 : 128;
 	});
 
-	let truncated = false;
-	const samples: S3mSample[] = [];
-	for (let i = 0; i < instrumentCount; i++) {
-		const at = u16(instrumentAt + i * 2) * 16;
-		const type = bytes[at] ?? 0;
-		const sample: S3mSample = {
-			index: i + 1,
-			name: text(bytes, at + 0x30, 28),
-			adlib: type >= 2,
-			pcm: new Int16Array(0),
-			c2spd: 8363,
-			volume: Math.min(63, bytes[at + 0x1c] ?? 0),
-			loopStart: 0,
-			loopLength: 0,
-		};
-		samples.push(sample);
-		if (type !== 1 || at + SAMPLE_HEADER > bytes.length) {
-			continue;
-		}
-
-		const dataAt = ((bytes[at + 0x0d] << 16) | u16(at + 0x0e)) * 16;
-		const length = u32(at + 0x10);
-		const sampleFlags = bytes[at + 0x1f];
-		const wide = (sampleFlags & 4) !== 0;
-		const channels = sampleFlags & 2 ? 2 : 1;
-		const frameBytes = wide ? 2 : 1;
-		// OpenMPT: a C2SPD of 0 plays at 8363. A value past 16 bits is kept, as Impulse Tracker writes it.
-		sample.c2spd = u32(at + 0x20) || 8363;
-		const available = Math.max(0, Math.floor((bytes.length - dataAt) / (frameBytes * channels)));
-		const frames = Math.min(length, available);
-		if (frames < length) {
-			truncated = true;
-		}
-
-		const read = (frame: number, channel: number): number => {
-			const p = dataAt + (channel * length + frame) * frameBytes;
-			if (wide) {
-				const v = p + 2 <= bytes.length ? view.getUint16(p, true) : unsigned ? 0x8000 : 0;
-				return unsigned ? v - 0x8000 : (v << 16) >> 16;
-			}
-
-			const v = bytes[p] ?? (unsigned ? 0x80 : 0);
-			return (unsigned ? v - 0x80 : (v << 24) >> 24) * 256;
-		};
-		sample.pcm = Int16Array.from({ length: frames }, (_, f) =>
-			channels === 2 ? Math.round((read(f, 0) + read(f, 1)) / 2) : read(f, 0),
-		);
-		const loopStart = u32(at + 0x14);
-		const loopEnd = Math.min(u32(at + 0x18), frames);
-		if (sampleFlags & 1 && loopEnd > loopStart) {
-			sample.loopStart = loopStart;
-			sample.loopLength = loopEnd - loopStart;
-		}
-	}
-
-	const patterns = Array.from({ length: patternCount }, (_, i) =>
-		readPattern(bytes, u16(patternAt + i * 2) * 16, map, sides.length),
+	const read = Array.from({ length: instrumentCount }, (_, i) =>
+		sampleAt(file, pointed(instrumentsAt, i), i + 1, sampleFormat === 1),
 	);
-	const speed = bytes[0x31];
-	const tempo = bytes[0x32];
+	const channelOf = settings.map((_, i) => kept.indexOf(i));
+	const speed = file.u8(0x31);
+	const tempo = file.u8(0x32);
 	return {
-		title: text(bytes, 0, 28),
+		title: file.text(0, 28),
 		tracker,
-		channels: sides.length,
+		channels: kept.length,
 		pans,
-		orders,
-		patterns,
-		samples,
-		globalVolume: Math.min(64, bytes[0x30]),
+		orders: Array.from({ length: orderCount }, (_, i) => (file.holds(ordersAt + i, 1) ? file.u8(ordersAt + i) : 255)),
+		patterns: Array.from({ length: patternCount }, (_, i) =>
+			patternAt(file, pointed(patternsAt, i), channelOf, kept.length),
+		),
+		samples: read.map((r) => r.sample),
+		globalVolume: Math.min(64, file.u8(0x30)),
 		speed: speed === 0 || speed === 255 ? 6 : speed,
-		tempo: tempo < 33 ? 125 : tempo,
+		tempo: tempo > 32 ? tempo : 125,
 		fastSlides: (flags & 64) !== 0 || tracker === 0x1300,
 		amigaLimits: (flags & 16) !== 0,
 		oldVibrato: (flags & 1) !== 0,
-		truncated,
+		truncated: read.some((r) => r.cut),
 	};
 }

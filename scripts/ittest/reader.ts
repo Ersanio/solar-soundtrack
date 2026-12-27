@@ -2,7 +2,8 @@
 
 import { detectFormat } from "@amk/import/format";
 import { ItError, readIt } from "@amk/import/it";
-import { decompress8, decompress16, readItFile } from "@amk/import/it/file";
+import { unpack } from "@amk/import/it/compression";
+import { readItFile } from "@amk/import/it/file";
 import { unwrapUmx } from "@amk/import/umx";
 import { check, section } from "../harness";
 import { umxBytes } from "../modtest/support";
@@ -141,11 +142,44 @@ section("reader: compression");
 		[0x106, 9],
 		...seven.map((v): [number, number] => [v, 7]),
 	]);
-	const decoded = decompress8(stream, 7);
+	// An 8-bit value comes out scaled by 256.
+	const decoded = unpack(stream, 7, false).map((v) => v >> 8);
 	check("8-bit values at depth 9 are summed", [...decoded.slice(0, 4)].join() === "10,30,20,25", [...decoded].join());
 	check("and at depth 7, sign-extended", [...decoded.slice(4)].join() === "28,19,31", [...decoded].join());
-	const wide = decompress16(bitStream([1000, 2000, 65036].map((v): [number, number] => [v, 17])), 3);
+	const wide = unpack(bitStream([1000, 2000, 65036].map((v): [number, number] => [v, 17])), 3, true);
 	check("16-bit values at depth 17 are summed", [...wide].join() === "1000,3000,2500", [...wide].join());
+}
+
+{
+	// Each kind of width change, a width counted from one with the one in force left out: from 9 to 4 by the
+	// top bit, from 4 to 8 by the lowest value and three bits, from 8 to 9 by a value beside the sign's turn.
+	const narrow = bitStream([
+		[10, 9],
+		[0x100 | 3, 9],
+		[3, 4],
+		[13, 4],
+		[8, 4],
+		[6, 3],
+		[100, 8],
+		[0x83, 8],
+		[5, 9],
+	]);
+	const eight = [...unpack(narrow, 5, false)].map((v) => v / 256).join();
+	check("an 8-bit sample changes width by all three codes", eight === "10,13,10,110,115", eight);
+	const wide = bitStream([
+		[1000, 17],
+		[0x10000 | 9, 17],
+		[200, 10],
+		[0x3ff, 10],
+		[508, 10],
+		[3, 5],
+		[31, 5],
+		[16, 5],
+		[15, 4],
+		[2000, 17],
+	]);
+	const sixteen = [...unpack(wide, 6, true)].join();
+	check("and a 16-bit one", sixteen === "1000,1200,1199,1202,1201,3201", sixteen);
 }
 
 {

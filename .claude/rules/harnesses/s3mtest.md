@@ -12,7 +12,7 @@ diagnosed as the editor diagnoses it and assembled, with `modtest`'s `song` and 
 this harness imports rather than copies. The oracle is **the compiler and the walk, and the
 player's own record**: the walk's notes are held to the ticks the S3M strikes them at and their
 pitch to the semitone ST3's period plays nearest, and the volumes, pans and periods the player
-records are held to what `st3play` computes.
+records are held to what Scream Tracker 3 plays.
 
 Three things here are load-bearing in ways the name does not suggest:
 

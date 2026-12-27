@@ -1,12 +1,15 @@
 /**
  * A ProTracker-family `.mod` file, read into its samples, its order list and its patterns of cells.
  *
- * The layout and the quirks follow OpenMPT's `Load_mod.cpp`/`MODTools.cpp`: the signature at 1080
- * names the channel count, the pattern count is the highest of all 128 order entries, a loop under
- * four bytes is no loop, and a loop start some trackers wrote in bytes is halved where only the half
- * fits. A file without a signature (a 15-sample Soundtracker module) is refused: nothing in it can be
- * sniffed, and `detectFormat` trusts signatures rather than names.
+ * The format has no version and no lengths but its samples': 31 sample headers of 30 bytes after a
+ * 20-byte title, the song's length and its 128 orders at 950, a signature at 1080 that names the
+ * channels, then the patterns and the samples' data, end to end. So the number of patterns stored is
+ * worked out from the orders, and a fault in it moves every sample. A file without a signature (a
+ * 15-sample Soundtracker module) is refused: nothing in it can be sniffed, and `detectFormat` trusts
+ * signatures rather than names.
  */
+
+import { FileBytes } from "../tracker/bytes";
 
 /** Why a file could not be read at all. */
 export type ModErrorCode = "not-mod";
@@ -60,206 +63,165 @@ export interface ModFile {
 }
 
 const HEADER_BYTES = 1084;
-const SAMPLE_HEADER = 20;
-const SAMPLE_BYTES = 30;
+const SAMPLE_HEADERS = 20;
+const SAMPLE_HEADER_BYTES = 30;
 const SONG_LENGTH = 950;
-const ORDER_LIST = 952;
+const RESTART = 951;
+const ORDERS = 952;
 const TAG = 1080;
 const ROWS = 64;
+const CELL_BYTES = 4;
 
-/** The periods ProTracker's finetune-0 table reaches, widened by its finetuned tables (OpenMPT's Amiga limits). */
-const AMIGA_LOW = 108;
-const AMIGA_HIGH = 907;
+/** The signatures that name their channels by convention rather than in figures. */
+const TAGS: Record<string, number> = Object.fromEntries<number>([
+	...["M.K.", "M!K!", "M&K!", "PATT", "NSMS", "LARD", "FEST", "N.T.", "FLT4", "EXO4"].map((tag): [string, number] => [
+		tag,
+		4,
+	]),
+	["CD61", 6],
+	...["OKTA", "OCTA", "WARD", "CD81", "FLT8", "EXO8"].map((tag): [string, number] => [tag, 8]),
+]);
 
-function text(bytes: Uint8Array, at: number, length: number): string {
-	let out = "";
-	for (let i = 0; i < length && at + i < bytes.length; i++) {
-		const c = bytes[at + i];
-		if (c === 0) {
-			break;
-		}
+/** Startrekker's eight channels, stored as two patterns of four side by side. */
+const PAIRED = ["FLT8", "EXO8"];
 
-		out += c < 0x20 || c > 0x7e ? " " : String.fromCharCode(c);
-	}
-
-	return out.trimEnd();
-}
-
-const isDigit = (c: string): boolean => c >= "0" && c <= "9";
+/** The signatures of trackers that hold notes to the Amiga's range, and that range, finetunes included. */
+const AMIGA_TAGS = ["M.K.", "M!K!", "PATT"];
+const AMIGA_PERIODS = { low: 108, high: 907 };
 
 /** The channel count a signature names, and whether its patterns are Startrekker's FLT8 pairs; `null` for none. */
 export function channelsOfTag(tag: string): { channels: number; flt8: boolean } | null {
-	if (["M.K.", "M!K!", "M&K!", "PATT", "NSMS", "LARD", "FEST", "N.T.", "FLT4", "EXO4"].includes(tag)) {
-		return { channels: 4, flt8: false };
-	}
-
-	if (["OKTA", "OCTA", "WARD", "CD81"].includes(tag)) {
-		return { channels: 8, flt8: false };
-	}
-
-	if (tag === "CD61") {
-		return { channels: 6, flt8: false };
-	}
-
-	if (tag === "FLT8" || tag === "EXO8") {
-		return { channels: 8, flt8: true };
-	}
-
-	if (tag.endsWith("CHN") && tag[0] >= "1" && tag[0] <= "9") {
-		return { channels: Number(tag[0]), flt8: false };
-	}
-
-	if ((tag.endsWith("CH") || tag.endsWith("CN")) && tag[0] >= "1" && tag[0] <= "9" && isDigit(tag[1])) {
-		return { channels: Number(tag.slice(0, 2)), flt8: false };
-	}
-
-	if (tag.startsWith("TDZ") && tag[3] >= "1" && tag[3] <= "9") {
-		return { channels: Number(tag[3]), flt8: false };
-	}
-
-	return null;
+	const figures = /^([1-9])CHN$|^([1-9]\d)C[HN]$|^TDZ([1-9])$/.exec(tag);
+	const channels = Object.hasOwn(TAGS, tag) ? TAGS[tag] : Number(figures?.slice(1).find(Boolean) ?? 0);
+	return channels > 0 ? { channels, flt8: PAIRED.includes(tag) } : null;
 }
+
+const tagOf = (bytes: Uint8Array): string => String.fromCharCode(...bytes.subarray(TAG, TAG + 4));
 
 /** Whether `bytes` carry a MOD signature. */
 export function isMod(bytes: Uint8Array): boolean {
-	return bytes.length >= HEADER_BYTES && channelsOfTag(text(bytes, TAG, 4)) !== null;
+	return bytes.length >= HEADER_BYTES && channelsOfTag(tagOf(bytes)) !== null;
 }
 
-function readCell(bytes: Uint8Array, at: number): ModCell {
-	if (at + 4 > bytes.length) {
-		return { sample: 0, period: 0, effect: 0, param: 0 };
-	}
-
-	const [b0, b1, b2, b3] = [bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]];
-	const period = ((b0 & 0x0f) << 8) | b1;
-	return { sample: (b0 & 0xf0) | (b2 >> 4), period: period === 0xfff ? 0 : period, effect: b2 & 0x0f, param: b3 };
+/** A cell packs a sample's two digits either side of a twelve-bit period, then an effect and its parameter. */
+function cellAt(file: FileBytes, at: number): ModCell {
+	const whole = file.holds(at, CELL_BYTES);
+	const note = whole ? file.u16be(at) : 0;
+	const rest = whole ? file.u16be(at + 2) : 0;
+	const period = note & 0xfff;
+	return {
+		sample: ((note >> 8) & 0xf0) | (rest >> 12),
+		period: period === 0xfff ? 0 : period,
+		effect: (rest >> 8) & 15,
+		param: rest & 0xff,
+	};
 }
+
+interface Header {
+	name: string;
+	/** In frames, as are the loop's fields; the file counts words. */
+	length: number;
+	finetune: number;
+	volume: number;
+	loopStart: number;
+	loopLength: number;
+}
+
+function headerAt(file: FileBytes, at: number): Header {
+	const finetune = file.u8(at + 24) & 15;
+	return {
+		name: file.text(at, 22),
+		length: file.u16be(at + 22) * 2,
+		finetune: finetune < 8 ? finetune : finetune - 16,
+		volume: Math.min(64, file.u8(at + 25)),
+		loopStart: file.u16be(at + 26) * 2,
+		loopLength: file.u16be(at + 28) * 2,
+	};
+}
+
+/** The loop a header asks for, held to the `frames` there are. A loop of two frames is how "none" is written. */
+function loopOf(header: Header, frames: number): { loopStart: number; loopLength: number } {
+	const fits = (start: number): boolean => start + header.loopLength <= header.length;
+	// Some trackers wrote the start in bytes, so read as words it is twice what was meant.
+	const doubled = header.loopLength > 2 && !fits(header.loopStart) && fits(header.loopStart / 2);
+	const loopStart = Math.min(doubled ? header.loopStart / 2 : header.loopStart, Math.max(0, frames - 1));
+	const loopLength = Math.min(header.loopLength, frames - loopStart);
+	return loopLength < 4 ? { loopStart: 0, loopLength: 0 } : { loopStart, loopLength };
+}
+
+/** How many patterns are stored for `orders` to play. */
+const patternsFor = (orders: number[]): number =>
+	orders.reduce((most, o) => (o < 128 ? Math.max(most, o + 1) : most), 0);
 
 /** Reads a MOD file. Throws {@link ModError} where it has no signature. */
 export function readModFile(bytes: Uint8Array): ModFile {
-	if (bytes.length < HEADER_BYTES) {
-		throw new ModError("not-mod");
-	}
-
-	const tag = String.fromCharCode(...bytes.subarray(TAG, TAG + 4));
+	const file = new FileBytes(bytes);
+	const tag = tagOf(bytes);
 	const kind = channelsOfTag(tag);
-	if (!kind) {
+	if (bytes.length < HEADER_BYTES || !kind) {
 		throw new ModError("not-mod");
 	}
 
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const headers = Array.from({ length: 31 }, (_, i) => {
-		const at = SAMPLE_HEADER + i * SAMPLE_BYTES;
-		const nibble = bytes[at + 24] & 0x0f;
-		return {
-			name: text(bytes, at, 22),
-			length: view.getUint16(at + 22) * 2,
-			finetune: nibble >= 8 ? nibble - 16 : nibble,
-			volume: Math.min(64, bytes[at + 25]),
-			loopStart: view.getUint16(at + 26) * 2,
-			loopLength: view.getUint16(at + 28) * 2,
-		};
-	});
+	const { channels, flt8 } = kind;
+	const headers = Array.from({ length: 31 }, (_, i) => headerAt(file, SAMPLE_HEADERS + i * SAMPLE_HEADER_BYTES));
+	const songLength = Math.max(1, Math.min(128, file.u8(SONG_LENGTH)));
+	const listed = Array.from({ length: 128 }, (_, i) => file.u8(ORDERS + i));
+	const played = listed.slice(0, songLength);
 
-	const songLength = Math.max(1, Math.min(128, bytes[SONG_LENGTH]));
-	const raw = Array.from(bytes.subarray(ORDER_LIST, ORDER_LIST + 128));
-	const stored = kind.flt8 ? 4 : kind.channels;
-	const patternBytes = ROWS * stored * 4;
+	// Trackers store patterns that only the orders past the song's end name, so all 128 count, except
+	// where the file has no room for that many.
+	const stored = flt8 ? 4 : channels;
+	const patternBytes = ROWS * stored * CELL_BYTES;
 	const sampleBytes = headers.reduce((sum, h) => sum + h.length, 0);
-	// Every one of the 128 entries counts, as trackers store patterns no order plays; where the file is
-	// too short for that, only the orders the song plays.
-	const countOf = (orders: number[]): number => Math.max(...orders.filter((o) => o < 128)) + 1;
-	let storedPatterns = countOf(raw);
-	if (HEADER_BYTES + storedPatterns * patternBytes + sampleBytes > bytes.length) {
-		storedPatterns = Math.min(storedPatterns, countOf(raw.slice(0, songLength)));
+	let storedPatterns = patternsFor(listed);
+	if (!file.holds(HEADER_BYTES + storedPatterns * patternBytes, sampleBytes)) {
+		storedPatterns = patternsFor(played);
 	}
 
-	if (kind.flt8 && storedPatterns % 2 === 1) {
-		storedPatterns++;
+	if (flt8) {
+		storedPatterns += storedPatterns % 2;
 	}
 
-	const storedAt = (pattern: number, row: number, channel: number): number =>
-		HEADER_BYTES + pattern * patternBytes + (row * stored + channel) * 4;
-	const patterns: ModCell[][][] = [];
-	const logical = kind.flt8 ? storedPatterns / 2 : storedPatterns;
-	for (let p = 0; p < logical; p++) {
-		const rows: ModCell[][] = [];
-		for (let row = 0; row < ROWS; row++) {
-			const cells: ModCell[] = [];
-			for (let channel = 0; channel < kind.channels; channel++) {
-				cells.push(
-					kind.flt8
-						? readCell(bytes, storedAt(2 * p + (channel >> 2), row, channel & 3))
-						: readCell(bytes, storedAt(p, row, channel)),
-				);
-			}
+	const patterns = Array.from({ length: flt8 ? storedPatterns / 2 : storedPatterns }, (_p, p) =>
+		Array.from({ length: ROWS }, (_r, row) =>
+			Array.from({ length: channels }, (_c, channel) => {
+				const pattern = flt8 ? p * 2 + Math.floor(channel / 4) : p;
+				const place = row * stored + (channel % stored);
+				return cellAt(file, HEADER_BYTES + pattern * patternBytes + place * CELL_BYTES);
+			}),
+		),
+	);
 
-			rows.push(cells);
-		}
-
-		patterns.push(rows);
-	}
-
-	const orders = raw
-		.slice(0, songLength)
-		.map((o) => (kind.flt8 ? o >> 1 : o))
-		.filter((o) => o < patterns.length);
-
-	let at = HEADER_BYTES + storedPatterns * patternBytes;
+	let dataAt = HEADER_BYTES + storedPatterns * patternBytes;
 	let truncated = false;
-	const samples: ModSample[] = headers.map((h, i) => {
-		const available = Math.max(0, Math.min(h.length, bytes.length - at));
-		if (available < h.length) {
-			truncated = true;
-		}
-
-		const pcm = new Int8Array(bytes.buffer, bytes.byteOffset + Math.min(at, bytes.length), available).slice();
-		at += h.length;
-		let loopStart = h.loopStart;
-		let loopLength = h.loopLength;
-		// Some trackers wrote the loop start in bytes: halve it where only the half fits (Load_mod.cpp).
-		if (loopLength > 2 && loopStart + loopLength > h.length && loopStart / 2 + loopLength <= h.length) {
-			loopStart = loopStart / 2;
-		}
-
-		loopStart = Math.min(loopStart, Math.max(0, pcm.length - 1));
-		loopLength = Math.min(loopLength, pcm.length - loopStart);
-		if (loopLength < 4 || pcm.length < 2) {
-			loopStart = 0;
-			loopLength = 0;
-		}
-
+	const samples = headers.map((header, i): ModSample => {
+		const data = Int8Array.from(bytes.subarray(dataAt, dataAt + header.length));
+		dataAt += header.length;
+		truncated ||= data.length < header.length;
 		return {
 			index: i + 1,
-			name: h.name,
-			pcm: pcm.length <= 2 ? new Int8Array(0) : pcm,
-			finetune: h.finetune,
-			volume: h.volume,
-			loopStart,
-			loopLength,
+			name: header.name,
+			// An unused slot is written as one silent word.
+			pcm: data.length > 2 ? data : new Int8Array(0),
+			finetune: header.finetune,
+			volume: header.volume,
+			...loopOf(header, data.length),
 		};
 	});
 
-	const amigaTag = tag === "M.K." || tag === "M!K!" || tag === "PATT";
-	const amiga =
-		amigaTag &&
-		kind.channels === 4 &&
-		patterns.every((rows) =>
-			rows.every((cells) =>
-				cells.every((cell) => cell.period === 0 || (cell.period >= AMIGA_LOW && cell.period <= AMIGA_HIGH)),
-			),
-		);
-
-	const restart = bytes[951] < orders.length ? bytes[951] : 0;
+	const orders = played.map((o) => (flt8 ? o >> 1 : o)).filter((o) => o < patterns.length);
+	const inRange = ({ period }: ModCell): boolean =>
+		period === 0 || (period >= AMIGA_PERIODS.low && period <= AMIGA_PERIODS.high);
+	const restart = file.u8(RESTART);
 	return {
-		title: text(bytes, 0, 20),
+		title: file.text(0, 20),
 		tag,
-		channels: kind.channels,
+		channels,
 		orders,
-		restart,
+		restart: restart < orders.length ? restart : 0,
 		patterns,
 		samples,
 		truncated,
-		amiga,
+		amiga: AMIGA_TAGS.includes(tag) && patterns.every((rows) => rows.every((cells) => cells.every(inRange))),
 	};
 }

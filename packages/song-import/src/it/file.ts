@@ -2,16 +2,16 @@
  * An Impulse Tracker module (`.it`), read into its samples, its instruments, its order list and its
  * patterns of cells.
  *
- * The layout follows 8bitbubsy's `it2play` (`loaders/it.c`) and Impulse Tracker's `ITTECH.TXT`: a
- * header with `IMPM`, 64 channel pans and volumes and the order list, then parapointers (file
- * offsets) to each instrument, sample and pattern. A pattern's rows are packed per channel: a byte
- * naming the channel, a mask saying which of note, instrument, volume and command follow or repeat
- * the channel's last, and a 0 ending the row. Samples may be compressed as Impulse Tracker 2.14 and
- * 2.15 compress them (`decompress8`, `decompress16`, ported from `it2play`), and a ping-pong loop is
- * laid out forward (`unrollPingPong`). Instruments in the format before 2.00 are refused.
+ * The layout is the one Impulse Tracker's own `ITTECH.TXT` gives: a header with `IMPM`, a pan and a
+ * volume for each of 64 channels and the order list, then where each instrument, sample and pattern is
+ * in the file. A pattern's rows are packed by channel, each remembering what its last cell held
+ * (`patternAt`). A sample can be compressed (`it/compression.ts`), and a ping-pong loop is laid out
+ * forward (`unrollPingPong`). Instruments in the format before 2.00 are refused.
  */
 
+import { FileBytes, mixedDown, sumDifferences } from "../tracker/bytes";
 import { unrollPingPong } from "../tracker/pingpong";
+import { BLOCK_BYTES, unpack } from "./compression";
 
 /** Why a file could not be read at all. */
 export type ItErrorCode = "not-it" | "old-instruments";
@@ -116,187 +116,209 @@ export interface ItFile {
 }
 
 const HEADER_BYTES = 0xc0;
-
-function text(bytes: Uint8Array, at: number, length: number): string {
-	let out = "";
-	for (let i = 0; i < length && at + i < bytes.length; i++) {
-		const c = bytes[at + i];
-		if (c === 0) {
-			break;
-		}
-
-		out += c < 0x20 || c > 0x7e ? " " : String.fromCharCode(c);
-	}
-
-	return out.trimEnd();
-}
+const CHANNELS = 64;
+const CHANNEL_PANS = 0x40;
+const CHANNEL_VOLUMES = 0x80;
+const NOTES = 120;
+const SAMPLE_HEADER_BYTES = 0x50;
+/** The rate a sample plays C-5 at where its header names none. */
+const DEFAULT_RATE = 8363;
+/** The first version of the instruments read here. */
+const INSTRUMENTS_2 = 0x200;
+const LONGEST_PATTERN = 200;
+const ENVELOPE_POINTS = 25;
 
 /** Whether `bytes` carry an IT signature. */
 export function isIt(bytes: Uint8Array): boolean {
-	return (
-		bytes.length >= HEADER_BYTES && bytes[0] === 0x49 && bytes[1] === 0x4d && bytes[2] === 0x50 && bytes[3] === 0x4d
+	return bytes.length >= HEADER_BYTES && new FileBytes(bytes).signed(0, "IMPM");
+}
+
+/** Which of `bits` are set in `flags`, in order. */
+const flagsOf = (flags: number, ...bits: number[]): boolean[] => bits.map((bit) => (flags & bit) !== 0);
+
+/** A pan of 0-64 whose top bit says whether it is set at all, `set` being what the bit then reads as. */
+const panOf = (value: number, set: boolean): number | null =>
+	value >= 0x80 === set ? Math.min(64, value & 0x7f) : null;
+
+/** The PCM of one side of a compressed sample from `at`, and where it ends in the file. */
+function unpackSide(
+	file: FileBytes,
+	at: number,
+	length: number,
+	wide: boolean,
+	differences: boolean,
+): { pcm: Int16Array; end: number; cut: boolean } {
+	const pcm = new Int16Array(length);
+	const perBlock = BLOCK_BYTES / (wide ? 2 : 1);
+	let cut = false;
+	for (let from = 0; from < length; from += perBlock) {
+		const to = Math.min(length, from + perBlock);
+		// Each block is packed by itself, behind its packed size.
+		const packedAt = at + 2;
+		at = packedAt + file.u16(at);
+		cut ||= at > file.length;
+		pcm.set(unpack(file.bytes.subarray(packedAt, at), to - from, wide), from);
+		if (differences) {
+			sumDifferences(pcm, from, to);
+		}
+	}
+
+	return { pcm, end: at, cut };
+}
+
+/** A sample from its header at `at`, and whether the file ends inside its data. */
+function sampleAt(file: FileBytes, at: number, index: number): { sample: ItSample; cut: boolean } {
+	const [speed, depth, rate, waveform] = [0x4c, 0x4d, 0x4e, 0x4f].map((offset) => file.u8(at + offset));
+	const sample: ItSample = {
+		index,
+		name: file.text(at + 0x14, 26),
+		pcm: new Int16Array(0),
+		c5Speed: file.u32(at + 0x3c) || DEFAULT_RATE,
+		volume: Math.min(64, file.u8(at + 0x13)),
+		globalVolume: Math.min(64, file.u8(at + 0x11)),
+		pan: panOf(file.u8(at + 0x2f), true),
+		loopStart: 0,
+		loopLength: 0,
+		sustain: false,
+		autoVibrato: { speed, depth, rate, waveform },
+	};
+	const [stored, wide, stereo, compressed, loops, sustains, loopTurns, sustainTurns] = flagsOf(
+		file.u8(at + 0x12),
+		...[1, 2, 4, 8, 16, 32, 64, 128],
 	);
-}
-
-/** A little-endian reader of bits from `src`, as `it2play` reads its unaligned words. */
-function word(src: Uint8Array, p: number, bytes: number): number {
-	let v = 0;
-	for (let i = 0; i < bytes; i++) {
-		v += (src[p + i] ?? 0) * 2 ** (8 * i);
+	const [signed, differences] = flagsOf(file.u8(at + 0x2e), 1, 4);
+	const length = file.u32(at + 0x30);
+	if (!stored || length === 0 || !file.holds(at, SAMPLE_HEADER_BYTES)) {
+		return { sample, cut: false };
 	}
 
-	return v;
-}
-
-/** `Decompress8BitData`: one block of an IT 2.14 8-bit sample, `count` frames. */
-export function decompress8(src: Uint8Array, count: number): Int8Array {
-	const out = new Int8Array(count);
-	let n = 0;
-	let p = 0;
-	let last = 0;
-	let depth = 9;
-	let inverse = 0;
-	let bitsRead = 0;
-	while (n < count) {
-		let bits = (word(src, p, 2) >>> bitsRead) & 0xffff;
-		bitsRead += depth;
-		p += bitsRead >> 3;
-		bitsRead &= 7;
-		let byte = bits & 0xff;
-		if (depth <= 6) {
-			bits = (bits << (inverse & 0x1f)) & 0xffff;
-			byte = bits & 0xff;
-			if (byte !== 0x80) {
-				last = (last + (((byte << 24) >> 24) >> (inverse & 0x1f))) & 0xff;
-				out[n++] = (last << 24) >> 24;
-				continue;
-			}
-
-			byte = (bits >> 8) & 7;
-			bitsRead += 3;
-			p += bitsRead >> 3;
-			bitsRead &= 7;
-		} else if (depth === 8) {
-			if (byte < 0x7c || byte > 0x83) {
-				last = (last + byte) & 0xff;
-				out[n++] = (last << 24) >> 24;
-				continue;
-			}
-
-			byte -= 0x7c;
-		} else if (depth < 8) {
-			byte = (byte << 1) & 0xff;
-			if (byte < 0x78 || byte > 0x86) {
-				last = (last + (((byte << 24) >> 24) >> (inverse & 0x1f))) & 0xff;
-				out[n++] = (last << 24) >> 24;
-				continue;
-			}
-
-			byte = (byte >> 1) - 0x3c;
-		} else {
-			bits &= 0x1ff;
-			if ((bits & 0x100) === 0) {
-				last = (last + byte) & 0xff;
-				out[n++] = (last << 24) >> 24;
-				continue;
-			}
+	let cut = false;
+	let dataAt = file.u32(at + 0x48);
+	const sides = Array.from({ length: stereo ? 2 : 1 }, () => {
+		const from = dataAt;
+		if (compressed) {
+			const side = unpackSide(file, from, length, wide, differences);
+			dataAt = side.end;
+			cut ||= side.cut;
+			return side.pcm;
 		}
 
-		// Every path that reaches here read an escape: the width changes.
-		byte++;
-		if (byte >= depth) {
-			byte++;
-		}
+		dataAt += length * (wide ? 2 : 1);
+		cut ||= file.valuesAt(from, length, wide) < length;
+		return file.pcm(from, length, wide, signed);
+	});
+	sample.pcm = mixedDown(sides);
 
-		depth = byte;
-		inverse = 8;
-		if (inverse < depth) {
-			inverse++;
-		}
-
-		inverse -= depth;
+	// A BRR sample has one loop: the loop, or the sustain loop where there is none.
+	const loopAt = loops ? 0x34 : 0x40;
+	const start = file.u32(at + loopAt);
+	const end = Math.min(length, file.u32(at + loopAt + 4));
+	if ((loops || sustains) && end > start) {
+		const turns = loops ? loopTurns : sustainTurns;
+		Object.assign(
+			sample,
+			turns
+				? unrollPingPong(sample.pcm, start, end - start)
+				: { pcm: sample.pcm.slice(0, end), loopStart: start, loopLength: end - start },
+			{ sustain: !loops },
+		);
 	}
 
-	return out;
+	return { sample, cut };
 }
 
-/** `Decompress16BitData`: one block of an IT 2.14 16-bit sample, `count` frames. */
-export function decompress16(src: Uint8Array, count: number): Int16Array {
-	const out = new Int16Array(count);
-	let n = 0;
-	let p = 0;
-	let last = 0;
-	let depth = 17;
-	let inverse = 0;
-	let bitsRead = 0;
-	while (n < count) {
-		let bits = Math.floor(word(src, p, 4) / 2 ** bitsRead);
-		bitsRead += depth;
-		p += bitsRead >> 3;
-		bitsRead &= 7;
-		if (depth <= 6) {
-			bits = (bits * 2 ** (inverse & 0x1f)) % 2 ** 32;
-			const low = bits & 0xffff;
-			if (low !== 0x8000) {
-				last = (last + (((low << 16) >> 16) >> (inverse & 0x1f))) & 0xffff;
-				out[n++] = (last << 16) >> 16;
-				continue;
-			}
+/** An envelope: its flags, how many points it has, its loop and its sustain loop, then the points. */
+function envelopeAt(file: FileBytes, at: number): ItEnvelope | null {
+	const [flags, stated, loopStart, loopEnd, sustainStart, sustainEnd] = [0, 1, 2, 3, 4, 5].map((i) => file.u8(at + i));
+	const [on, loops, sustains, filter] = flagsOf(flags, 1, 2, 4, 128);
+	const count = Math.min(ENVELOPE_POINTS, stated);
+	if (!on || count === 0) {
+		return null;
+	}
 
-			let next = ((bits >>> 16) & 0xf) + 1;
-			if (next >= depth) {
-				next++;
-			}
+	const span = (set: boolean, start: number, end: number) =>
+		set && start <= end && end < count ? { start, end } : null;
+	return {
+		points: Array.from({ length: count }, (_, i): [number, number] => {
+			const point = at + 6 + i * 3;
+			return [file.u16(point + 1), file.s8(point)];
+		}),
+		loop: span(loops, loopStart, loopEnd),
+		sustain: span(sustains, sustainStart, sustainEnd),
+		filter,
+	};
+}
 
-			depth = next;
-			inverse = 16;
-			if (inverse < depth) {
-				inverse++;
-			}
+function instrumentAt(file: FileBytes, at: number): ItInstrument {
+	const pitchEnvelope = envelopeAt(file, at + 0x1d4);
+	const withoutFilter = (envelope: ItEnvelope | null): ItEnvelope | null => envelope && { ...envelope, filter: false };
+	return {
+		name: file.text(at + 0x20, 26),
+		newNoteAction: file.u8(at + 0x11) & 3,
+		fadeout: file.u16(at + 0x14),
+		globalVolume: Math.min(128, file.u8(at + 0x18)),
+		pan: panOf(file.u8(at + 0x19), false),
+		pitchPanSeparation: file.s8(at + 0x16),
+		pitchPanCenter: file.u8(at + 0x17),
+		keymap: Array.from({ length: NOTES }, (_, note) => ({
+			note: file.u8(at + 0x40 + note * 2),
+			sample: file.u8(at + 0x41 + note * 2),
+		})),
+		volumeEnvelope: withoutFilter(envelopeAt(file, at + 0x130)),
+		panEnvelope: withoutFilter(envelopeAt(file, at + 0x182)),
+		pitchEnvelope,
+	};
+}
 
-			inverse -= depth;
-			bitsRead += 4;
+/** The parts of a cell, each with the bit that says it follows; the bit sixteen times it says it is the last one again. */
+const NOTE = 1;
+const INSTRUMENT = 2;
+const VOLUME = 4;
+const COMMAND = 8;
+
+const blankCell = (): ItCell => ({ note: -1, instrument: 0, volume: -1, command: 0, param: 0 });
+
+function patternAt(file: FileBytes, at: number): (ItCell | null)[][] {
+	const present = at > 0 && file.holds(at, 8);
+	const rowCount = present ? Math.max(1, Math.min(LONGEST_PATTERN, file.u16(at + 2))) : 64;
+	const rows = Array.from({ length: rowCount }, () => new Array<ItCell | null>(CHANNELS).fill(null));
+	const lasts = Array.from({ length: CHANNELS }, () => ({ mask: 0, cell: blankCell() }));
+	let next = at + 8;
+	const end = present ? Math.min(file.length, next + file.u16(at)) : 0;
+	for (let row = 0; row < rowCount && next < end;) {
+		const marker = file.u8(next++);
+		if (marker === 0) {
+			row++;
 			continue;
 		}
 
-		let low = bits & 0xffff;
-		if (depth <= 16) {
-			const mask = 0xffff >>> (inverse & 0x1f);
-			low &= mask;
-			const middle = (mask >>> 1) - 8;
-			if (low > middle + 16 || low <= middle) {
-				low = (low << (inverse & 0x1f)) & 0xffff;
-				low = ((low << 16) >> 16) >> (inverse & 0x1f);
-				last = (last + low) & 0xffff;
-				out[n++] = (last << 16) >> 16;
-				continue;
-			}
-
-			let next = (low - middle) & 0xff;
-			if (next >= depth) {
-				next++;
-			}
-
-			depth = next;
-			inverse = 16;
-			if (inverse < depth) {
-				inverse++;
-			}
-
-			inverse -= depth;
-			continue;
+		const channel = (marker - 1) % CHANNELS;
+		const last = lasts[channel];
+		if (marker >= 0x80) {
+			last.mask = file.u8(next++);
 		}
 
-		if (bits & 0x10000) {
-			depth = (low + 1) & 0xff;
-			inverse = 16 - depth;
-		} else {
-			last = (last + low) & 0xffff;
-			out[n++] = (last << 16) >> 16;
+		const { mask } = last;
+		if (mask & NOTE) last.cell.note = file.u8(next++);
+		if (mask & INSTRUMENT) last.cell.instrument = file.u8(next++);
+		if (mask & VOLUME) last.cell.volume = file.u8(next++);
+		if (mask & COMMAND) {
+			last.cell.command = file.u8(next++);
+			last.cell.param = file.u8(next++);
 		}
+
+		const has = (part: number): boolean => (mask & (part | (part << 4))) !== 0;
+		const blank = blankCell();
+		rows[row][channel] = {
+			note: has(NOTE) ? last.cell.note : blank.note,
+			instrument: has(INSTRUMENT) ? last.cell.instrument : blank.instrument,
+			volume: has(VOLUME) ? last.cell.volume : blank.volume,
+			command: has(COMMAND) ? last.cell.command : blank.command,
+			param: has(COMMAND) ? last.cell.param : blank.param,
+		};
 	}
 
-	return out;
+	return rows;
 }
 
 /** Reads an IT file. Throws {@link ItError} where it has no signature or instruments of the old format. */
@@ -305,243 +327,49 @@ export function readItFile(bytes: Uint8Array): ItFile {
 		throw new ItError("not-it");
 	}
 
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	const u8 = (at: number): number => bytes[at] ?? 0;
-	const s8 = (at: number): number => (u8(at) << 24) >> 24;
-	const u16 = (at: number): number => (at + 2 <= bytes.length ? view.getUint16(at, true) : 0);
-	const u32 = (at: number): number => (at + 4 <= bytes.length ? view.getUint32(at, true) : 0);
-	const orderCount = u16(0x20);
-	const instrumentCount = u16(0x22);
-	const sampleCount = u16(0x24);
-	const patternCount = u16(0x26);
-	const tracker = u16(0x28);
-	const compatible = u16(0x2a);
-	const flags = u16(0x2c);
-	const instrumentMode = (flags & 4) !== 0;
-	if (instrumentMode && instrumentCount > 0 && compatible < 0x200) {
+	const file = new FileBytes(bytes);
+	const [orderCount, instrumentCount, sampleCount, patternCount, tracker, compatible, flags] = Array.from(
+		{ length: 7 },
+		(_, i) => file.u16(0x20 + i * 2),
+	);
+	const [stereo, instrumentMode, linear, oldEffects, compatibleGxx] = flagsOf(flags, 1, 4, 8, 16, 32);
+	if (instrumentMode && instrumentCount > 0 && compatible < INSTRUMENTS_2) {
 		throw new ItError("old-instruments");
 	}
 
-	const orders = Array.from({ length: orderCount }, (_, i) => u8(HEADER_BYTES + i));
-	const instrumentAt = HEADER_BYTES + orderCount;
-	const sampleAt = instrumentAt + instrumentCount * 4;
-	const patternAt = sampleAt + sampleCount * 4;
-	let truncated = false;
+	// After the orders stand the offsets of the instruments, the samples and the patterns, in one table.
+	const offsets = Array.from({ length: instrumentCount + sampleCount + patternCount }, (_, i) =>
+		file.u32(HEADER_BYTES + orderCount + i * 4),
+	);
+	const instrumentsAt = offsets.slice(0, instrumentCount);
+	const samplesAt = offsets.slice(instrumentCount, instrumentCount + sampleCount);
+	const patternsAt = offsets.slice(instrumentCount + sampleCount);
 
-	const samples: ItSample[] = Array.from({ length: sampleCount }, (_, i) => {
-		const at = u32(sampleAt + i * 4);
-		const sampleFlags = u8(at + 0x12);
-		const convert = u8(at + 0x2e);
-		const defaultPan = u8(at + 0x2f);
-		const sample: ItSample = {
-			index: i + 1,
-			name: text(bytes, at + 0x14, 26),
-			pcm: new Int16Array(0),
-			c5Speed: u32(at + 0x3c) || 8363,
-			volume: Math.min(64, u8(at + 0x13)),
-			globalVolume: Math.min(64, u8(at + 0x11)),
-			pan: defaultPan & 0x80 ? Math.min(64, defaultPan & 0x7f) : null,
-			loopStart: 0,
-			loopLength: 0,
-			sustain: false,
-			autoVibrato: { speed: u8(at + 0x4c), depth: u8(at + 0x4d), rate: u8(at + 0x4e), waveform: u8(at + 0x4f) },
-		};
-		const length = u32(at + 0x30);
-		if (!(sampleFlags & 1) || length === 0 || at + 0x50 > bytes.length) {
-			return sample;
-		}
-
-		const wide = (sampleFlags & 2) !== 0;
-		const stereo = (sampleFlags & 4) !== 0;
-		const compressed = (sampleFlags & 8) !== 0;
-		const signed = (convert & 1) !== 0;
-		const delta = (convert & 4) !== 0;
-		const channels: Int16Array[] = [];
-		let p = u32(at + 0x48);
-		for (let c = 0; c < (stereo ? 2 : 1); c++) {
-			const pcm = new Int16Array(length);
-			if (compressed) {
-				// Blocks of 0x8000 bytes of output, each a 16-bit packed length and its data.
-				const perBlock = wide ? 0x4000 : 0x8000;
-				for (let done = 0; done < length;) {
-					const count = Math.min(perBlock, length - done);
-					const packed = u16(p);
-					if (p + 2 + packed > bytes.length) {
-						truncated = true;
-					}
-
-					const src = bytes.subarray(Math.min(bytes.length, p + 2), Math.min(bytes.length, p + 2 + packed));
-					const block = wide ? decompress16(src, count) : decompress8(src, count);
-					// IT 2.15: the decompressed values are deltas again, summed afresh in every block.
-					let sum = 0;
-					for (let j = 0; j < count; j++) {
-						const v = delta ? (wide ? ((sum + block[j]) << 16) >> 16 : ((sum + block[j]) << 24) >> 24) : block[j];
-						sum = v;
-						pcm[done + j] = wide ? v : v * 256;
-					}
-
-					p += 2 + packed;
-					done += count;
-				}
-			} else {
-				const frameBytes = wide ? 2 : 1;
-				const available = Math.max(0, Math.floor((bytes.length - p) / frameBytes));
-				if (available < length) {
-					truncated = true;
-				}
-
-				for (let j = 0; j < Math.min(length, available); j++) {
-					if (wide) {
-						const v = view.getUint16(p + j * 2, true);
-						pcm[j] = signed ? (v << 16) >> 16 : v - 0x8000;
-					} else {
-						const v = bytes[p + j];
-						pcm[j] = (signed ? (v << 24) >> 24 : v - 0x80) * 256;
-					}
-				}
-
-				p += length * frameBytes;
-			}
-
-			channels.push(pcm);
-		}
-
-		const pcm =
-			channels.length === 2
-				? Int16Array.from(channels[0], (v, j) => Math.round((v + channels[1][j]) / 2))
-				: channels[0];
-		// A BRR sample has one loop: the loop, or the sustain loop where there is none.
-		const hasLoop = (sampleFlags & 16) !== 0;
-		const hasSustain = (sampleFlags & 32) !== 0;
-		const begin = hasLoop ? u32(at + 0x34) : u32(at + 0x40);
-		const end = Math.min(length, hasLoop ? u32(at + 0x38) : u32(at + 0x44));
-		const pingPong = hasLoop ? (sampleFlags & 64) !== 0 : (sampleFlags & 128) !== 0;
-		if ((hasLoop || hasSustain) && end > begin) {
-			const laid = pingPong
-				? unrollPingPong(pcm, begin, end - begin)
-				: { pcm: pcm.slice(0, end), loopStart: begin, loopLength: end - begin };
-			sample.pcm = laid.pcm;
-			sample.loopStart = laid.loopStart;
-			sample.loopLength = laid.loopLength;
-			sample.sustain = !hasLoop;
-		} else {
-			sample.pcm = pcm;
-		}
-
-		return sample;
-	});
-
-	const envelope = (at: number, pitch: boolean): ItEnvelope | null => {
-		const envFlags = u8(at);
-		const count = Math.min(25, u8(at + 1));
-		if (!(envFlags & 1) || count === 0) {
-			return null;
-		}
-
-		const points = Array.from({ length: count }, (_, i): [number, number] => [
-			u16(at + 6 + i * 3 + 1),
-			s8(at + 6 + i * 3),
-		]);
-		const range = (start: number, end: number) => (start <= end && end < count ? { start, end } : null);
-		return {
-			points,
-			loop: envFlags & 2 ? range(u8(at + 2), u8(at + 3)) : null,
-			sustain: envFlags & 4 ? range(u8(at + 4), u8(at + 5)) : null,
-			filter: pitch && (envFlags & 128) !== 0,
-		};
-	};
-
-	const instruments: ItInstrument[] = Array.from({ length: instrumentMode ? instrumentCount : 0 }, (_, i) => {
-		const at = u32(instrumentAt + i * 4);
-		const pan = u8(at + 0x19);
-		return {
-			name: text(bytes, at + 0x20, 26),
-			newNoteAction: u8(at + 0x11) & 3,
-			fadeout: u16(at + 0x14),
-			globalVolume: Math.min(128, u8(at + 0x18)),
-			pan: pan & 0x80 ? null : Math.min(64, pan),
-			pitchPanSeparation: s8(at + 0x16),
-			pitchPanCenter: u8(at + 0x17),
-			keymap: Array.from({ length: 120 }, (_entry, n) => ({
-				note: u8(at + 0x40 + n * 2),
-				sample: u8(at + 0x41 + n * 2),
-			})),
-			volumeEnvelope: envelope(at + 0x130, false),
-			panEnvelope: envelope(at + 0x182, false),
-			pitchEnvelope: envelope(at + 0x1d4, true),
-		};
-	});
-
-	let channels = 0;
-	const patterns = Array.from({ length: patternCount }, (_, i) => {
-		const at = u32(patternAt + i * 4);
-		if (at === 0 || at + 8 > bytes.length) {
-			return Array.from({ length: 64 }, () => new Array<ItCell | null>(64).fill(null));
-		}
-
-		const rowCount = Math.max(1, Math.min(200, u16(at + 2)));
-		const end = Math.min(bytes.length, at + 8 + u16(at));
-		const rows = Array.from({ length: rowCount }, () => new Array<ItCell | null>(64).fill(null));
-		const masks = new Array<number>(64).fill(0);
-		const last = Array.from({ length: 64 }, () => ({ note: -1, instrument: 0, volume: -1, command: 0, param: 0 }));
-		let p = at + 8;
-		for (let row = 0; row < rowCount && p < end;) {
-			const variable = u8(p++);
-			if (variable === 0) {
-				row++;
-				continue;
-			}
-
-			const c = (variable - 1) & 63;
-			if (variable & 0x80) {
-				masks[c] = u8(p++);
-			}
-
-			const mask = masks[c];
-			const cell: ItCell = { note: -1, instrument: 0, volume: -1, command: 0, param: 0 };
-			if (mask & 1) last[c].note = u8(p++);
-			if (mask & 2) last[c].instrument = u8(p++);
-			if (mask & 4) last[c].volume = u8(p++);
-			if (mask & 8) {
-				last[c].command = u8(p++);
-				last[c].param = u8(p++);
-			}
-
-			if (mask & 0x11) cell.note = last[c].note;
-			if (mask & 0x22) cell.instrument = last[c].instrument;
-			if (mask & 0x44) cell.volume = last[c].volume;
-			if (mask & 0x88) {
-				cell.command = last[c].command;
-				cell.param = last[c].param;
-			}
-
-			rows[row][c] = cell;
-			channels = Math.max(channels, c + 1);
-		}
-
-		return rows;
-	});
-
+	const samples = samplesAt.map((at, i) => sampleAt(file, at, i + 1));
+	const patterns = patternsAt.map((at) => patternAt(file, at));
+	const lastUsed = (cells: (ItCell | null)[]): number => cells.reduce((last, cell, i) => (cell ? i : last), 0);
+	const channels = 1 + patterns.flat().reduce((most, cells) => Math.max(most, lastUsed(cells)), 0);
+	const perChannel = <T>(read: (channel: number) => T): T[] => Array.from({ length: CHANNELS }, (_, i) => read(i));
 	return {
-		title: text(bytes, 4, 26),
+		title: file.text(4, 26),
 		tracker,
 		compatible,
-		stereo: (flags & 1) !== 0,
+		stereo,
 		instrumentMode,
-		linear: (flags & 8) !== 0,
-		oldEffects: (flags & 16) !== 0,
-		compatibleGxx: (flags & 32) !== 0,
-		globalVolume: Math.min(128, u8(0x30)),
-		speed: u8(0x32) || 6,
-		tempo: Math.max(31, u8(0x33) || 125),
-		separation: Math.min(128, u8(0x34)),
-		channels: Math.max(1, channels),
-		channelPans: Array.from({ length: 64 }, (_, i) => u8(0x40 + i)),
-		channelVolumes: Array.from({ length: 64 }, (_, i) => Math.min(64, u8(0x80 + i))),
-		orders,
-		patterns: patterns.map((rows) => rows.map((cells) => cells.slice(0, Math.max(1, channels)))),
-		samples,
-		instruments,
-		truncated,
+		linear,
+		oldEffects,
+		compatibleGxx,
+		globalVolume: Math.min(128, file.u8(0x30)),
+		speed: file.u8(0x32) || 6,
+		tempo: Math.max(31, file.u8(0x33) || 125),
+		separation: Math.min(128, file.u8(0x34)),
+		channels,
+		channelPans: perChannel((i) => file.u8(CHANNEL_PANS + i)),
+		channelVolumes: perChannel((i) => Math.min(64, file.u8(CHANNEL_VOLUMES + i))),
+		orders: Array.from({ length: orderCount }, (_, i) => file.u8(HEADER_BYTES + i)),
+		patterns: patterns.map((rows) => rows.map((cells) => cells.slice(0, channels))),
+		samples: samples.map((s) => s.sample),
+		instruments: instrumentMode ? instrumentsAt.map((at) => instrumentAt(file, at)) : [],
+		truncated: samples.some((s) => s.cut),
 	};
 }

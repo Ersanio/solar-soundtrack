@@ -143,7 +143,9 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
-- `file.ts` (500+ lines) — An Impulse Tracker module (`.it`), read into its samples, its instruments, its order list and its patterns of cells.
+- `compression.ts` — Impulse Tracker 2.14's sample compression: each value stored as its difference from the one before, in as many bits as the music around it needs.
+- `envelope.ts` — An Impulse Tracker envelope as it plays: a line from node to node, and the nodes it is kept between.
+- `file.ts` (300+ lines) — An Impulse Tracker module (`.it`), read into its samples, its instruments, its order list and its patterns of cells.
 - `play.ts` (750+ lines) — An IT played tick by tick, the way Impulse Tracker 2 plays it: what each channel sounds on every tick, and where the song loops.
 
 ## packages/song-import/src/midi
@@ -179,14 +181,14 @@ something in the directory, which load by themselves when such a file is opened.
 **Rules:** `import.md`
 
 - `file.ts` — A ProTracker-family `.mod` file, read into its samples, its order list and its patterns of cells.
-- `play.ts` (300+ lines) — A MOD played tick by tick, the way ProTracker's replayer plays it: what each channel sounds on every tick, and where the song loops.
+- `play.ts` (300+ lines) — A MOD played tick by tick, the way ProTracker plays it: what each channel sounds on every tick, and where the song loops.
 
 ## packages/song-import/src/s3m
 
 **Rules:** `import.md`
 
 - `file.ts` — A Scream Tracker 3 module (`.s3m`), read into its samples, its order list and its patterns of cells.
-- `play.ts` (500+ lines) — An S3M played tick by tick, the way Scream Tracker 3.21 plays it: what each channel sounds on every tick, and where the song loops.
+- `play.ts` (300+ lines) — An S3M played tick by tick, the way Scream Tracker 3 plays it: what each channel sounds on every tick, and where the song loops.
 
 ## packages/song-import/src/spc
 
@@ -225,10 +227,14 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
+- `bytes.ts` — A module file read by offset: numbers in either byte order, text, and stored samples as 16-bit PCM.
+- `effects.ts` — What the trackers' effects have in common, whatever a format's units: values held in a range or moved toward another, a command's remembered parameter, a pattern loop, a retrigger's change of volume, and a vibrato's swing in semitones.
 - `fundamental.ts` — A sample's fundamental, so a library sample standing in for a module's can be tuned to sound the module's notes: YIN's cumulative mean normalised difference over a window of the sample, a loop laid end to end or a one-shot from its attack.
 - `model.ts` — What a tracker module's reader and player hand the writer, in units no one format owns: a sample's PCM and the rate it plays at on its reference note, and every channel's pitch in semitones from that note, tick by tick.
+- `perform.ts` — A module played from one of its orders to where it comes round: the walk every format shares.
 - `pingpong.ts` — A ping-pong loop laid out as a forward one: the loop, then the loop backwards, since a BRR loop only runs forward.
 - `samples.ts` — A tracker module's samples made ready for BRR: resampled to fit ARAM, their loops moved onto block boundaries, and the tuning an AddmusicK instrument needs to play each at the module's pitch.
+- `voice.ts` — The voice behind a module's channel: whether its sample is still sounding, and the record of what it sounded on every tick, in `tracker/model.ts`'s terms.
 - `write-mml.ts` (1000+ lines) — A played tracker module written out as an `#amk 4` song: each kept channel on one of AddmusicK's, or with `share` channels whose notes never overlap taking turns on one, each sample a custom instrument after `#default` (or `#optimized`).
   - `TRACKER_CHANNEL_LIMIT`:45 `DRIVER_TICKS`:47 `notesOf`:138 `mergeChannels`:186 `volumeOf`:211 `panOf`:220
   - `panLoudness`:225 `heardAt`:230 `rateOf`:240 `vibratoOf`:245 `tremoloOf`:260 `arpeggioText`:276 `joinHeld`:309
@@ -241,8 +247,9 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `import.md`
 
+- `envelope.ts` — An FT2 envelope as it plays: a line from point to point, a tick at a time.
 - `file.ts` (300+ lines) — A FastTracker II module (`.xm`), read into its instruments and their samples, its order list and its patterns of cells.
-- `play.ts` (750+ lines) — An XM played tick by tick, the way FastTracker II plays it: what each channel sounds on every tick, and where the song loops.
+- `play.ts` (500+ lines) — An XM played tick by tick, the way FastTracker II plays it: what each channel sounds on every tick, and where the song loops.
 
 ## packages/spc/src
 

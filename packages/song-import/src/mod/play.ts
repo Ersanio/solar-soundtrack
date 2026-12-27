@@ -1,18 +1,19 @@
 /**
- * A MOD played tick by tick, the way ProTracker's replayer plays it: what each channel sounds on
- * every tick, and where the song loops.
+ * A MOD played tick by tick, the way ProTracker plays it: what each channel sounds on every tick, and
+ * where the song loops.
  *
- * The effects follow 8bitbubsy's `pt2_replayer.c`: tick 0 reads the row and runs 9, B, C, D, F and
- * the E commands; the ticks after it run the slides (1, 2, 3, 5, A), the vibrato, the tremolo and
- * the arpeggio. The periods are the file's own, and slide in period units; each tick is recorded in
- * the tracker model's units, the period as semitones from the sample's C-2. What a writer needs of the
- * vibrato, the tremolo and the arpeggio is their rate and swing on each tick rather than what they do
- * to the period and the volume, since `$DE`, `$E5` and `$FB` make their own. Times are MOD ticks: one
- * is 2500/BPM ms.
+ * A row is opened on its first tick, channel by channel: the note is read and the once-a-row effects
+ * act. What an effect goes on doing is its motion (`motionOf`), run on every tick after that and again
+ * from the top of each repeat EEx makes of the row. Pitches are Amiga periods and slide as periods; the
+ * record is in semitones from the sample's C-2. A vibrato, a tremolo and an arpeggio are recorded as
+ * the rate and the swing they run at, since the driver makes its own.
  */
 
-import { type ChannelTicks, type Ignored, type Segment, type TrackerPlay, channelTicks } from "../tracker/model";
-import type { ModFile } from "./file";
+import { Memory, PatternLoop, approach, clamp, periodSwing } from "../tracker/effects";
+import type { Ignored, TrackerPlay } from "../tracker/model";
+import { type Onward, type Performance, type Place, SongClock, perform } from "../tracker/perform";
+import { STILL, Voice } from "../tracker/voice";
+import type { ModCell, ModFile } from "./file";
 
 /** PAL Paula's clock over two: a period of P plays `PAULA_HZ / P` frames a second. */
 export const PAULA_HZ = 3_546_895;
@@ -21,372 +22,387 @@ export const PAULA_HZ = 3_546_895;
 export const C2_PERIOD = 428;
 
 const ROWS = 64;
-/** About an hour at 125 BPM: a song still running here is taken to never end. */
-const TICK_LIMIT = 180_000;
+
+/** The effects, an extended one (`Exy`) as `0xe0 | x` with `y` its parameter. */
+const ARPEGGIO = 0x0;
+const SLIDE_UP = 0x1;
+const SLIDE_DOWN = 0x2;
+const GLIDE = 0x3;
+const VIBRATO = 0x4;
+const GLIDE_AND_FADE = 0x5;
+const VIBRATO_AND_FADE = 0x6;
+const TREMOLO = 0x7;
+const PAN = 0x8;
+const OFFSET = 0x9;
+const FADE = 0xa;
+const JUMP = 0xb;
+const VOLUME = 0xc;
+const BREAK = 0xd;
+const TEMPO = 0xf;
+const FINE_UP = 0xe1;
+const FINE_DOWN = 0xe2;
+const GLISSANDO = 0xe3;
+const FINETUNE = 0xe5;
+const LOOP = 0xe6;
+const COARSE_PAN = 0xe8;
+const RETRIGGER = 0xe9;
+const LOUDER = 0xea;
+const QUIETER = 0xeb;
+const CUT = 0xec;
+const DELAY = 0xed;
+const REPEAT = 0xee;
+const INVERT_LOOP = 0xef;
+
+const signedNibble = (y: number): number => (y < 8 ? y : y - 16);
+
+/** The period a cell's note plays at under a finetune, an eighth of a semitone a step. */
+const finetuned = (period: number, finetune: number): number =>
+	finetune === 0 ? period : Math.round(period * 2 ** (-finetune / 96));
+
+/** What an effect does on a tick after the row's first: `tick` ticks into its `pass`th time through. */
+type Motion = (tick: number, pass: number) => void;
 
 interface Channel {
-	sample: number;
+	voice: Voice;
+	/** The sample the pattern last named, and the one struck. */
+	named: number;
 	playing: number;
 	period: number;
 	finetune: number;
 	volume: number;
 	pan: number;
-	sounding: boolean;
-	/** Frames left of a one-shot sample, `Infinity` for a looped one. */
-	left: number;
-	portaTarget: number;
-	portaSpeed: number;
-	vibratoSpeed: number;
-	vibratoDepth: number;
-	tremoloSpeed: number;
-	tremoloDepth: number;
-	loopRow: number;
-	loopCount: number;
+	glideTo: number;
+	/** The speeds and depths the effects were last given. */
+	memory: Memory<string>;
+	loop: PatternLoop;
+	/** The note EDx holds back this row. */
+	held: number | null;
 }
 
-/** The period a cell's note plays at under a finetune: ProTracker's finetuned tables, as a ratio. */
-function finetuned(period: number, finetune: number): number {
-	return finetune === 0 ? period : Math.round(period * 2 ** (-finetune / 96));
+/** What a row asks of the song once it has played. */
+interface Row {
+	place: Place;
+	jump: Place | null;
+	back: number | null;
+	repeats: number;
+	stops: boolean;
+}
+
+class ModPerformance implements Performance {
+	readonly clock = new SongClock(6, 125);
+	readonly ignored: Ignored = { offsets: 0, unsupported: 0 };
+	readonly home: number;
+	private readonly channels: Channel[];
+	private readonly highest: number;
+	private readonly lowest: number;
+
+	constructor(private readonly mod: ModFile) {
+		this.home = mod.restart;
+		this.highest = mod.amiga ? 113 : 14;
+		this.lowest = mod.amiga ? 856 : 6848;
+		this.channels = Array.from({ length: mod.channels }, (_, i) => ({
+			voice: new Voice(),
+			named: 0,
+			playing: 0,
+			period: 0,
+			finetune: 0,
+			volume: 0,
+			// The Amiga's hard panning: left, right, right, left, and so on across the channels.
+			pan: i % 4 === 0 || i % 4 === 3 ? 0 : 255,
+			glideTo: 0,
+			memory: new Memory(),
+			loop: new PatternLoop(),
+			held: null,
+		}));
+	}
+
+	get voices(): Voice[] {
+		return this.channels.map((ch) => ch.voice);
+	}
+
+	settle(order: number): number | null {
+		return order < this.mod.orders.length ? order : null;
+	}
+
+	repeating(): boolean {
+		return this.channels.some((ch) => ch.loop.running);
+	}
+
+	play(place: Place): Onward | null {
+		const { clock, channels } = this;
+		const cells = this.mod.patterns[this.mod.orders[place.order]][place.row];
+		const row: Row = { place, jump: null, back: null, repeats: 0, stops: false };
+		cells.forEach((cell, i) => this.open(channels[i], cell, row));
+		const motions = cells.map((cell, i) => this.motionOf(channels[i], cell));
+		for (let pass = 0; pass <= row.repeats; pass++) {
+			for (let tick = 0; tick < clock.speed; tick++) {
+				channels.forEach((ch, i) => {
+					if (pass > 0 || tick > 0) {
+						motions[i]?.(tick, pass);
+					}
+
+					this.record(ch, cells[i]);
+				});
+				clock.tick++;
+			}
+		}
+
+		if (row.stops) {
+			return null;
+		}
+
+		// A jump or a break leaves any pattern loop behind it.
+		if (row.jump) {
+			return { to: row.jump, jumped: true };
+		}
+
+		const { order } = place;
+		const next = row.back ?? place.row + 1;
+		return { to: next < ROWS ? { order, row: next } : { order: order + 1, row: 0 }, jumped: false };
+	}
+
+	/** The row's first tick on a channel: its sample, its note and what its effect does once. */
+	private open(ch: Channel, cell: ModCell, row: Row): void {
+		const [effect, value] = effectOf(cell);
+		ch.held = null;
+		if (cell.sample > 0) {
+			const sample = this.mod.samples[cell.sample - 1];
+			ch.named = cell.sample;
+			ch.volume = sample?.volume ?? 0;
+			ch.finetune = sample?.finetune ?? 0;
+		}
+
+		if (effect === FINETUNE) {
+			ch.finetune = signedNibble(value);
+		}
+
+		if (cell.period > 0) {
+			if (effect === GLIDE || effect === GLIDE_AND_FADE) {
+				ch.glideTo = finetuned(cell.period, ch.finetune);
+			} else if (effect !== DELAY || value === 0) {
+				this.strike(ch, cell.period);
+				this.ignored.offsets += effect === OFFSET ? 1 : 0;
+			} else if (value < this.clock.speed) {
+				ch.held = cell.period;
+			} else {
+				this.ignored.unsupported++;
+			}
+		}
+
+		this.act(ch, effect, value, row);
+		if (effect === RETRIGGER && value > 0 && cell.period === 0) {
+			this.strikeAgain(ch);
+		}
+	}
+
+	/** What an effect does once a row. */
+	private act(ch: Channel, effect: number, value: number, row: Row): void {
+		const { clock } = this;
+		switch (effect) {
+			case GLIDE:
+				ch.memory.recall("glide", value);
+				break;
+			case VIBRATO:
+				ch.memory.recall("vibrato rate", value >> 4);
+				ch.memory.recall("vibrato depth", value & 15);
+				break;
+			case TREMOLO:
+				ch.memory.recall("tremolo rate", value >> 4);
+				ch.memory.recall("tremolo depth", value & 15);
+				break;
+			case PAN:
+				ch.pan = value;
+				break;
+			case COARSE_PAN:
+				ch.pan = value * 17;
+				break;
+			case VOLUME:
+				ch.volume = Math.min(64, value);
+				break;
+			case JUMP:
+				row.jump = { order: value, row: 0 };
+				break;
+			case BREAK: {
+				// The row is written in decimal, a digit a nibble.
+				const to = (value >> 4) * 10 + (value & 15);
+				row.jump = { order: row.jump?.order ?? row.place.order + 1, row: to < ROWS ? to : 0 };
+				break;
+			}
+
+			case TEMPO:
+				if (value === 0) {
+					row.stops = true;
+				} else if (value < 32) {
+					clock.speed = value;
+				} else {
+					clock.bpm = value;
+				}
+
+				break;
+			case LOOP:
+				if (value === 0) {
+					ch.loop.start = row.place.row;
+				} else {
+					row.back = ch.loop.back(value) ?? row.back;
+				}
+
+				break;
+			case REPEAT:
+				row.repeats = value;
+				break;
+			case CUT:
+				if (value === 0) {
+					ch.volume = 0;
+				}
+
+				break;
+			case GLISSANDO:
+			case INVERT_LOOP:
+				this.ignored.unsupported += value > 0 ? 1 : 0;
+				break;
+			default:
+				this.nudge(ch, effect, value);
+		}
+	}
+
+	/** The fine slides, which move once each time the row is played. */
+	private nudge(ch: Channel, effect: number, value: number): void {
+		switch (effect) {
+			case FINE_UP:
+				ch.period = Math.max(this.highest, ch.period - value);
+				break;
+			case FINE_DOWN:
+				ch.period = Math.min(this.lowest, ch.period + value);
+				break;
+			case LOUDER:
+			case QUIETER:
+				ch.volume = clamp(ch.volume + (effect === LOUDER ? value : -value), 0, 64);
+				break;
+		}
+	}
+
+	private motionOf(ch: Channel, cell: ModCell): Motion | null {
+		const [effect, value] = effectOf(cell);
+		// Up by the high digit, or down by the low one where there is no high one.
+		const fade = (): void => {
+			ch.volume = clamp(ch.volume + (value >> 4 || -(value & 15)), 0, 64);
+		};
+		const glide = (): void => {
+			if (ch.glideTo > 0 && ch.period > 0) {
+				ch.period = approach(ch.period, ch.glideTo, ch.memory.recall("glide"));
+			}
+		};
+
+		switch (effect) {
+			case SLIDE_UP:
+				return () => {
+					ch.period = Math.max(this.highest, ch.period - value);
+				};
+			case SLIDE_DOWN:
+				return () => {
+					ch.period = Math.min(this.lowest, ch.period + value);
+				};
+			case GLIDE:
+				return glide;
+			case GLIDE_AND_FADE:
+				return () => {
+					glide();
+					fade();
+				};
+			case VIBRATO_AND_FADE:
+			case FADE:
+				return fade;
+			case FINE_UP:
+			case FINE_DOWN:
+			case LOUDER:
+			case QUIETER:
+				return (tick) => {
+					if (tick === 0) {
+						this.nudge(ch, effect, value);
+					}
+				};
+			case RETRIGGER:
+				return (tick) => {
+					if (value > 0 && tick % value === 0) {
+						this.strikeAgain(ch);
+					}
+				};
+			case CUT:
+				return (tick, pass) => {
+					if (pass === 0 && tick === value) {
+						ch.volume = 0;
+					}
+				};
+			case DELAY:
+				return (tick, pass) => {
+					if (pass === 0 && tick === value && ch.held !== null) {
+						this.strike(ch, ch.held);
+					}
+				};
+			default:
+				return null;
+		}
+	}
+
+	private strike(ch: Channel, period: number): void {
+		ch.playing = ch.named;
+		ch.period = finetuned(period, ch.finetune);
+		ch.voice.strike(this.mod.samples[ch.named - 1]);
+		ch.voice.struck = true;
+	}
+
+	/** E9x. The period is taken for a cell's, so a finetuned sample moves by its finetune at each strike. */
+	private strikeAgain(ch: Channel): void {
+		if (ch.playing > 0) {
+			this.strike(ch, ch.period);
+		}
+	}
+
+	private record(ch: Channel, cell: ModCell): void {
+		const { voice, period, memory } = ch;
+		const [effect, value] = effectOf(cell);
+		const finetune = this.mod.samples[ch.playing - 1]?.finetune ?? 0;
+		let vibrato = STILL;
+		if (effect === VIBRATO || effect === VIBRATO_AND_FADE) {
+			// The phase moves four steps a unit of speed; a unit of depth swings the period by just under two.
+			const swing = (255 * memory.recall("vibrato depth")) >> 7;
+			vibrato = {
+				rate: 4 * memory.recall("vibrato rate"),
+				depth: swing > 0 && period > 0 ? periodSwing(period, swing) : 0,
+			};
+		}
+
+		voice.record(
+			{
+				heard:
+					voice.sounding && period > 0
+						? {
+								sample: ch.playing,
+								pitch: 12 * Math.log2(C2_PERIOD / period) - finetune / 8,
+								hz: PAULA_HZ / period,
+							}
+						: null,
+				volume: ch.volume,
+				pan: ch.pan,
+				vibrato,
+				// A unit of depth swings the volume by just under four.
+				tremolo:
+					effect === TREMOLO
+						? { rate: 4 * memory.recall("tremolo rate"), depth: (255 * memory.recall("tremolo depth")) >> 6 }
+						: STILL,
+				arpeggio: effect === ARPEGGIO ? value : 0,
+			},
+			this.clock,
+		);
+	}
+}
+
+/** A cell's effect and parameter, an extended effect's number taken out of its parameter. */
+function effectOf(cell: ModCell): [effect: number, value: number] {
+	return cell.effect === 0xe ? [0xe0 | (cell.param >> 4), cell.param & 15] : [cell.effect, cell.param];
 }
 
 /** Plays the song once through from order `start`, to its end or to the first row it comes back to. */
 export function playMod(mod: ModFile, start = 0): TrackerPlay {
-	const out: ChannelTicks[] = Array.from({ length: mod.channels }, channelTicks);
-	// Amiga hard panning, L R R L, repeated across the channels.
-	const channels: Channel[] = Array.from({ length: mod.channels }, (_, i) => ({
-		sample: 0,
-		playing: 0,
-		period: 0,
-		finetune: 0,
-		volume: 0,
-		pan: (i & 3) === 0 || (i & 3) === 3 ? 0 : 255,
-		sounding: false,
-		left: 0,
-		portaTarget: 0,
-		portaSpeed: 0,
-		vibratoSpeed: 0,
-		vibratoDepth: 0,
-		tremoloSpeed: 0,
-		tremoloDepth: 0,
-		loopRow: 0,
-		loopCount: 0,
-	}));
-	const ignored: Ignored = { offsets: 0, unsupported: 0 };
-	const minPeriod = mod.amiga ? 113 : 14;
-	const maxPeriod = mod.amiga ? 856 : 6848;
-	const tempos: { tick: number; bpm: number }[] = [{ tick: 0, bpm: 125 }];
-	const segments: Segment[] = [];
-	const rowStarts: number[] = [];
-	const visited = new Map<string, number>();
-
-	let speed = 6;
-	let bpm = 125;
-	let tick = 0;
-	let order = start;
-	let row = 0;
-	let loopTick: number;
-	let tooLong = false;
-	let segmentOrder = -1;
-
-	const strike = (ch: Channel, period: number): void => {
-		const sample = mod.samples[ch.sample - 1];
-		ch.playing = ch.sample;
-		ch.period = finetuned(period, ch.finetune);
-		ch.sounding = sample !== undefined && sample.pcm.length > 0;
-		ch.left = sample && sample.loopLength > 0 ? Infinity : (sample?.pcm.length ?? 0);
-	};
-
-	const record = (
-		index: number,
-		ch: Channel,
-		struck: boolean,
-		vibrato: number,
-		tremolo: number,
-		arpeggio: number,
-	): void => {
-		const o = out[index];
-		const sounding = ch.sounding && ch.period > 0;
-		const finetune = mod.samples[ch.playing - 1]?.finetune ?? 0;
-		o.sample.push(sounding ? ch.playing : 0);
-		o.pitch.push(sounding ? 12 * Math.log2(C2_PERIOD / ch.period) - finetune / 8 : 0);
-		o.volume.push(ch.volume);
-		o.pan.push(ch.pan);
-		o.keyOn.push(struck && sounding ? 1 : 0);
-		// The phase steps 4 × speed of 256 a tick; the period swings by up to `255 × depth >> 7` either way,
-		// the volume by `255 × depth >> 6` (`pt2_replayer.c`).
-		const vibratoDepth = vibrato & 0x0f;
-		const swing = (255 * vibratoDepth) >> 7;
-		o.vibratoRate.push(4 * (vibrato >> 4));
-		o.vibratoDepth.push(
-			vibratoDepth > 0 && ch.period > 0
-				? (12 * Math.log2((ch.period + swing) / Math.max(1, ch.period - swing))) / 2
-				: 0,
-		);
-		o.tremoloRate.push(4 * (tremolo >> 4));
-		o.tremoloDepth.push((255 * (tremolo & 0x0f)) >> 6);
-		o.arpeggio.push(arpeggio);
-		// A one-shot runs out as it plays: the frames this tick takes at this period and tempo.
-		if (sounding && ch.left !== Infinity) {
-			ch.left -= PAULA_HZ / ch.period / (bpm * 0.4);
-			if (ch.left <= 0) {
-				ch.sounding = false;
-			}
-		}
-	};
-
-	for (;;) {
-		if (order >= mod.orders.length) {
-			// A song that never reached the restart order loops to its own start.
-			loopTick = visited.get(`${mod.restart}:0`) ?? 0;
-			break;
-		}
-
-		const key = `${order}:${row}`;
-		const looping = channels.some((ch) => ch.loopCount > 0);
-		const seen = visited.get(key);
-		if (seen !== undefined && !looping) {
-			loopTick = seen;
-			break;
-		}
-
-		if (tick >= TICK_LIMIT) {
-			tooLong = true;
-			loopTick = 0;
-			break;
-		}
-
-		if (seen === undefined) {
-			visited.set(key, tick);
-		}
-
-		if (order !== segmentOrder) {
-			segments.push({ tick, order, row });
-			segmentOrder = order;
-		}
-
-		rowStarts.push(tick);
-		const cells = mod.patterns[mod.orders[order]][row];
-		let jumpOrder: number | null = null;
-		let breakRow: number | null = null;
-		let loopJump: number | null = null;
-		let repeats = 0;
-		let stop = false;
-		const delays: (number | null)[] = cells.map(() => null);
-
-		// Tick 0: the row's notes and its once-a-row effects, channel by channel.
-		cells.forEach((cell, index) => {
-			const ch = channels[index];
-			const x = cell.param >> 4;
-			const y = cell.param & 0x0f;
-			const extended = cell.effect === 0x0e ? x : -1;
-			if (cell.sample > 0) {
-				ch.sample = cell.sample;
-				const sample = mod.samples[cell.sample - 1];
-				ch.volume = sample?.volume ?? 0;
-				ch.finetune = sample?.finetune ?? 0;
-			}
-
-			if (extended === 0x5) {
-				ch.finetune = y >= 8 ? y - 16 : y;
-			}
-
-			if (cell.period > 0) {
-				if (cell.effect === 0x3 || cell.effect === 0x5) {
-					ch.portaTarget = finetuned(cell.period, ch.finetune);
-				} else if (extended === 0xd && y > 0) {
-					if (y < speed) {
-						delays[index] = cell.period;
-					} else {
-						ignored.unsupported++;
-					}
-				} else {
-					strike(ch, cell.period);
-					if (cell.effect === 0x9) {
-						ignored.offsets++;
-					}
-				}
-			}
-
-			switch (cell.effect) {
-				case 0x3:
-					if (cell.param > 0) {
-						ch.portaSpeed = cell.param;
-					}
-
-					break;
-				case 0x4:
-					ch.vibratoSpeed = x || ch.vibratoSpeed;
-					ch.vibratoDepth = y || ch.vibratoDepth;
-					break;
-				case 0x7:
-					ch.tremoloSpeed = x || ch.tremoloSpeed;
-					ch.tremoloDepth = y || ch.tremoloDepth;
-					break;
-				case 0x8:
-					ch.pan = cell.param;
-					break;
-				case 0xb:
-					jumpOrder = cell.param;
-					breakRow = 0;
-					break;
-				case 0xc:
-					ch.volume = Math.min(64, cell.param);
-					break;
-				case 0xd:
-					breakRow = x * 10 + y;
-					if (breakRow > 63) {
-						breakRow = 0;
-					}
-
-					jumpOrder ??= order + 1;
-					break;
-				case 0xf:
-					if (cell.param === 0) {
-						stop = true;
-					} else if (cell.param < 0x20) {
-						speed = cell.param;
-					} else if (cell.param !== bpm) {
-						bpm = cell.param;
-						tempos.push({ tick, bpm });
-					}
-
-					break;
-				case 0xe:
-					switch (x) {
-						case 0x1:
-							ch.period = Math.max(minPeriod, ch.period - y);
-							break;
-						case 0x2:
-							ch.period = Math.min(maxPeriod, ch.period + y);
-							break;
-						case 0x3:
-						case 0xf:
-							if (y > 0) {
-								ignored.unsupported++;
-							}
-
-							break;
-						case 0x6:
-							if (y === 0) {
-								ch.loopRow = row;
-							} else if (ch.loopCount === 0) {
-								ch.loopCount = y;
-								loopJump = ch.loopRow;
-							} else if (--ch.loopCount > 0) {
-								loopJump = ch.loopRow;
-							}
-
-							break;
-						case 0x8:
-							ch.pan = y * 17;
-							break;
-						case 0xa:
-							ch.volume = Math.min(64, ch.volume + y);
-							break;
-						case 0xb:
-							ch.volume = Math.max(0, ch.volume - y);
-							break;
-						case 0xc:
-							if (y === 0) {
-								ch.volume = 0;
-							}
-
-							break;
-						case 0xe:
-							repeats = y;
-							break;
-					}
-
-					break;
-			}
-		});
-
-		// Every tick of the row, the first included, and of its repeats under EEx.
-		for (let pass = 0; pass <= repeats; pass++) {
-			for (let t = 0; t < speed; t++) {
-				const later = pass > 0 || t > 0;
-				cells.forEach((cell, index) => {
-					const ch = channels[index];
-					const x = cell.param >> 4;
-					const y = cell.param & 0x0f;
-					const extended = cell.effect === 0x0e ? x : -1;
-					let struck =
-						!later && cell.period > 0 && cell.effect !== 0x3 && cell.effect !== 0x5 && delays[index] === null;
-					struck = struck && !(extended === 0xd && y > 0);
-
-					if (later) {
-						if (pass > 0 && t === 0) {
-							// A repeat of the row runs its fine slides again.
-							if (extended === 0x1) ch.period = Math.max(minPeriod, ch.period - y);
-							if (extended === 0x2) ch.period = Math.min(maxPeriod, ch.period + y);
-							if (extended === 0xa) ch.volume = Math.min(64, ch.volume + y);
-							if (extended === 0xb) ch.volume = Math.max(0, ch.volume - y);
-						}
-
-						switch (cell.effect) {
-							case 0x1:
-								ch.period = Math.max(minPeriod, ch.period - cell.param);
-								break;
-							case 0x2:
-								ch.period = Math.min(maxPeriod, ch.period + cell.param);
-								break;
-							case 0x3:
-							case 0x5:
-								if (ch.portaTarget > 0 && ch.period > 0) {
-									ch.period =
-										ch.period < ch.portaTarget
-											? Math.min(ch.portaTarget, ch.period + ch.portaSpeed)
-											: Math.max(ch.portaTarget, ch.period - ch.portaSpeed);
-								}
-
-								break;
-						}
-
-						if (cell.effect === 0x5 || cell.effect === 0x6 || cell.effect === 0xa) {
-							ch.volume = x > 0 ? Math.min(64, ch.volume + x) : Math.max(0, ch.volume - y);
-						}
-					}
-
-					if (extended === 0xc && y > 0 && pass === 0 && t === y) {
-						ch.volume = 0;
-					}
-
-					if (extended === 0xd && pass === 0 && t === y && delays[index] !== null) {
-						strike(ch, delays[index]);
-						struck = true;
-					}
-
-					if (extended === 0x9 && y > 0 && t % y === 0 && (later || cell.period === 0) && ch.playing > 0) {
-						strike(ch, ch.period);
-						struck = true;
-					}
-
-					const vibrato = cell.effect === 0x4 || cell.effect === 0x6 ? (ch.vibratoSpeed << 4) | ch.vibratoDepth : 0;
-					const tremolo = cell.effect === 0x7 ? (ch.tremoloSpeed << 4) | ch.tremoloDepth : 0;
-					const arpeggio = cell.effect === 0x0 ? cell.param : 0;
-					record(index, ch, struck, vibrato, tremolo, arpeggio);
-				});
-				tick++;
-			}
-		}
-
-		if (stop) {
-			loopTick = 0;
-			break;
-		}
-
-		if (jumpOrder !== null) {
-			// A jump or a break leaves any pattern loop behind it.
-			order = jumpOrder;
-			row = breakRow ?? 0;
-			segmentOrder = -1;
-		} else if (loopJump !== null) {
-			row = loopJump;
-		} else if (++row >= ROWS) {
-			row = 0;
-			order++;
-		}
-	}
-
-	return { ticks: tick, loopTick, tempos, segments, rowStarts, channels: out, ignored, tooLong };
+	return perform(new ModPerformance(mod), start);
 }

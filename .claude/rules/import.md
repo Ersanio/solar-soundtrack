@@ -361,6 +361,7 @@ entry goes there, with its line here, in the same change.
 - **A short loop widened by raising the factor** — `loopRepeats`, `plannedFrames`
 - **The song's bytes taken to be the same at every factor** — `firstFactor`, `autoFactor`
 - **Songs found by an order walk apart from the player** — `findSongs`
+- **A replayer's or a library's source ported for a module format** — `perform`, `Performance`, `unpack`, `unwrapUmx`
 - **Pan mapped straight onto y** — `panOf`, `heardAt`, `yForBalance`
 - **Every sample slot its own BRR** — `copiesOf`, `sameAs`
 - **A sample's factor from a list of fractions** — `sizeStops`, `amk-resample-slider`

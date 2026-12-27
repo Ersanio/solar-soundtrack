@@ -12,7 +12,7 @@ does, and the song compiled beside them, walked, diagnosed as the editor diagnos
 with `modtest`'s `song` and `encoded`. The oracle is **the compiler and the walk, and the player's
 own record**: the walk's notes are held to the ticks the XM strikes them at and their pitch to the
 semitone FT2's period plays nearest, and the volumes, pans and periods the player records to what
-`ft2_replayer.c` computes.
+FastTracker II plays.
 
 Three things here are load-bearing in ways the name does not suggest:
 

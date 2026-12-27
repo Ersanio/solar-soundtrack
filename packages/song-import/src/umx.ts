@@ -1,15 +1,18 @@
 /**
  * An Unreal package (`.umx`) unwrapped to the tracker module its `Music` object holds.
  *
- * The layout follows OpenMPT's `UMXTools.cpp`: a 36-byte header naming the name, export and import
- * tables, compact indices throughout, and fields that come and go with the package version (below
- * 40, 60, 62, 64, 100 and 120). The module's format is read from its own signature rather than the
- * name the package gives it, which can be wrong.
+ * A package is a header and three tables: the names everything in it goes by, the objects it takes from
+ * other packages (imports) and the objects it holds (exports). An export says which import is its class,
+ * so its music is the exports of the class named `Music`. Most numbers are compact indices, and which
+ * fields a record has goes by the package's version, so each is a list of fields (`Field`) read in
+ * order. The module's format is read from its own signature rather than the name the package gives it,
+ * which can be wrong.
  */
 
 import { isIt } from "./it/file";
 import { isMod } from "./mod/file";
 import { isS3m } from "./s3m/file";
+import { FileBytes } from "./tracker/bytes";
 import { isXm } from "./xm/file";
 
 /** Why a package gave no module. */
@@ -32,62 +35,41 @@ export interface UmxModule {
 
 const MAGIC = 0x9e2a83c1;
 const HEADER_BYTES = 36;
+const MUSIC = "music";
 
 /** The tracker format `bytes` are in, by signature; `null` for anything else. */
 export function trackerFormatOf(bytes: Uint8Array): TrackerFormat | null {
-	if (isIt(bytes)) {
-		return "it";
-	}
+	const formats: [TrackerFormat, (bytes: Uint8Array) => boolean][] = [
+		["it", isIt],
+		["xm", isXm],
+		["s3m", isS3m],
+		["mod", isMod],
+	];
+	return formats.find(([, is]) => is(bytes))?.[0] ?? null;
+}
 
-	if (isXm(bytes)) {
-		return "xm";
-	}
-
-	if (isS3m(bytes)) {
-		return "s3m";
-	}
-
-	return isMod(bytes) ? "mod" : null;
+interface Table {
+	count: number;
+	offset: number;
 }
 
 interface Header {
 	version: number;
-	nameCount: number;
-	nameOffset: number;
-	exportCount: number;
-	exportOffset: number;
-	importCount: number;
-	importOffset: number;
+	names: Table;
+	exports: Table;
+	imports: Table;
 }
 
+/** The header, or `null` where these are not a package's bytes: each table has entries, and stands after it. */
 function headerOf(bytes: Uint8Array): Header | null {
-	if (bytes.length < HEADER_BYTES) {
+	const file = new FileBytes(bytes);
+	if (bytes.length < HEADER_BYTES || file.u32(0) !== MAGIC) {
 		return null;
 	}
 
-	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-	if (view.getUint32(0, true) !== MAGIC) {
-		return null;
-	}
-
-	const header = {
-		version: view.getUint16(4, true),
-		nameCount: view.getUint32(12, true),
-		nameOffset: view.getUint32(16, true),
-		exportCount: view.getUint32(20, true),
-		exportOffset: view.getUint32(24, true),
-		importCount: view.getUint32(28, true),
-		importOffset: view.getUint32(32, true),
-	};
-	// `FileHeader::IsValid`: every table past the header and every count above zero.
-	const valid =
-		header.nameOffset >= HEADER_BYTES &&
-		header.exportOffset >= HEADER_BYTES &&
-		header.importOffset >= HEADER_BYTES &&
-		header.nameCount > 0 &&
-		header.exportCount > 0 &&
-		header.importCount > 0;
-	return valid ? header : null;
+	const [names, exports, imports] = [12, 20, 28].map((at) => ({ count: file.u32(at), offset: file.u32(at + 4) }));
+	const sound = [names, exports, imports].every((table) => table.count > 0 && table.offset >= HEADER_BYTES);
+	return sound ? { version: file.u16(4), names, exports, imports } : null;
 }
 
 /** Whether `bytes` open with an Unreal package header. */
@@ -95,132 +77,113 @@ export function isUmx(bytes: Uint8Array): boolean {
 	return headerOf(bytes) !== null;
 }
 
-/** A cursor over the package; a read past the end throws, which the caller turns into `not-umx`. */
-class Reader {
+/** A field of a record: a compact index, or this many bytes that say nothing about music. */
+type Field = "index" | number;
+
+/** A package read record by record from a place in it. Running past the end is a damaged package. */
+class Records {
 	constructor(
 		private readonly bytes: Uint8Array,
 		public at: number,
 	) {}
 
-	byte(): number {
+	/** The values of the indices among `fields`, in order. */
+	read(...fields: Field[]): number[] {
+		return fields.flatMap((field) => {
+			if (field === "index") {
+				return [this.index()];
+			}
+
+			this.at += field;
+			return [];
+		});
+	}
+
+	/** A name up to its NUL, in lower case, since Unreal's names have no case. */
+	name(): string {
+		let name = "";
+		for (let c = this.byte(); c > 0; c = this.byte()) {
+			name += String.fromCharCode(c);
+		}
+
+		return name.replace(/[A-Z]/g, (c) => c.toLowerCase());
+	}
+
+	/** A compact index: six bits under a sign and a bit for more to come, then seven under such a bit, five bytes at most. */
+	private index(): number {
+		const first = this.byte();
+		let value = first & 0x3f;
+		let more = (first & 0x40) !== 0;
+		for (let bits = 6; more && bits <= 27; bits += 7) {
+			const next = this.byte();
+			value += (next & 0x7f) * 2 ** bits;
+			more = next >= 0x80;
+		}
+
+		return first >= 0x80 ? -value : value;
+	}
+
+	private byte(): number {
 		if (this.at >= this.bytes.length) {
 			throw new UmxError("not-umx");
 		}
 
 		return this.bytes[this.at++];
 	}
+}
 
-	skip(count: number): void {
-		this.at += count;
-	}
-
-	/** `ReadIndexImpl`: a sign and six bits, then seven bits a byte while the top bit is set. */
-	index(): number {
-		let b = this.byte();
-		const negative = (b & 0x80) !== 0;
-		let value = b & 0x3f;
-		if (b & 0x40) {
-			let shift = 6;
-			do {
-				b = this.byte();
-				value += (b & 0x7f) * 2 ** shift;
-				shift += 7;
-			} while (b & 0x80 && shift < 32);
-		}
-
-		return negative ? -value : value;
-	}
-
-	/** A NUL-terminated string, lowercased as OpenMPT compares names. */
-	name(): string {
-		let out = "";
-		for (let c = this.byte(); c !== 0; c = this.byte()) {
-			out += String.fromCharCode(c >= 0x41 && c <= 0x5a ? c + 0x20 : c);
-		}
-
-		return out;
-	}
+/** What stands in front of a music object's length, by the package's version. */
+function musicFields(version: number): Field[] {
+	const state: Field[] = version < 40 ? [8, 16] : version < 60 ? [16] : [];
+	// Its properties, of which music has none: the one index is the name that ends them.
+	const properties: Field = "index";
+	// Unreal's own source puts the change at 62 at 63, but there are packages at 62 that have it (Mech8.umx).
+	const own: Field[] =
+		version >= 120 ? ["index", 8] : version >= 100 ? [4, "index", 4] : version >= 62 ? ["index", 4] : ["index"];
+	return [...state, properties, ...own];
 }
 
 /** The bytes of every `Music` object, in export order. */
-function musicObjects(bytes: Uint8Array, header: Header): Uint8Array[] {
-	const { version } = header;
-	const r = new Reader(bytes, header.nameOffset);
-	const names: string[] = [];
-	for (let i = 0; i < header.nameCount; i++) {
-		if (version >= 64) {
-			r.index();
+function musicObjects(bytes: Uint8Array, { version, ...tables }: Header): Uint8Array[] {
+	const records = new Records(bytes, 0);
+	const each = <T>({ count, offset }: Table, read: () => T): T[] => {
+		records.at = offset;
+		const out: T[] = [];
+		while (out.length < count) {
+			out.push(read());
 		}
 
-		names.push(r.name());
-		r.skip(4);
-	}
+		return out;
+	};
 
-	r.at = header.importOffset;
-	const imports: string[] = [];
-	for (let i = 0; i < header.importCount; i++) {
-		r.index();
-		r.index();
-		if (version >= 60) {
-			r.skip(4);
-		} else {
-			r.index();
-		}
+	// The package an object is in: an index before version 60, which exports then do without.
+	const outer: Field = version < 60 ? "index" : 4;
+	const names = each(tables.names, () => {
+		records.read(...(version < 64 ? [] : (["index"] as const)));
+		const name = records.name();
+		records.read(4);
+		return name;
+	});
+	const imports = each(tables.imports, () => {
+		const name = records.read("index", "index", outer, "index").at(-1) ?? 0;
+		return names[name];
+	});
+	const exports = each(tables.exports, () => {
+		const [classIndex] = records.read("index", "index", version < 60 ? 0 : 4, "index", 4);
+		const [size] = records.read("index");
+		const [offset] = size > 0 ? records.read("index") : [0];
+		// An import is counted down from -1.
+		return { className: imports[-1 - classIndex], offset };
+	});
 
-		imports.push(names[r.index()] ?? "");
-	}
-
-	r.at = header.exportOffset;
-	const found: Uint8Array[] = [];
-	for (let i = 0; i < header.exportCount; i++) {
-		// The class is an import, written as -1 - its index.
-		const cls = imports[-1 - r.index()];
-		r.index();
-		if (version >= 60) {
-			r.skip(4);
-		}
-
-		r.index();
-		r.skip(4);
-		const size = r.index();
-		const offset = size > 0 ? r.index() : 0;
-		if (cls !== "music" || offset <= HEADER_BYTES || offset >= bytes.length) {
-			continue;
-		}
-
-		const o = new Reader(bytes, offset);
-		if (version < 40) {
-			o.skip(8);
-		}
-
-		if (version < 60) {
-			o.skip(16);
-		}
-
-		// The property list, which for music is only its terminating `None`.
-		o.index();
-		if (version >= 120) {
-			o.index();
-			o.skip(8);
-		} else if (version >= 100) {
-			o.skip(4);
-			o.index();
-			o.skip(4);
-		} else if (version >= 62) {
-			// `UMXTools.cpp`: Mech8.umx and others are 62, though Unreal's own source says 63.
-			o.index();
-			o.skip(4);
-		} else {
-			o.index();
-		}
-
-		const length = o.index();
-		if (length > 0 && o.at < bytes.length) {
-			found.push(bytes.subarray(o.at, Math.min(bytes.length, o.at + length)));
-		}
-	}
-
-	return found;
+	return exports
+		.filter(({ className, offset }) => className === MUSIC && offset > HEADER_BYTES && offset < bytes.length)
+		.map(({ offset }) => {
+			records.at = offset;
+			const length = records.read(...musicFields(version), "index").at(-1) ?? 0;
+			return bytes.subarray(records.at, records.at + Math.max(0, length));
+		})
+		.filter((object) => object.length > 0);
 }
 
 /**
@@ -234,21 +197,7 @@ export function unwrapUmx(bytes: Uint8Array): UmxModule {
 		throw new UmxError("not-umx");
 	}
 
-	let objects: Uint8Array[];
-	try {
-		objects = musicObjects(bytes, header);
-	} catch (error) {
-		if (error instanceof UmxError) {
-			throw error;
-		}
-
-		throw new UmxError("not-umx");
-	}
-
-	if (objects.length === 0) {
-		throw new UmxError("no-music");
-	}
-
+	const objects = musicObjects(bytes, header);
 	for (const object of objects) {
 		const format = trackerFormatOf(object);
 		if (format) {
@@ -256,5 +205,5 @@ export function unwrapUmx(bytes: Uint8Array): UmxModule {
 		}
 	}
 
-	throw new UmxError("audio");
+	throw new UmxError(objects.length > 0 ? "audio" : "no-music");
 }

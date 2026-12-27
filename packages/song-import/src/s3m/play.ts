@@ -1,682 +1,495 @@
 /**
- * An S3M played tick by tick, the way Scream Tracker 3.21 plays it: what each channel sounds on every
- * tick, and where the song loops.
+ * An S3M played tick by tick, the way Scream Tracker 3 plays it: what each channel sounds on every tick,
+ * and where the song loops.
  *
- * The rules follow 8bitbubsy's `st3play` (`digread.c`, `digamg.c`, `digcmd.c`): tick 0 reads the row's
- * notes (`doamiga`) and runs the once-a-row commands (`docmd1`), the later ticks the rest (`docmd2`).
- * Most commands share one remembered info byte per channel (`alastnfo`), H and U share another, G and
- * L a third. A period is `notespd >> octave × 8363 / C2SPD`, and plays at 14317056 / period Hz.
- * Panning (S8x, and Xxx, which ST3 ignores) follows OpenMPT, as the reader's does. The vibrato, the
- * tremolo and the arpeggio are recorded as rate and swing rather than played, and slides as the
- * period they leave (`aorgspd`).
+ * A row is opened on its first tick: every channel's note is read (`readNote`), then every channel's
+ * command acts (`open`) and leaves its motion, what it goes on doing on the later ticks. SEx opens the
+ * commands again for each repeat, but not the notes. A command written with no info plays the last info
+ * the channel had, whichever command that was for; H and U remember their own, as does G for L.
+ *
+ * Pitches are ST3's periods, which run opposite to frequency at 14317056 a second, and slide as
+ * periods. A vibrato, a tremolo and an arpeggio are recorded as the rate and the swing they run at,
+ * since the driver makes its own.
  */
 
-import { type ChannelTicks, type Ignored, type Segment, type TrackerPlay, channelTicks } from "../tracker/model";
-import type { S3mCell, S3mFile } from "./file";
+import { PatternLoop, approach, clamp, periodSwing, retriggered } from "../tracker/effects";
+import type { Ignored, TrackerPlay } from "../tracker/model";
+import { type Onward, type Performance, type Place, SongClock, perform } from "../tracker/perform";
+import { STILL, type Swing, Voice } from "../tracker/voice";
+import type { S3mCell, S3mFile, S3mSample } from "./file";
 
-/** ST3's clock: a period of P plays `ST3_HZ / P` frames a second (`dig.c`, `setspd`). */
+/** ST3's clock: a period of P plays `ST3_HZ / P` frames a second. */
 export const ST3_HZ = 14_317_056;
 
 const ROWS = 64;
-/** About an hour at 125 BPM: a song still running here is taken to never end. */
-const TICK_LIMIT = 180_000;
+const LOUDEST = 63;
+const LONGEST_PERIOD = 32767;
+/** The rate a sample plays C-4 at untuned. */
+const MIDDLE_RATE = 8363;
 
-/** `notespd` and `octavediv` (`digdata.c`), with the bytes ST3.21 reads past their ends. */
-const NOTE_PERIODS = [
-	27392, 25856, 24384, 23040, 21696, 20480, 19328, 18240, 17216, 16256, 15360, 14512, 13696, 0x0100, 0x0802, 0x0a09,
-];
-const OCTAVE_SHIFT = [0, 1, 2, 3, 4, 5, 6, 7, 0, 5, 11, 17, 27, 32, 42, 47];
-/** S2x's C2SPDs (`xfinetune_amiga`). */
+/** The lowest octave's periods, C to B, sixteen times the ones `TECH.DOC` lists. */
+const NOTE_PERIODS = [1712, 1616, 1524, 1440, 1356, 1280, 1208, 1140, 1076, 1016, 960, 907].map((p) => p * 16);
+/** What a damaged note plays: ST3 reads on past its table for a semitone of 12 to 15, */
+const PAST_B = [13696, 0x0100, 0x0802, 0x0a09];
+/** and past its octaves for how often to halve one of 8 to 15. */
+const PAST_OCTAVE_7 = [0, 5, 11, 17, 27, 0, 10, 15];
+/** S2x's rates for C-4. */
 const FINETUNES = [8363, 8413, 8463, 8529, 8581, 8651, 8723, 8757, 7895, 7941, 7985, 8046, 8107, 8169, 8232, 8280];
-/** Qxy's volume change: an add, or where the second half is non-zero a multiply by it over 16 (`retrigvoladd`). */
-const RETRIGGER = [
-	0, -1, -2, -4, -8, -16, 0, 0, 0, 1, 2, 4, 8, 16, 0, 0, 0, 0, 0, 0, 0, 0, 10, 8, 0, 0, 0, 0, 0, 0, 24, 32,
-];
 
-const letter = (c: string): number => c.charCodeAt(0) - 64;
-const A = letter("A");
-const B = letter("B");
-const C = letter("C");
-const D = letter("D");
-const E = letter("E");
-const F = letter("F");
-const G = letter("G");
-const H = letter("H");
-const I = letter("I");
-const J = letter("J");
-const K = letter("K");
-const L = letter("L");
-const O = letter("O");
-const Q = letter("Q");
-const R = letter("R");
-const S = letter("S");
-const T = letter("T");
-const U = letter("U");
-const V = letter("V");
-const X = letter("X");
-
-/** The period a note byte plays at under a C2SPD (`stnote2herz`, then `scalec2spd`). */
+/** The period a note byte, octave over semitone, plays at under a C-4 rate. */
 export function notePeriod(note: number, c2spd: number): number {
-	const base = NOTE_PERIODS[note & 0x0f] >> (OCTAVE_SHIFT[note >> 4] & 0x1f);
-	const scaled = base * 8363;
-	if (scaled / 65536 >= c2spd) {
-		return 32767;
-	}
-
-	return Math.min(32767, Math.floor(scaled / c2spd));
+	const [octave, semitone] = [note >> 4, note & 15];
+	const lowest = NOTE_PERIODS[semitone] ?? PAST_B[semitone - 12];
+	const base = lowest >> (octave < 8 ? octave : PAST_OCTAVE_7[octave - 8]);
+	return Math.min(LONGEST_PERIOD, Math.floor((base * MIDDLE_RATE) / c2spd));
 }
 
 interface Channel {
-	/** The last instrument named. */
-	instrument: number;
-	/** The sample sounding. */
+	voice: Voice;
+	/** The instrument the pattern last named, and the one struck. */
+	named: number;
 	playing: number;
-	sounding: boolean;
-	/** Frames left of a one-shot sample, `Infinity` for a looped one. */
-	left: number;
 	c2spd: number;
-	/** The period, slides included and vibrato and arpeggio left out (`aorgspd`). */
 	period: number;
-	/** Where a tone portamento heads (`asldspd`). */
-	target: number;
-	lastNote: number;
+	/** Where G heads, or `null` after a cut. */
+	glideTo: number | null;
 	volume: number;
-	/** The volume a tremor turns back on to (`aorgvol`). */
-	baseVolume: number;
+	/** The volume a tremor comes back to. */
+	setVolume: number;
 	pan: number;
-	/** `alastnfo`, `alasteff` (H, U), `alasteff1` (G, L). */
-	lastInfo: number;
-	lastVibrato: number;
-	lastPorta: number;
-	offset00: number;
-	retrigger: number;
-	cut: number;
-	delay: number;
-	delayed: S3mCell | null;
-	tremor: number;
-	tremorOn: boolean;
+	info: number;
+	vibratoInfo: number;
+	glideInfo: number;
+	offset: number;
+	ticksSinceStrike: number;
+	tremor: { on: boolean; left: number };
+	/** The row SDx holds back, and the ticks until it is read. */
+	held: { cell: S3mCell; ticks: number } | null;
+	motion: (() => void) | null;
 }
 
-/** Plays the song once through from order `start`, to its end or to the first row it comes back to. */
-export function playS3m(s3m: S3mFile, start = 0): TrackerPlay {
-	const out: ChannelTicks[] = Array.from({ length: s3m.channels }, channelTicks);
-	const channels: Channel[] = s3m.pans.map((pan) => ({
-		instrument: 0,
-		playing: 0,
-		sounding: false,
-		left: 0,
-		c2spd: 8363,
-		period: 0,
-		target: 0,
-		lastNote: 0,
-		volume: 0,
-		baseVolume: 0,
-		pan,
-		lastInfo: 0,
-		lastVibrato: 0,
-		lastPorta: 0,
-		offset00: 0,
-		retrigger: 0,
-		cut: 0,
-		delay: 0,
-		delayed: null,
-		tremor: 0,
-		tremorOn: false,
-	}));
-	const ignored: Ignored = { offsets: 0, unsupported: 0 };
-	const minPeriod = s3m.amigaLimits ? 453 : 64;
-	const maxPeriod = s3m.amigaLimits ? 3424 : 32767;
-	const tempos: { tick: number; bpm: number }[] = [{ tick: 0, bpm: s3m.tempo }];
-	const segments: Segment[] = [];
-	const rowStarts: number[] = [];
-	const visited = new Map<string, number>();
-	const sampleOf = (index: number) => s3m.samples[index - 1];
+/** What a row asks of the song once it has played. */
+interface Row {
+	place: Place;
+	jump: Place | null;
+	back: number | null;
+	repeats: number;
+}
 
-	let speed = s3m.speed;
-	let bpm = s3m.tempo;
-	let globalVolume = s3m.globalVolume;
-	let tick = 0;
-	let order = start;
-	let row = 0;
-	let loopTick: number;
-	let tooLong = false;
-	let segmentOrder = -1;
-	let loopStart = -1;
-	let loopCount = 0;
+class S3mPerformance implements Performance {
+	readonly clock: SongClock;
+	readonly ignored: Ignored = { offsets: 0, unsupported: 0 };
+	readonly home: number | null;
+	private readonly channels: Channel[];
+	private readonly loop = new PatternLoop();
+	private globalVolume: number;
 
-	const strike = (ch: Channel): void => {
-		const sample = sampleOf(ch.instrument);
-		ch.playing = ch.instrument;
-		ch.sounding = sample !== undefined && sample.pcm.length > 0;
-		ch.left = sample && sample.loopLength > 0 ? Infinity : (sample?.pcm.length ?? 0);
-	};
+	constructor(
+		private readonly s3m: S3mFile,
+		start: number,
+	) {
+		this.clock = new SongClock(s3m.speed, s3m.tempo);
+		this.globalVolume = s3m.globalVolume;
+		// Back to its own start, so a song after a `---` stays itself.
+		this.home = this.settle(start);
+		this.channels = s3m.pans.map((pan) => ({
+			voice: new Voice(),
+			named: 0,
+			playing: 0,
+			c2spd: MIDDLE_RATE,
+			period: 0,
+			glideTo: 0,
+			volume: 0,
+			setVolume: 0,
+			pan,
+			info: 0,
+			vibratoInfo: 0,
+			glideInfo: 0,
+			offset: 0,
+			ticksSinceStrike: 0,
+			tremor: { on: false, left: 0 },
+			held: null,
+			motion: null,
+		}));
+	}
 
-	/** `doamiga`: a row's instrument, note and volume on a channel. Returns whether a note was struck. */
-	const readNote = (ch: Channel, cell: S3mCell): boolean => {
-		let struck = false;
-		if (cell.instrument > 0 && cell.instrument <= 99) {
-			ch.instrument = cell.instrument;
-			const sample = sampleOf(cell.instrument);
-			if (sample) {
-				ch.c2spd = sample.c2spd;
-				ch.volume = sample.volume;
-				ch.baseVolume = sample.volume;
-			}
-		}
+	get voices(): Voice[] {
+		return this.channels.map((ch) => ch.voice);
+	}
 
-		let offset = 0;
-		if (cell.command === O) {
-			offset = cell.info === 0 ? ch.offset00 : cell.info << 8;
-			ch.offset00 = offset;
-		}
-
-		if (cell.note === 254) {
-			ch.sounding = false;
-			ch.period = 0;
-			ch.volume = 0;
-			ch.target = 65535;
-		} else if (cell.note !== 255 && ch.instrument > 0) {
-			ch.lastNote = cell.note;
-			const period = notePeriod(cell.note, ch.c2spd);
-			const porta = cell.command === G || cell.command === L;
-			if (!porta) {
-				strike(ch);
-				struck = ch.sounding;
-				if (sampleOf(ch.instrument)?.adlib) {
-					ignored.unsupported++;
-				}
-
-				if (struck && offset > 0) {
-					ignored.offsets++;
-				}
-			}
-
-			if (ch.period === 0 || !porta) {
-				ch.period = period;
-			}
-
-			ch.target = period;
-		}
-
-		if (cell.volume !== 255) {
-			ch.volume = Math.min(63, cell.volume);
-			ch.baseVolume = ch.volume;
-		}
-
-		return struck;
-	};
-
-	/** `s_tremor`: Ixy turns the volume off and back on. */
-	const tremor = (ch: Channel, info: number): void => {
-		if (ch.tremor > 0) {
-			ch.tremor--;
-			return;
-		}
-
-		if (ch.tremorOn) {
-			ch.tremorOn = false;
-			ch.volume = 0;
-			ch.tremor = info & 0x0f;
-		} else {
-			ch.tremorOn = true;
-			ch.volume = ch.baseVolume;
-			ch.tremor = info >> 4;
-		}
-	};
-
-	/** `s_volslide`: Dxy on tick 0 or a later one. */
-	const volumeSlide = (ch: Channel, info: number, first: boolean): void => {
-		const x = info >> 4;
-		const y = info & 0x0f;
-		if (y === 0x0f) {
-			if (x === 0) {
-				ch.volume -= 15;
-			} else if (first) {
-				ch.volume += x;
-			}
-		} else if (x === 0x0f) {
-			if (y === 0) {
-				ch.volume += 15;
-			} else if (first) {
-				ch.volume -= y;
-			}
-		} else if (s3m.fastSlides || !first) {
-			ch.volume += y === 0 ? x : -y;
-		} else {
-			return;
-		}
-
-		ch.volume = Math.max(0, Math.min(63, ch.volume));
-	};
-
-	/** `s_slidedown` (sign 1) and `s_slideup` (-1): the period moved in ST3's units. */
-	const slide = (ch: Channel, info: number, first: boolean, sign: number): void => {
-		if (ch.period === 0) {
-			return;
-		}
-
-		let step: number;
-		if (!first) {
-			if (info >= 0xe0) {
-				return;
-			}
-
-			step = info << 2;
-		} else {
-			if (info <= 0xe0) {
-				return;
-			}
-
-			step = info <= 0xf0 ? info & 0x0f : (info & 0x0f) << 2;
-		}
-
-		ch.period = Math.max(0, Math.min(32767, ch.period + sign * step));
-	};
-
-	const retrigger = (ch: Channel, info: number): boolean => {
-		const y = info & 0x0f;
-		if (y === 0 || y > ch.retrigger) {
-			ch.retrigger++;
-			return false;
-		}
-
-		ch.retrigger = 1;
-		const x = info >> 4;
-		ch.volume = RETRIGGER[x + 16] === 0 ? ch.volume + RETRIGGER[x] : (ch.volume * RETRIGGER[x + 16]) >> 4;
-		ch.volume = Math.max(0, Math.min(63, ch.volume));
-		if (ch.playing > 0 && ch.period > 0) {
-			strike(ch);
-			return ch.sounding;
-		}
-
-		return false;
-	};
-
-	/** The cell's info with the channel's memory filled in, as `docmd1` and each command read it. */
-	const resolved = (ch: Channel, cell: S3mCell): number => {
-		switch (cell.command) {
-			case H:
-			case U:
-			case K: {
-				let info = cell.command === K ? 0 : cell.info;
-				if (info === 0) {
-					info = ch.lastVibrato;
-				}
-
-				if ((info & 0xf0) === 0) {
-					info = (ch.lastVibrato & 0xf0) | (info & 0x0f);
-				}
-
-				return info;
-			}
-
-			case G:
-			case L:
-				return cell.command === G && cell.info !== 0 ? cell.info : ch.lastPorta;
-			case R:
-				return (cell.info & 0xf0) === 0 ? (ch.lastInfo & 0xf0) | (cell.info & 0x0f) : cell.info;
-			default:
-				return cell.info === 0 ? ch.lastInfo : cell.info;
-		}
-	};
-
-	const record = (index: number, ch: Channel, struck: boolean, cell: S3mCell | null): void => {
-		const o = out[index];
-		const period = Math.max(minPeriod, Math.min(maxPeriod, ch.period));
-		const sounding = ch.sounding && ch.period > 0;
-		const sample = sampleOf(ch.playing);
-		const hz = ST3_HZ / period;
-		o.sample.push(sounding ? ch.playing : 0);
-		o.pitch.push(sounding && sample ? 12 * Math.log2(hz / sample.c2spd) : 0);
-		// `setvol`: the channel's volume of 63 under the global volume's 256ths.
-		o.volume.push((ch.volume * (globalVolume << 2)) >> 8);
-		o.pan.push(ch.pan);
-		o.keyOn.push(struck && sounding ? 1 : 0);
-		const command = cell?.command ?? 0;
-		let vibratoRate = 0;
-		let vibratoDepth = 0;
-		if (command === H || command === U || command === K) {
-			const info = ch.lastVibrato;
-			const fine = command === U;
-			// The period moves by `sine × depth >> 5` (>> 7 for U, one less for ST2's vibrato) and the
-			// phase by twice the speed of 128 a tick (`s_vibrato`, `s_finevibrato`).
-			const shift = (fine ? 7 : 5) - (s3m.oldVibrato ? 1 : 0);
-			const swing = (255 * (info & 0x0f)) >> shift;
-			vibratoRate = 4 * (info >> 4);
-			vibratoDepth = swing > 0 && period > 0 ? (12 * Math.log2((period + swing) / Math.max(1, period - swing))) / 2 : 0;
-		}
-
-		o.vibratoRate.push(vibratoRate);
-		o.vibratoDepth.push(vibratoDepth);
-		// `s_tremolo`: the volume moves by `sine × depth >> 7`, the phase as the vibrato's.
-		const tremolo = command === R ? ch.lastInfo : 0;
-		o.tremoloRate.push(4 * (tremolo >> 4));
-		o.tremoloDepth.push((255 * (tremolo & 0x0f)) >> 7);
-		o.arpeggio.push(command === J ? ch.lastInfo : 0);
-		if (sounding && ch.left !== Infinity) {
-			ch.left -= hz / (bpm * 0.4);
-			if (ch.left <= 0) {
-				ch.sounding = false;
-			}
-		}
-	};
-
-	for (;;) {
-		while (order < s3m.orders.length && s3m.orders[order] === 254) {
+	settle(order: number): number | null {
+		const { orders } = this.s3m;
+		while (orders[order] === 254) {
 			order++;
 		}
 
-		const pattern = s3m.orders[order];
-		if (order >= s3m.orders.length || pattern === 255 || pattern === undefined) {
-			// The song loops to its own start, so a song after a `---` stays itself.
-			let first = start;
-			while (first < s3m.orders.length && s3m.orders[first] === 254) {
-				first++;
-			}
+		return order < orders.length && orders[order] !== 255 ? order : null;
+	}
 
-			loopTick = visited.get(`${first}:0`) ?? 0;
-			break;
-		}
+	repeating(): boolean {
+		return this.loop.running;
+	}
 
-		const key = `${order}:${row}`;
-		const seen = visited.get(key);
-		if (seen !== undefined && loopCount === 0) {
-			loopTick = seen;
-			break;
-		}
-
-		if (tick >= TICK_LIMIT) {
-			tooLong = true;
-			loopTick = 0;
-			break;
-		}
-
-		if (seen === undefined) {
-			visited.set(key, tick);
-		}
-
-		if (order !== segmentOrder) {
-			segments.push({ tick, order, row });
-			segmentOrder = order;
-		}
-
-		rowStarts.push(tick);
-		const cells = s3m.patterns[pattern]?.[row] ?? new Array<S3mCell | null>(s3m.channels).fill(null);
-		let jumpOrder: number | null = null;
-		let breakRow: number | null = null;
-		let loopJump: number | null = null;
-		let repeats = 0;
-		const struck = channels.map(() => false);
-
-		// Tick 0: `donotes`, each channel's note held back where SDx delays it.
-		cells.forEach((cell, index) => {
-			const ch = channels[index];
-			if (!cell) {
-				return;
-			}
-
-			if (cell.command === S && (cell.info & 0xf0) === 0xd0) {
-				ch.delayed = cell;
-				return;
-			}
-
-			ch.delayed = null;
-			struck[index] = readNote(ch, cell);
-		});
-
-		// `docmd1`, on tick 0 and again on each repeat SEx makes of the row.
-		const once = (pass: number): void => {
-			cells.forEach((cell, index) => {
-				const ch = channels[index];
-				if (!cell) {
-					return;
+	play(place: Place): Onward {
+		const { clock, channels, loop } = this;
+		const cells = this.s3m.patterns[this.s3m.orders[place.order]]?.[place.row] ?? [];
+		const row: Row = { place, jump: null, back: null, repeats: 0 };
+		channels.forEach((ch, i) => this.openNote(ch, cells[i] ?? null));
+		for (let pass = 0; pass <= row.repeats; pass++) {
+			channels.forEach((ch, i) => this.open(ch, cells[i] ?? null, row, pass === 0));
+			for (let tick = 0; tick < clock.speed; tick++) {
+				if (tick > 0) {
+					channels.forEach((ch) => ch.motion?.());
 				}
 
-				if (cell.info > 0 && pass === 0) {
-					ch.lastInfo = cell.info;
-				}
-
-				if (cell.command === 0) {
-					ch.retrigger = 0;
-					return;
-				}
-
-				const info = resolved(ch, cell);
-				const x = info >> 4;
-				const y = info & 0x0f;
-				switch (cell.command) {
-					case A:
-						if (cell.info > 0) {
-							speed = cell.info;
-						}
-
-						break;
-					case B:
-						jumpOrder = cell.info;
-						breakRow ??= 0;
-						break;
-					case C:
-						if (cell.info >> 4 <= 9 && (cell.info & 0x0f) <= 9) {
-							breakRow = (cell.info >> 4) * 10 + (cell.info & 0x0f);
-							if (breakRow >= ROWS) {
-								breakRow = 0;
-							}
-
-							jumpOrder ??= order + 1;
-						}
-
-						break;
-					case D:
-						volumeSlide(ch, info, true);
-						break;
-					case E:
-						slide(ch, info, true, 1);
-						break;
-					case F:
-						slide(ch, info, true, -1);
-						break;
-					case G:
-					case L:
-						if (cell.command === G) {
-							ch.lastPorta = info;
-						}
-
-						break;
-					case H:
-					case U:
-						ch.lastVibrato = info;
-						break;
-					case I:
-						tremor(ch, info);
-						break;
-					case Q:
-						if (retrigger(ch, info)) {
-							struck[index] = true;
-						}
-
-						break;
-					case R:
-						// `s_tremolo` keeps the speed it filled in from memory.
-						ch.lastInfo = info;
-						break;
-					case S:
-						switch (x) {
-							case 0x1:
-								if (y > 0) {
-									ignored.unsupported++;
-								}
-
-								break;
-							case 0x2:
-								ch.c2spd = FINETUNES[y];
-								break;
-							case 0x8:
-								ch.pan = y * 17;
-								break;
-							case 0xb:
-								if (pass > 0) {
-									break;
-								}
-
-								if (y === 0) {
-									loopStart = row;
-								} else {
-									if (loopCount === 0) {
-										loopCount = y + 1;
-										if (loopStart === -1) {
-											loopStart = 0;
-										}
-									}
-
-									if (loopCount > 1) {
-										loopCount--;
-										loopJump = loopStart;
-									} else {
-										loopCount = 0;
-										loopStart = row + 1;
-									}
-								}
-
-								break;
-							case 0xc:
-								ch.cut = y;
-								break;
-							case 0xd:
-								if (pass === 0) {
-									ch.delay = y;
-									if (y === 0 || y >= speed) {
-										ignored.unsupported++;
-									}
-								}
-
-								break;
-							case 0xe:
-								if (pass === 0 && repeats === 0) {
-									repeats = y;
-								}
-
-								break;
-						}
-
-						break;
-					case T:
-						if (cell.info > 0x20 && cell.info !== bpm) {
-							bpm = cell.info;
-							tempos.push({ tick, bpm });
-						}
-
-						break;
-					case X:
-						if (cell.info <= 0x80) {
-							ch.pan = Math.min(255, Math.round((cell.info * 255) / 128));
-						}
-
-						break;
-				}
-			});
-		};
-
-		// `docmd2`: the ticks after the first.
-		const often = (): void => {
-			cells.forEach((cell, index) => {
-				const ch = channels[index];
-				if (!cell || cell.command === 0) {
-					return;
-				}
-
-				const info = resolved(ch, cell);
-				switch (cell.command) {
-					case D:
-						volumeSlide(ch, info, false);
-						break;
-					case E:
-						slide(ch, info, false, 1);
-						break;
-					case F:
-						slide(ch, info, false, -1);
-						break;
-					case G:
-					case L:
-						if (cell.command === L) {
-							volumeSlide(ch, ch.lastInfo, false);
-						}
-
-						if (ch.period !== ch.target && ch.target !== 65535) {
-							const step = info << 2;
-							ch.period =
-								ch.period < ch.target ? Math.min(ch.target, ch.period + step) : Math.max(ch.target, ch.period - step);
-						}
-
-						break;
-					case K:
-						volumeSlide(ch, ch.lastInfo, false);
-						break;
-					case I:
-						tremor(ch, info);
-						break;
-					case Q:
-						if (retrigger(ch, info)) {
-							struck[index] = true;
-						}
-
-						break;
-					case S:
-						if (info >> 4 === 0xc && ch.cut > 0) {
-							ch.cut--;
-							if (ch.cut === 0) {
-								ch.sounding = false;
-							}
-						}
-
-						if (info >> 4 === 0xd && ch.delay > 0 && ch.delayed) {
-							ch.delay--;
-							if (ch.delay === 0) {
-								struck[index] = readNote(ch, ch.delayed);
-								ch.delayed = null;
-							}
-						}
-
-						break;
-					case V:
-						if (cell.info <= 64) {
-							globalVolume = cell.info;
-						}
-
-						break;
-				}
-			});
-		};
-
-		for (let pass = 0; pass <= repeats; pass++) {
-			for (let t = 0; t < speed; t++) {
-				if (t === 0) {
-					once(pass);
-				} else {
-					often();
-				}
-
-				cells.forEach((cell, index) => {
-					record(index, channels[index], struck[index], cell);
-					struck[index] = false;
-				});
-				tick++;
+				channels.forEach((ch, i) => this.record(ch, letterOf(cells[i] ?? null)));
+				clock.tick++;
 			}
 		}
 
-		if (loopJump !== null) {
-			row = loopJump;
-		} else if (jumpOrder !== null && loopCount === 0) {
-			// A jump or a break leaves any pattern loop behind it.
-			order = jumpOrder;
-			row = breakRow ?? 0;
-			segmentOrder = -1;
-			loopStart = -1;
-		} else if (++row >= ROWS) {
-			row = 0;
-			order++;
-			loopStart = -1;
+		const { order } = place;
+		if (row.back !== null) {
+			return { to: { order, row: row.back }, jumped: false };
+		}
+
+		// ST3 will not leave a pattern while a loop in it has rows to repeat.
+		if (row.jump && !loop.running) {
+			loop.start = -1;
+			return { to: row.jump, jumped: true };
+		}
+
+		if (place.row + 1 < ROWS) {
+			return { to: { order, row: place.row + 1 }, jumped: false };
+		}
+
+		loop.start = -1;
+		return { to: { order: order + 1, row: 0 }, jumped: false };
+	}
+
+	private sample(index: number): S3mSample | undefined {
+		return this.s3m.samples[index - 1];
+	}
+
+	/** Reads a row's note, or holds it back for SDx to read. */
+	private openNote(ch: Channel, cell: S3mCell | null): void {
+		if (cell) {
+			const [command, x, y] = [letterOf(cell), cell.info >> 4, cell.info & 15];
+			ch.held = command === "S" && x === 0xd ? { cell, ticks: y } : null;
+			if (!ch.held) {
+				this.readNote(ch, cell);
+			}
 		}
 	}
 
-	return { ticks: tick, loopTick, tempos, segments, rowStarts, channels: out, ignored, tooLong };
+	private readNote(ch: Channel, cell: S3mCell): void {
+		const command = letterOf(cell);
+		const sample = this.sample(cell.instrument);
+		if (cell.instrument > 0 && cell.instrument < 100) {
+			ch.named = cell.instrument;
+			if (sample) {
+				ch.c2spd = sample.c2spd;
+				ch.volume = ch.setVolume = sample.volume;
+			}
+		}
+
+		if (command === "O") {
+			ch.offset = cell.info || ch.offset;
+		}
+
+		if (cell.note === 254) {
+			ch.voice.silence();
+			ch.period = 0;
+			ch.volume = 0;
+			ch.glideTo = null;
+		} else if (cell.note !== 255 && ch.named > 0) {
+			const period = notePeriod(cell.note, ch.c2spd);
+			const glides = command === "G" || command === "L";
+			ch.glideTo = period;
+			if (!glides || ch.period === 0) {
+				ch.period = period;
+			}
+
+			if (!glides) {
+				this.strike(ch);
+				this.ignored.unsupported += this.sample(ch.named)?.adlib ? 1 : 0;
+				this.ignored.offsets += ch.voice.struck && command === "O" && ch.offset > 0 ? 1 : 0;
+			}
+		}
+
+		if (cell.volume !== 255) {
+			ch.volume = ch.setVolume = Math.min(LOUDEST, cell.volume);
+		}
+	}
+
+	private strike(ch: Channel): void {
+		ch.playing = ch.named;
+		ch.voice.struck = ch.voice.strike(this.sample(ch.named));
+	}
+
+	/** A command's work on the first tick of the row, or of a repeat of it, and the motion it leaves. */
+	private open(ch: Channel, cell: S3mCell | null, row: Row, firstPass: boolean): void {
+		ch.motion = null;
+		if (!cell) {
+			return;
+		}
+
+		if (firstPass && cell.info > 0) {
+			ch.info = cell.info;
+		}
+
+		// The info as written, and as played where none is written.
+		const { info: written } = cell;
+		const info = written || ch.info;
+		const command = letterOf(cell);
+		switch (command) {
+			case null:
+				ch.ticksSinceStrike = 0;
+				break;
+			case "A":
+				this.clock.speed = written || this.clock.speed;
+				break;
+			case "B":
+				row.jump = { order: written, row: row.jump?.row ?? 0 };
+				break;
+			case "C": {
+				// The row is written in decimal, a digit a nibble; anything else is no command.
+				const [tens, ones] = [written >> 4, written & 15];
+				if (tens < 10 && ones < 10) {
+					const to = tens * 10 + ones;
+					row.jump = { order: row.jump?.order ?? row.place.order + 1, row: to < ROWS ? to : 0 };
+				}
+
+				break;
+			}
+
+			case "D":
+				this.fade(ch, info, true);
+				ch.motion = () => this.fade(ch, info, false);
+				break;
+			case "E":
+			case "F": {
+				const direction = command === "E" ? 1 : -1;
+				// From E0 up a slide is fine, a step once a row: of one period unit, or from F1 of four.
+				const fine = info > 0xf0 ? 4 : info > 0xe0 ? 1 : 0;
+				this.bend(ch, direction * fine * (info & 15));
+				if (info < 0xe0) {
+					ch.motion = () => this.bend(ch, direction * info * 4);
+				}
+
+				break;
+			}
+
+			case "G":
+				ch.glideInfo = written || ch.glideInfo;
+				ch.motion = () => this.glide(ch);
+				break;
+			case "L":
+				ch.motion = () => {
+					this.fade(ch, info, false);
+					this.glide(ch);
+				};
+				break;
+			case "K":
+				ch.motion = () => this.fade(ch, info, false);
+				break;
+			case "H":
+			case "U":
+				ch.vibratoInfo = withSpeed(written || ch.vibratoInfo, ch.vibratoInfo);
+				break;
+			case "I":
+				this.tremor(ch, info);
+				ch.motion = () => this.tremor(ch, info);
+				break;
+			case "Q":
+				this.retrigger(ch, info);
+				ch.motion = () => this.retrigger(ch, info);
+				break;
+			case "R":
+				ch.info = withSpeed(written, ch.info);
+				break;
+			case "S":
+				this.openSpecial(ch, info >> 4, info & 15, row, firstPass);
+				break;
+			case "T":
+				this.clock.bpm = written > 32 ? written : this.clock.bpm;
+				break;
+			case "V":
+				// It takes hold from the second tick.
+				ch.motion = () => {
+					this.globalVolume = written <= 64 ? written : this.globalVolume;
+				};
+				break;
+			case "X":
+				if (written <= 128) {
+					ch.pan = Math.min(255, Math.round((written * 255) / 128));
+				}
+
+				break;
+		}
+	}
+
+	/** Sxy. */
+	private openSpecial(ch: Channel, x: number, y: number, row: Row, firstPass: boolean): void {
+		const { loop } = this;
+		switch (x) {
+			case 0x1:
+				this.ignored.unsupported += y > 0 ? 1 : 0;
+				break;
+			case 0x2:
+				ch.c2spd = FINETUNES[y];
+				break;
+			case 0x8:
+				ch.pan = y * 17;
+				break;
+			case 0xb:
+				if (!firstPass) {
+					break;
+				}
+
+				if (y === 0) {
+					loop.start = row.place.row;
+					break;
+				}
+
+				// A loop still running from the pattern before has no start in this one, and goes back to a row
+				// before its first.
+				if (!loop.running) {
+					loop.start = Math.max(0, loop.start);
+				}
+
+				row.back = loop.back(y) ?? row.back;
+				if (!loop.running) {
+					loop.start = row.place.row + 1;
+				}
+
+				break;
+			case 0xc: {
+				let left = y;
+				ch.motion = () => {
+					if (--left === 0) {
+						ch.voice.silence();
+					}
+				};
+				break;
+			}
+
+			case 0xd:
+				if (firstPass && (y === 0 || y >= this.clock.speed)) {
+					this.ignored.unsupported++;
+				}
+
+				ch.motion = () => {
+					if (ch.held && --ch.held.ticks === 0) {
+						this.readNote(ch, ch.held.cell);
+						ch.held = null;
+					}
+				};
+				break;
+			case 0xe:
+				if (firstPass) {
+					row.repeats ||= y;
+				}
+
+				break;
+		}
+	}
+
+	/** Dxy on one tick: x up or y down on the later ones, or once by the other where one of them is F. */
+	private fade(ch: Channel, info: number, first: boolean): void {
+		const [up, down] = [info >> 4, info & 15];
+		let by: number;
+		if (down === 15 && up > 0) {
+			by = first ? up : 0;
+		} else if (up === 15 && down > 0) {
+			by = first ? -down : 0;
+		} else {
+			// A slide by fifteen runs on the first tick too, as they all do under fast slides.
+			const runs = !first || this.s3m.fastSlides || info === 0x0f || info === 0xf0;
+			by = runs ? (down === 0 ? up : -down) : 0;
+		}
+
+		ch.volume = clamp(ch.volume + by, 0, LOUDEST);
+	}
+
+	private bend(ch: Channel, by: number): void {
+		if (ch.period > 0) {
+			ch.period = clamp(ch.period + by, 0, LONGEST_PERIOD);
+		}
+	}
+
+	private glide(ch: Channel): void {
+		if (ch.glideTo !== null) {
+			ch.period = approach(ch.period, ch.glideTo, ch.glideInfo * 4);
+		}
+	}
+
+	/** Ixy: the volume on for x ticks and one more, then off for y and one more. */
+	private tremor(ch: Channel, info: number): void {
+		const { tremor } = ch;
+		if (tremor.left > 0) {
+			tremor.left--;
+			return;
+		}
+
+		tremor.on = !tremor.on;
+		tremor.left = tremor.on ? info >> 4 : info & 15;
+		ch.volume = tremor.on ? ch.setVolume : 0;
+	}
+
+	/** Qxy: the note struck again every y ticks, its volume changed by x. */
+	private retrigger(ch: Channel, info: number): void {
+		const every = info & 15;
+		if (every === 0 || every > ch.ticksSinceStrike) {
+			ch.ticksSinceStrike++;
+			return;
+		}
+
+		ch.ticksSinceStrike = 1;
+		ch.volume = retriggered(ch.volume, info >> 4, LOUDEST, (v) => (v * 10) >> 4);
+		if (ch.playing > 0 && ch.period > 0) {
+			this.strike(ch);
+		}
+	}
+
+	private record(ch: Channel, command: string | null): void {
+		const { s3m } = this;
+		const { voice } = ch;
+		const period = s3m.amigaLimits ? clamp(ch.period, 453, 3424) : clamp(ch.period, 64, LONGEST_PERIOD);
+		const sample = this.sample(ch.playing);
+		const hz = ST3_HZ / period;
+		let vibrato = STILL;
+		if (command === "H" || command === "U" || command === "K") {
+			// A unit of depth swings the period by just under eight, a quarter of that for U and twice it for ST2.
+			const swing = (255 * (ch.vibratoInfo & 15)) >> ((command === "U" ? 7 : 5) - (s3m.oldVibrato ? 1 : 0));
+			vibrato = { rate: 4 * (ch.vibratoInfo >> 4), depth: swing > 0 ? periodSwing(period, swing) : 0 };
+		}
+
+		const tremolo: Swing = command === "R" ? { rate: 4 * (ch.info >> 4), depth: (255 * (ch.info & 15)) >> 7 } : STILL;
+		voice.record(
+			{
+				heard:
+					voice.sounding && ch.period > 0 && sample
+						? { sample: ch.playing, pitch: 12 * Math.log2(hz / sample.c2spd), hz }
+						: null,
+				volume: (ch.volume * this.globalVolume) >> 6,
+				pan: ch.pan,
+				vibrato,
+				tremolo,
+				arpeggio: command === "J" ? ch.info : 0,
+			},
+			this.clock,
+		);
+	}
+}
+
+/** A cell's command as the tracker names it, `null` for none. */
+const letterOf = (cell: S3mCell | null): string | null =>
+	cell && cell.command > 0 ? String.fromCharCode(64 + cell.command) : null;
+
+/** `info` with the speed, its high digit, taken from `last` where it has none. */
+const withSpeed = (info: number, last: number): number => (info >> 4 === 0 ? (last & 0xf0) | info : info);
+
+/** Plays the song once through from order `start`, to its end or to the first row it comes back to. */
+export function playS3m(s3m: S3mFile, start = 0): TrackerPlay {
+	return perform(new S3mPerformance(s3m, start), start);
 }

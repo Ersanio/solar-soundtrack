@@ -50,6 +50,14 @@ and moved away from, with the reason. The rule carries one index line per entry.
   wherever a format's jump rules, pattern loops or end markers differ, and the player is what gets
   written. Each song is found by its format's player started at its order (`findSongs`), which
   takes well under a second on a game's module.
+- **A replayer's or a library's source ported for a module format** — the IT, S3M, XM and MOD players
+  followed 8bitbubsy's replayers (`it2play`, `st3play`, FT2's and ProTracker's) and the MOD, S3M and
+  UMX readers OpenMPT's loaders, IT's decompression and envelopes nearly line for line. Those are BSD
+  3-Clause, whose notice has to go with the source and with the deployed app, and the project would
+  rather hold only its own code. They were written again round one walk (`perform`, `Performance`) and
+  one voice, in this project's own structure, and held value for value to the ones they replaced over
+  231 modules and tens of thousands of generated ones. It was not a clean room: they were written
+  with the earlier importers at hand, so what they play was learned from those replayers.
 - **Pan mapped straight onto y** — `panOf` read the tracker's pan off a straight line from y20 to
   y0, but `PanValues` is an S-curve, so a quarter-left pan came out 85:15 and a centred note louder
   than a hard-panned one. The `y` is the one whose left share through the curve is nearest the

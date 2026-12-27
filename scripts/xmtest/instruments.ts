@@ -9,6 +9,46 @@ const one = (instrument: InstrumentSpec, cells: [number, number, Cell][]) =>
 const clean = (name: string, imp: ReturnType<typeof one>): void =>
 	check(`${name} raises nothing`, problems(imp.song).length === 0, problems(imp.song).join("; "));
 
+section("instruments: an envelope carried on to another instrument");
+
+{
+	// A delay's cell names the second instrument without striking it, so the note after it, which names none,
+	// moves to it with the first one's envelopes still running.
+	const short: InstrumentSpec = {
+		samples: [LOOPED],
+		volumeEnvelope: {
+			points: [
+				[0, 32],
+				[4, 32],
+			],
+		},
+	};
+	const long: InstrumentSpec = {
+		samples: [LOOPED],
+		volumeEnvelope: { points: Array.from({ length: 8 }, (_, i): [number, number] => [i * 2, i % 2 ? 48 : 64]) },
+	};
+	const imp = imported(
+		xmBytes({
+			instruments: [long, short],
+			orders: [0],
+			patterns: [
+				pattern([
+					[0, 0, { note: "C-4", instrument: 1 }],
+					[2, 0, { instrument: 2, effect: "E", param: 0xdf }],
+					[3, 0, { note: "E-4" }],
+				]),
+			],
+		}),
+	);
+	const v = imp.xm.play.channels[0].volume;
+	check(
+		"one with fewer points than were played holds the level",
+		v[18] === v[17] && v[60] === v[17],
+		v.slice(10, 24).join(),
+	);
+	clean("an envelope past another's points", imp);
+}
+
 section("instruments: the volume envelope");
 
 {

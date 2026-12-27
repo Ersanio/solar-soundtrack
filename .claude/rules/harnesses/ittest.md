@@ -12,7 +12,7 @@ is known. A file is imported, each kept sample planned and encoded as the dialog
 compiled beside them, walked, diagnosed as the editor diagnoses it and assembled, with `modtest`'s
 `song` and `encoded`. The oracle is **the compiler and the walk, and the player's own record**: the
 walk's notes are held to the ticks the IT strikes them at and their pitch to the semitone it plays
-nearest, and the volumes, pans and pitches the player records to what `it2play` computes.
+nearest, and the volumes, pans and pitches the player records to what Impulse Tracker 2 plays.
 
 Three things here are load-bearing in ways the name does not suggest:
 
@@ -22,9 +22,8 @@ Three things here are load-bearing in ways the name does not suggest:
   a New Note Action), on linear and Amiga slides, imported at three factors and both loop modes,
   each required to raise nothing and to assemble. A new player feature belongs in its generator.
 - **`reader`'s compression checks are hand-built.** No example the importer was written against is
-  compressed, so the decompressor is held to streams `bitStream` packs at widths 9, 7 and 17 and to
-  a width change; a change to `decompress8` or `decompress16` that keeps those is not yet proof
-  against a real IT 2.14 file.
+  compressed, so `unpack` is held to streams `bitStream` packs, with each of the three codes that
+  change a width; a change to it that keeps those is not yet proof against a real IT 2.14 file.
 - **`pitch` stops where the DSP does.** A C5Speed of 44100 at a factor of 1 puts B-6 past what the
   DSP can play, where the writer folds it an octave down by design, so those cases are left out
   rather than loosened.
