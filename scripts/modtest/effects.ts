@@ -1,4 +1,4 @@
-/** `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted. */
+/** `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, a retrigger, panning narrowed by the separation, a sample's end, and the effects left out counted. */
 
 import { NOTE_MIN } from "@amk/core/hardcoded-tables";
 import { sideVolumes } from "@amk/spc/volume";
@@ -321,4 +321,23 @@ section("effects: fine tune");
 		`${mean(fine).toFixed(2)} cents against ${mean(0).toFixed(2)}`,
 	);
 	check("a fine tune raises nothing", problems(imp.song).length === 0, problems(imp.song).join("; "));
+}
+
+section("effects: retrigger");
+
+{
+	const imp = imported(
+		modBytes({
+			samples: [{ pcm: square(32, 8), loopStart: 0, loopLength: 256, finetune: 5 }],
+			orders: [0],
+			patterns: [pattern([[0, 0, note({ effect: 0xe, param: 0x92 })]])],
+		}),
+	);
+	const { keyOn, pitch } = imp.mod.play.channels[0];
+	check("E92 strikes every other tick", keyOn.slice(0, 6).join() === "1,0,1,0,1,0", keyOn.slice(0, 6).join());
+	check(
+		"and a finetuned sample keeps its pitch",
+		pitch.slice(0, 12).every((p) => p === pitch[0]),
+		pitch.slice(0, 6).join(),
+	);
 }

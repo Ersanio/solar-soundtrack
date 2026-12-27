@@ -148,7 +148,26 @@ section("effects: vibrato, arpeggio, tremolo and retrigger");
 		column.written.text.includes("$DE"),
 		column.written.text,
 	);
+	const rates = column.it.play.channels[0].vibratoRate;
+	check(
+		"and stops with its row, though the rows after it are empty",
+		rates.slice(6, 12).every((r) => r > 0) && rates.slice(12).every((r) => r === 0),
+		rates.slice(0, 20).join(),
+	);
 	clean("vibrato", vibrato);
+}
+
+{
+	const imp = one([
+		[0, 0, hit({ volume: 20 })],
+		[1, 0, { volume: 86 }],
+		[2, 0, { volume: 30, command: "S", param: 0xd3 }],
+	]);
+	check(
+		"the column's slide stops with its row, where the next row's cell is held back",
+		volumes(imp, 6, 10).join() === "20,21,22,23,24,25,25,25,25,30",
+		volumes(imp, 6, 10).join(),
+	);
 }
 
 {

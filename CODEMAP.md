@@ -417,7 +417,7 @@ something in the directory, which load by themselves when such a file is opened.
 
 **Rules:** `harnesses/*.md`
 
-- `effects.ts` (300+ lines) — `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, panning narrowed by the separation, a sample's end, and the effects left out counted.
+- `effects.ts` (300+ lines) — `modtest`: effects — vibrato as `$DE` and `$DF`, slides as `$DD`, volume as `v` through a square root, raised where the driver would play nothing, and slides as fades, a cut, a retrigger, panning narrowed by the separation, a sample's end, and the effects left out counted.
 - `loops.ts` — `modtest`: a pass through an order that comes round again in the same state written once as a label loop and called after, with every note still walked where the MOD plays it.
 - `main.ts` — MOD import: `@amk/import/mod` reading a MOD, playing it tick by tick and writing it as a song on custom instruments made from its samples.
 - `pitch.ts` — `modtest`: pitch — every note of ProTracker's three octaves, at finetunes and resampling factors, played by the walk within a few cents of where the MOD plays it; FastTracker's periods past the Amiga's; and a range too wide for one octave choice folded.

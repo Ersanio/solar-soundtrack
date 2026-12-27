@@ -79,7 +79,7 @@ interface Channel {
 	/** The cell SDx holds back, and the ticks until it is read. */
 	held: { cell: ItCell; ticks: number } | null;
 	motions: { slide: Motion; column: Motion; command: Motion };
-	/** The volume column asks for a vibrato, which lasts until a cell's column says otherwise. */
+	/** The row's volume column asks for a vibrato. */
 	columnVibrato: boolean;
 }
 
@@ -174,6 +174,12 @@ class ItPerformance implements Performance {
 					act(channels[i], cell);
 				}
 			});
+
+		for (const ch of channels) {
+			// The volume column acts on its own row alone, one SDx holds back not until it is read.
+			ch.motions.column = null;
+			ch.columnVibrato = false;
+		}
 
 		eachCell((ch, cell) => this.openCell(ch, cell));
 		for (let pass = 0; pass <= row.repeats; pass++) {

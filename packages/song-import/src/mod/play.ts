@@ -180,7 +180,7 @@ class ModPerformance implements Performance {
 			if (effect === GLIDE || effect === GLIDE_AND_FADE) {
 				ch.glideTo = finetuned(cell.period, ch.finetune);
 			} else if (effect !== DELAY || value === 0) {
-				this.strike(ch, cell.period);
+				this.strike(ch, finetuned(cell.period, ch.finetune));
 				this.ignored.offsets += effect === OFFSET ? 1 : 0;
 			} else if (value < this.clock.speed) {
 				ch.held = cell.period;
@@ -336,7 +336,7 @@ class ModPerformance implements Performance {
 			case DELAY:
 				return (tick, pass) => {
 					if (pass === 0 && tick === value && ch.held !== null) {
-						this.strike(ch, ch.held);
+						this.strike(ch, finetuned(ch.held, ch.finetune));
 					}
 				};
 			default:
@@ -346,12 +346,12 @@ class ModPerformance implements Performance {
 
 	private strike(ch: Channel, period: number): void {
 		ch.playing = ch.named;
-		ch.period = finetuned(period, ch.finetune);
+		ch.period = period;
 		ch.voice.strike(this.mod.samples[ch.named - 1]);
 		ch.voice.struck = true;
 	}
 
-	/** E9x. The period is taken for a cell's, so a finetuned sample moves by its finetune at each strike. */
+	/** E9x: the sample from its start, at the pitch it has reached. */
 	private strikeAgain(ch: Channel): void {
 		if (ch.playing > 0) {
 			this.strike(ch, ch.period);
